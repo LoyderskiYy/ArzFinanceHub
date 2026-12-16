@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.0")
+script_version("1.0.1")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
