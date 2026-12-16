@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.1")
+script_version("1.0.0")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -16433,9 +16433,12 @@ local function renderGoalEditorModal()
     if showAddModal.v then
         local modalW = 500
         local modalH = bufType.v == 0 and 640 or 365
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2 - modalW / 2, sh / 2 - modalH / 2), imgui.Cond.FirstUseEver)
         imgui.SetNextWindowSize(imgui.ImVec2(modalW, modalH), imgui.Cond.Always)
         local mFlags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse
         imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 10.0)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.075, 0.080, 0.090, 0.98))
         imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 0.55))
         if imgui.Begin("GoalEditorModal", showAddModal, mFlags) then
             local mdl = imgui.GetWindowDrawList()
@@ -16668,7 +16671,7 @@ local function renderGoalEditorModal()
             imgui.EndChild()
             imgui.End()
         end
-        imgui.PopStyleColor()
+        imgui.PopStyleColor(2)
         imgui.PopStyleVar()
     end
 
@@ -16680,9 +16683,12 @@ local function renderParserModal()
         local subs = SUB_PARSERS[parserModalSource.key] or {}
         local pmW = 460
         local pmH = 105 + math.max(1, #subs) * 50
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2 - pmW / 2, sh / 2 - pmH / 2), imgui.Cond.FirstUseEver)
         imgui.SetNextWindowSize(imgui.ImVec2(pmW, pmH), imgui.Cond.Always)
         local pmFlags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse
         imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 10.0)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.075, 0.080, 0.090, 0.98))
         imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(parserModalSource.color[1], parserModalSource.color[2], parserModalSource.color[3], 0.60))
         if imgui.Begin("ParserCfgModal", showParserModal, pmFlags) then
             local pdl = imgui.GetWindowDrawList()
@@ -16720,7 +16726,7 @@ local function renderParserModal()
             imgui.EndChild()
             imgui.End()
         end
-        imgui.PopStyleColor()
+        imgui.PopStyleColor(2)
         imgui.PopStyleVar()
     end
 
@@ -16729,7 +16735,11 @@ end
 
 local function renderAmountModal()
     if showAmountModal.v then
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2 - 160, sh / 2 - 72), imgui.Cond.FirstUseEver)
         imgui.SetNextWindowSize(imgui.ImVec2(320, 145), imgui.Cond.Always)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.075, 0.080, 0.090, 0.98))
+        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 0.55))
         if imgui.Begin(u8"Ручной ввод прогресса", showAmountModal, imgui.WindowFlags.NoResize) then
             imgui.SetCursorPos(imgui.ImVec2(12, 34))
             imgui.BeginChild("AmountBody", imgui.ImVec2(296, 100), false)
@@ -16775,6 +16785,7 @@ local function renderAmountModal()
             imgui.EndChild()
             imgui.End()
         end
+        imgui.PopStyleColor(2)
     end
 
 end
