@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.1")
+script_version("1.0.2")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -5698,8 +5698,200 @@ if not RH_NICK_HOOKED then
         return n
     end
 end
+
+-- ============================================================================
+-- SIDE INCOME MODULES: Продажа в лавке (29) & Продажа скупу (30)
+-- ============================================================================
+AFH_LAVKA = (function()
+    local M = {}
+    local cfgPath = nil
+    local data = {
+        shop_sell = { enabled = true, today = { date = "", money = 0, count = 0 }, allTime = { money = 0, count = 0 }, history = {} },
+        buyer_sell = { enabled = true, today = { date = "", money = 0, count = 0 }, allTime = { money = 0, count = 0 }, history = {} },
+    }
+    local loaded = false
+
+    local function getPath()
+        if not cfgPath then
+            cfgPath = (configDir or (getWorkingDirectory() .. "\\config\\")) .. "ArzFinanceHub_Lavka.json"
+        end
+        return cfgPath
+    end
+
+    local function ensureToday(rec)
+        local d = getGameDate and getGameDate() or os.date("!%Y-%m-%d", os.time() + 10800)
+        if not rec.today then rec.today = { date = d, money = 0, count = 0 } end
+        if rec.today.date ~= d then
+            rec.today.date = d
+            rec.today.money = 0
+            rec.today.count = 0
+        end
+    end
+
+    function M.save()
+        local ok, raw = pcall(encodeJson, data)
+        if not ok or not raw then return end
+        local f = io.open(getPath(), "w")
+        if f then f:write(raw); f:close() end
+    end
+
+    function M.load()
+        if loaded then return end
+        loaded = true
+        local f = io.open(getPath(), "r")
+        if f then
+            local raw = f:read("*a"); f:close()
+            local ok, dec = pcall(decodeJson, raw)
+            if ok and type(dec) == "table" then
+                for _, k in ipairs({"shop_sell", "buyer_sell"}) do
+                    if type(dec[k]) == "table" then
+                        data[k].enabled = (dec[k].enabled ~= false)
+                        if type(dec[k].today) == "table" then data[k].today = dec[k].today end
+                        if type(dec[k].allTime) == "table" then data[k].allTime = dec[k].allTime end
+                        if type(dec[k].history) == "table" then data[k].history = dec[k].history end
+                    end
+                end
+            end
+        end
+        ensureToday(data.shop_sell)
+        ensureToday(data.buyer_sell)
+    end
+
+    local function parseMoneyStr(str)
+        if not str then return 0 end
+        local digits = tostring(str):gsub("[^%d]", "")
+        return tonumber(digits) or 0
+    end
+
+    local function fmtNum(n)
+        local s = tostring(math.floor(tonumber(n) or 0))
+        while true do
+            local k
+            s, k = s:gsub("^(-?%d+)(%d%d%d)", "%1.%2")
+            if k == 0 then break end
+        end
+        return s
+    end
+
+    local function addSale(key, amount, label)
+        M.load()
+        local rec = data[key]
+        if not rec or rec.enabled == false or amount <= 0 then return end
+        ensureToday(rec)
+        rec.today.money = (rec.today.money or 0) + amount
+        rec.today.count = (rec.today.count or 0) + 1
+        rec.allTime.money = (rec.allTime.money or 0) + amount
+        rec.allTime.count = (rec.allTime.count or 0) + 1
+        table.insert(rec.history, 1, {
+            time = os.date("%H:%M:%S", os.time() + 10800),
+            date = os.date("!%d.%m", os.time() + 10800),
+            amount = amount,
+            label = label
+        })
+        while #rec.history > 60 do table.remove(rec.history) end
+        M.save()
+    end
+
+    function M.onServerMessage(text)
+        if not text then return end
+        local clean = tostring(text):gsub("{.-}", "")
+        if clean:find("купил у вас", 1, true) and clean:find("вы получили", 1, true) then
+            local sum = clean:match("вы получили.-(%d[%d%.%,]*)%s+от продажи")
+            if sum then
+                addSale("shop_sell", parseMoneyStr(sum), "Продажа в лавке")
+                return
+            end
+        end
+        if clean:find("Вы успешно продали", 1, true) and clean:find("с продажи получили", 1, true) then
+            local sum = clean:match("с продажи получили.-(%d[%d%.%,]*)")
+            if sum then
+                addSale("buyer_sell", parseMoneyStr(sum), "Продажа скупу")
+                return
+            end
+        end
+    end
+
+    function M.draw(key)
+        M.load()
+        local rec = data[key]
+        ensureToday(rec)
+        local dl = imgui.GetWindowDrawList()
+        local w = imgui.GetWindowWidth() - 25
+        local bg, brd, acc = homeCardColors()
+        local isOwn = (key == "shop_sell")
+        local title = isOwn and "Продажа в собственной лавке" or "Продажа скупу в лавку"
+        local sub = isOwn and "Автоматический учёт выручки с продаж товаров в вашей лавке" or "Автоматический учёт выручки при продаже товаров в лавки скупов"
+        local icon = isOwn and fa.ICON_SHOPPING_CART or fa.ICON_MONEY
+        local P = imgui.ImVec2
+
+        -- Header card
+        local pos = imgui.GetCursorScreenPos()
+        rhCardBox(dl, pos.x, pos.y, w, 74, bg, brd, 12)
+        rhIconBadge(dl, pos.x + 34, pos.y + 37, 20, icon, acc, bg, 0)
+        dl:AddText(P(pos.x + 68, pos.y + 15), 0xFFFFFFFF, u8(title))
+        dl:AddText(P(pos.x + 68, pos.y + 38), 0xFF9AA0A6, u8(sub))
+
+        -- Toggle & Reset buttons on right
+        imgui.SetCursorScreenPos(P(pos.x + w - 210, pos.y + 22))
+        local btnCol = rec.enabled and rhAlpha(acc, 0.25) or 0xFF23262A
+        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.15, 0.16, 0.18, 1.0))
+        if imgui.Button(u8(rec.enabled and "Учёт: ВКЛ" or "Учёт: ВЫКЛ") .. "##lavka_tog_" .. key, P(100, 30)) then
+            rec.enabled = not rec.enabled
+            M.save()
+        end
+        imgui.SameLine(0, 8)
+        if imgui.Button(fa.ICON_REFRESH .. u8(" Сброс##lavka_rst_" .. key), P(88, 30)) then
+            rec.today.money = 0
+            rec.today.count = 0
+            M.save()
+        end
+        imgui.PopStyleColor()
+        imgui.SetCursorScreenPos(P(pos.x, pos.y + 84))
+
+        -- 3 KPI cards
+        local gap = 10
+        local cw = (w - gap * 2) / 3
+        local avg = (rec.allTime.count or 0) > 0 and math.floor((rec.allTime.money or 0) / rec.allTime.count) or 0
+        local kpis = {
+            { t = "За сегодня", v = "+" .. fmtNum(rec.today.money or 0) .. "$", s = tostring(rec.today.count or 0) .. " продаж", c = acc },
+            { t = "За всё время", v = "+" .. fmtNum(rec.allTime.money or 0) .. "$", s = tostring(rec.allTime.count or 0) .. " продаж", c = 0xFF38BDF8 },
+            { t = "Средний чек", v = fmtNum(avg) .. "$", s = "за 1 продажу", c = 0xFFF8BD38 },
+        }
+        local kpos = imgui.GetCursorScreenPos()
+        for i, kp in ipairs(kpis) do
+            local kx = kpos.x + (i - 1) * (cw + gap)
+            rhCardBox(dl, kx, kpos.y, cw, 74, bg, brd, 10)
+            dl:AddText(P(kx + 14, kpos.y + 10), 0xFF9AA0A6, u8(kp.t))
+            dl:AddText(P(kx + 14, kpos.y + 30), kp.c, u8(kp.v))
+            dl:AddText(P(kx + 14, kpos.y + 50), 0xFF70757C, u8(kp.s))
+        end
+        imgui.SetCursorScreenPos(P(kpos.x, kpos.y + 86))
+
+        -- History list
+        imgui.Text(u8("Последние продажи (" .. tostring(#rec.history) .. ")"))
+        imgui.Spacing()
+        imgui.BeginChild("LavkaHist_" .. key, P(w, 0), true)
+        if #rec.history == 0 then
+            imgui.TextDisabled(u8("Пока нет зафиксированных продаж. Сообщения из чата будут учитываться автоматически."))
+        else
+            for idx, h in ipairs(rec.history) do
+                imgui.TextDisabled(u8(string.format("[%s %s]", h.date or "", h.time or "")))
+                imgui.SameLine(125)
+                imgui.Text(u8(h.label or title))
+                imgui.SameLine(w - 150)
+                imgui.TextColored(imgui.ImVec4(0.18, 0.90, 0.50, 1.0), u8("+" .. fmtNum(h.amount or 0) .. "$"))
+                if idx < #rec.history then imgui.Separator() end
+            end
+        end
+        imgui.EndChild()
+    end
+
+    return M
+end)()
+
 function hook.onServerMessage(color, text)
     if GT and GT.onServerMessage then GT.onServerMessage(color, text) end
+    if AFH_LAVKA and AFH_LAVKA.onServerMessage then AFH_LAVKA.onServerMessage(text) end
     if rhNickOnMessage(text) then return false end
     if isChatMessageFiltered(text) then return false end
     local ok, err = pcall(function()
@@ -8771,6 +8963,8 @@ function drawSideIncomeHubTab()
         {title = u8("Кейсы"), desc = u8("Учёт выпавших ларцов и прибыль с них"), icon = fa.ICON_BRIEFCASE, accent = 0xFF28AAFF, tab = 19},
         {title = u8("Криптовалюта"), desc = u8("Доход с BTC и ASC"), icon = fa.ICON_USD, accent = 0xFF15CCFA, tab = 20},
         {title = u8("NFT контейнеры"), desc = u8("Учёт дропа с NFT контейнеров и прибыль"), icon = fa.ICON_BRIEFCASE, accent = 0xFFB672F4, tab = 24},
+        {title = u8("Продажа в лавке"), desc = u8("Учёт выручки с продажи товаров в своей лавке"), icon = fa.ICON_SHOPPING_CART, accent = 0xFF1AE591, tab = 29},
+        {title = u8("Продажа скупу"), desc = u8("Учёт выручки при продаже товаров в лавку скупам"), icon = fa.ICON_MONEY, accent = 0xFFF8BD38, tab = 30},
     })
 end
 hubTileAnim = {}
@@ -12437,10 +12631,10 @@ function ABOUT.features(dl, x, y, w)
              tip = u8("Учёт ресурсов и дохода на ферме, шахте, лесопилке, нефтевышки, такси, инкассация.")},
             {icon = fa.ICON_SHOPPING_CART, title = u8("Сторонний доход"), desc = u8("Другие виды дохода"), tab = 5,
              tip = u8("Пейдеи, кейсы, осколки и другие")},
-            {icon = fa.ICON_TROPHY, title = u8("Рейтинг"), desc = u8("Топ игроков"), tab = 6,
-             tip = u8("Таблица лидеров по доходу.")},
-            {icon = fa.ICON_STAR, title = u8("Достижения"), desc = u8("Более 50"), tab = 8,
-             tip = u8("Достижения как в стиме, цели и накопленные ресурсы.")},
+            {icon = fa.ICON_LINE_CHART, title = u8("Статистика"), desc = u8("Доходы по дням"), tab = 26,
+             tip = u8("Подробная статистика заработка по дням и источникам.")},
+            {icon = fa.ICON_BAR_CHART, title = u8("Графики"), desc = u8("Визуализация"), tab = 25,
+             tip = u8("Графики доходов, кольца прогресса и лента событий.")},
             {icon = fa.ICON_BULLSEYE, title = u8("Цели"), desc = u8("Дневные цели"), tab = 7,
              tip = u8("Цели по доходу и ресурсам с отображением прогресса.")},
             {icon = fa.ICON_BULLHORN, title = u8("Автопиар"), desc = u8("Рассылка в чат"), tab = 14,
@@ -13508,7 +13702,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.1"
+local SCRIPT_VERSION = "1.0.2"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
@@ -17128,6 +17322,31 @@ end
         imgui.PopStyleVar()
     end
 
+    GT.getHomeGoals = function(maxCount)
+        local out = {}
+        local limit = maxCount or 4
+        if not cfg or not cfg.goals then return out end
+        local function pushGoal(g)
+            if #out >= limit then return end
+            local title = tostring(g.title or "Цель")
+            if #title > 15 then title = title:sub(1, 13) .. ".." end
+            local col = (g.type == "az") and 0xFFF59E0B or ((g.type == "auto") and 0xFF1AE591 or 0xFF38C8F8)
+            table.insert(out, {
+                name = u8(title),
+                cur = tonumber(g.current) or 0,
+                goal = math.max(1, tonumber(g.target) or 1),
+                col = col
+            })
+        end
+        for _, g in ipairs(cfg.goals) do
+            if g.period == "day" then pushGoal(g) end
+        end
+        for _, g in ipairs(cfg.goals) do
+            if g.period ~= "day" then pushGoal(g) end
+        end
+        return out
+    end
+
     GT.renderGoalsPage = function()
         gtBeginThemedPage()
         -- Period switcher (День / Неделя / Месяц) inside Создание целей
@@ -17436,6 +17655,8 @@ function drawMainMenu()
         [21] = u8("Такси"),
         [23] = u8("Инкассатор"),
         [24] = u8("NFT контейнеры"),
+        [29] = u8("Продажа в лавке"),
+        [30] = u8("Продажа скупу"),
         [22] = u8("Работы"),
     }
     local menuIcons = {
@@ -17466,6 +17687,8 @@ function drawMainMenu()
         [21] = fa.ICON_TAXI,
         [23] = fa.ICON_MONEY,
         [24] = fa.ICON_BRIEFCASE,
+        [29] = fa.ICON_SHOPPING_CART,
+        [30] = fa.ICON_MONEY,
         [22] = fa.ICON_BRIEFCASE,
     }
     local headerText = menuTitles[currentTab] or ""
@@ -17480,7 +17703,7 @@ function drawMainMenu()
     local htSz = imgui.CalcTextSize(headerText)
     drawList:AddText(P(tx0 + 34, hcy - htSz.y / 2), titleCol, headerText)
     if currentTab == 9 or currentTab == 14 or currentTab == 15 or currentTab == 16 or currentTab == 17 or currentTab == 18 or currentTab == 19 or currentTab == 20
-       or currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 or currentTab == 24 then
+       or currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 or currentTab == 24 or currentTab == 29 or currentTab == 30 then
         local backTarget
         if currentTab == 9 or currentTab == 14 or currentTab == 15 then backTarget = 13
         elseif currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 then backTarget = 22
@@ -17566,9 +17789,9 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
         imgui.SetCursorScreenPos(P(bx, swY))
         if imgui.InvisibleButton("##afh_sec_" .. id, P(halfW, swH)) then
             afhMainSection = id
-            if id == "goals" and (currentTab ~= 7 and currentTab ~= 25 and currentTab ~= 26 and currentTab ~= 27 and currentTab ~= 28) then
+            if id == "goals" and (currentTab ~= 7 and currentTab ~= 25 and currentTab ~= 27 and currentTab ~= 28) then
                 currentTab = 7; afhMainSection = "goals"
-            elseif id == "earnings" and (currentTab == 7 or currentTab == 25 or currentTab == 26 or currentTab == 27 or currentTab == 28) then
+            elseif id == "earnings" and (currentTab == 7 or currentTab == 25 or currentTab == 27 or currentTab == 28) then
                 currentTab = 1
             end
         end
@@ -17582,7 +17805,6 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
             {header = u8("Трекер Целей:")},
             {title = u8("Создание целей"), icon = fa.ICON_BULLSEYE, id = 7},
             {title = u8("Графики"), icon = fa.ICON_BAR_CHART, id = 25},
-            {title = u8("Статистика"), icon = fa.ICON_LINE_CHART, id = 26},
             {title = u8("Источники дохода"), icon = fa.ICON_SLIDERS, id = 27},
             {title = u8("Настройки трекера"), icon = fa.ICON_COG, id = 28},
             {header = u8("Быстрый переход:")},
@@ -17592,8 +17814,7 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
         menuItems = {
             {header = u8("Основное:")},
             {title = u8("Главная"), icon = fa.ICON_HOME, id = 1},
-            {title = u8("Рейтинг"), icon = fa.ICON_TROPHY, id = 6},
-            {title = u8("Достижения"), icon = fa.ICON_STAR, id = 8},
+            {title = u8("Статистика"), icon = fa.ICON_LINE_CHART, id = 26},
             {title = u8("О скрипте"), icon = fa.ICON_INFO_CIRCLE, id = 11},
             {header = u8("Заработки:")},
             {title = u8("Работы"), icon = fa.ICON_BRIEFCASE, id = 22},
@@ -17621,7 +17842,7 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
         if id == currentTab then return true end
         if id == 13 and (currentTab == 9 or currentTab == 14 or currentTab == 15) then return true end
         if id == 22 and (currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23) then return true end
-        if id == 5 and (currentTab == 16 or currentTab == 17 or currentTab == 18 or currentTab == 19 or currentTab == 20 or currentTab == 24) then return true end
+        if id == 5 and (currentTab == 16 or currentTab == 17 or currentTab == 18 or currentTab == 19 or currentTab == 20 or currentTab == 24 or currentTab == 29 or currentTab == 30) then return true end
         return false
     end
     local actualBtnIdx = 0; local headerOffset = 0
@@ -17828,6 +18049,8 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
     elseif currentTab == 19 then drawInvestmentTab()
     elseif currentTab == 20 then drawCryptoTab()
     elseif currentTab == 24 then drawNftTab()
+    elseif currentTab == 29 then AFH_LAVKA.draw("shop_sell")
+    elseif currentTab == 30 then AFH_LAVKA.draw("buyer_sell")
     elseif currentTab == 21 then drawTaxiTab()
     elseif currentTab == 23 then drawIncassTab()
     elseif currentTab == 22 then drawJobsHubTab() end
@@ -18255,19 +18478,7 @@ function drawHomeTab()
     local showWork = settings.homeShowWork ~= false
     if not showWork then leftW = cw end
     if not showGoals then rightW = cw end
-    local jobLabels = {oil = u8("Нефтевышки"), taxi = u8("Такси"), incass = u8("Инкассатор")}
-    local goalRows = {}
-    if goal > 0 then
-        table.insert(goalRows, {name = u8("Общий доход"), cur = total, goal = goal, col = 0xFF38C8F8})
-    end
-    if INCOME_GOAL_JOBS and incomeGoals then
-        for _, j in ipairs(INCOME_GOAL_JOBS) do
-            local g = incomeGoals[j.key]
-            if g and (g.goal or 0) > 0 then
-                table.insert(goalRows, {name = jobLabels[j.key] or u8(j.name), cur = dash[j.key] or 0, goal = g.goal, col = accentOf[j.key] or 0xFF1AE591})
-            end
-        end
-    end
+    local goalRows = (GT and GT.getHomeGoals) and GT.getHomeGoals(4) or {}
     local shown = showGoals and math.min(#goalRows, 4) or 0
     local bottomH = (showGoals or showWork) and math.max(122, 44 + math.max(shown, 1) * 26 + 10) or 0
     local accent = useCustomTheme and iconCol or 0xFF1AE591
