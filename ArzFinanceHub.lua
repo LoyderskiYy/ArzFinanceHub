@@ -13508,7 +13508,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.0"
+local SCRIPT_VERSION = "1.0.1"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
