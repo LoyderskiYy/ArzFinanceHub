@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.2")
+script_version("1.0.3")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -6014,7 +6014,7 @@ if azVip and not cleanText:find("донат") and not extractChatSenderNick(text
                         lastPaydayEntryTime = os.time()
                     end)
                     
-                    -- Telegram уведомление через очередь (с задержкой — чтобы успели прийти AZ COINS/рубли отдельными строками)
+                    -- Telegram уведомление через очередь (с задержкой ? чтобы успели прийти AZ COINS/рубли отдельными строками)
                     if tgConfig.enabled and tgConfig.paydayEnabled then
                         local savedSalary = paydaySalary
                         local savedDeposit = paydayDeposit
@@ -7779,7 +7779,7 @@ function rhSetPageLook()
         {"homeLogo", fa.ICON_STAR, "Логотип сверху", "Баннер ResHelper над сводкой", cb_homeShowLogo, "homeShowLogo", "Картинка-баннер ResHelper над сводкой, как в прошлых версиях."},
         {"homeSummary", fa.ICON_MONEY, "Сводка дохода за сегодня", "Большая карточка и полоса структуры дохода", cb_homeShowSummary, "homeShowSummary", "Большая карточка с доходом за сегодня и полосой структуры дохода."},
         {"homeTiles", fa.ICON_LIST, "Плитки источников дохода", "Пейдей, Ферма, Шахта, Лесопилка и другие", cb_homeShowTiles, "homeShowTiles", "Плитки Пейдей, Ферма, Шахта, Лесопилка и т.д."},
-        {"homeGoals", fa.ICON_BULLSEYE, "Цели", "Цели на сегодня и кольцо «Цель дня»", cb_homeShowGoals, "homeShowGoals", "Карточка \"Цели на сегодня\" и кольцо \"Цель дня\" в сводке."},
+        {"homeGoals", fa.ICON_BULLSEYE, "Цели", "Цели на сегодня и кольцо Цель дня", cb_homeShowGoals, "homeShowGoals", "Карточка \"Цели на сегодня\" и кольцо \"Цель дня\" в сводке."},
         {"homeWork", fa.ICON_WRENCH, "Режим работы", "Выбор и продолжение текущей работы", cb_homeShowWork, "homeShowWork", "Карточка выбора и продолжения текущей работы."},
         {"homeHotkey", fa.ICON_KEYBOARD_O, "Клавиша активации меню", "Нижняя строка смены клавиши открытия", cb_homeShowHotkey, "homeShowHotkey", "Нижняя строка для смены клавиши открытия меню."},
     }
@@ -8011,7 +8011,7 @@ end
 function rhSetPageData()
     rhSetCaption(u8("Учёт дохода"))
     if rhSetToggle("talonScan", fa.ICON_MONEY, u8("Авто-сканирование талона AZ"), u8("Учёт AZ из сообщений о добавленных предметах"), cb_talonAutoScan.v,
-        u8("При отключении, в пейдей не будут учитываться AZ из сообщений «Вам был добавлен предмет...»")) then
+        u8("При отключении, в пейдей не будут учитываться AZ из сообщений Вам был добавлен предмет...")) then
         cb_talonAutoScan.v = not cb_talonAutoScan.v
         settings.talonAutoScanEnabled = cb_talonAutoScan.v
         saveConfig(); needSave = true
@@ -8522,7 +8522,7 @@ function drawCryptoTab()
         elseif settings.cryptoPricesLastFetch and settings.cryptoPricesLastFetch > 0 then
             imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1), u8("Курс обновлён: ") .. os.date("%d.%m.%Y %H:%M", settings.cryptoPricesLastFetch))
         else
-            imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1), u8("Курс ещё не проверялся — нажми «Обновить курс»."))
+            imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1), u8("Курс ещё не проверялся ? нажми Обновить курс."))
         end
         imgui.Spacing()
         if StyleButton(u8("Обновить курс"), fa.ICON_REFRESH, listW) then
@@ -12209,7 +12209,7 @@ function drawAchievementsTab()
             local need = math.max(1, math.ceil(nextRank[1] * allTot - 1e-9) - allDone)
             local rf = (frac - rank[1]) / (nextRank[1] - rank[1])
             drawList:AddText(P(tx, hintY), 0xFF808080,
-                u8("До «" .. nextRank[2] .. "»: ещё " .. need .. " " .. rhAchPlural(need, "достижение", "достижения", "достижений")))
+                u8("До " .. nextRank[2] .. ": ещё " .. need .. " " .. rhAchPlural(need, "достижение", "достижения", "достижений")))
             bar(tx, y + heroH - 30, 230, 6, math.max(0, math.min(rf, 1)), GREEN)
         else
             drawList:AddText(P(tx, hintY), 0xFF808080, u8("Максимальное звание"))
@@ -13702,7 +13702,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.2"
+local SCRIPT_VERSION = "1.0.3"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
@@ -14500,39 +14500,42 @@ local function addIncome(amount, source, sourceKey)
     if not amount or amount <= 0 then return end
     if sourceKey and not isSourceEnabled(sourceKey) then return end
 
-    sessionIncome = sessionIncome + amount
-    cfg.sessionIncome = sessionIncome
-    cfg.sessionDate = os.date("!%Y-%m-%d", os.time() + 10800)
-    local statKey = (sourceKey and sourceKey:match("^personal_account_")) and "personal_account" or (sourceKey or "other")
-    sessionBySource[statKey] = (sessionBySource[statKey] or 0) + amount
-    table.insert(sessionEvents, 1, { time = os.date("%H:%M:%S"), source = source or "Доход", amount = amount, key = statKey })
-    local todayKey = os.date("%Y-%m-%d")
-    cfg.stats = cfg.stats or deepCopy(DEFAULT_CONFIG.stats)
-    cfg.stats.byDay[todayKey] = cfg.stats.byDay[todayKey] or { money = 0, az = 0, ops = 0, sources = {} }
-    local dayRec = cfg.stats.byDay[todayKey]
-    dayRec.money = (dayRec.money or 0) + amount
-    dayRec.ops = (dayRec.ops or 0) + 1
-    dayRec.sources[statKey] = dayRec.sources[statKey] or { sum = 0, count = 0 }
-    dayRec.sources[statKey].sum = dayRec.sources[statKey].sum + amount
-    dayRec.sources[statKey].count = dayRec.sources[statKey].count + 1
-    dayRec.log = dayRec.log or {}
-    table.insert(dayRec.log, 1, { time = os.date("%H:%M:%S"), source = source or "Доход", amount = amount, key = statKey, isAZ = false })
-    if #dayRec.log > 50 then table.remove(dayRec.log) end
-    cfg.stats.totalMoney = (cfg.stats.totalMoney or 0) + amount
-    cfg.stats.totalOps = (cfg.stats.totalOps or 0) + 1
-    cfg.stats.allSources[statKey] = cfg.stats.allSources[statKey] or { sum = 0, count = 0 }
-    cfg.stats.allSources[statKey].sum = cfg.stats.allSources[statKey].sum + amount
-    cfg.stats.allSources[statKey].count = cfg.stats.allSources[statKey].count + 1
-    if dayRec.money > (cfg.stats.bestDay.money or 0) then
-        cfg.stats.bestDay = { date = os.date("%d.%m.%Y"), money = dayRec.money }
-    end
-    if #sessionEvents > 12 then table.remove(sessionEvents) end
+    local isAccTransfer = (sourceKey == "personal_account" or (sourceKey and sourceKey:match("^personal_account_") ~= nil))
+    if not isAccTransfer then
+        sessionIncome = sessionIncome + amount
+        cfg.sessionIncome = sessionIncome
+        cfg.sessionDate = os.date("!%Y-%m-%d", os.time() + 10800)
+        local statKey = sourceKey or "other"
+        sessionBySource[statKey] = (sessionBySource[statKey] or 0) + amount
+        table.insert(sessionEvents, 1, { time = os.date("%H:%M:%S"), source = source or "Доход", amount = amount, key = statKey })
+        local todayKey = os.date("%Y-%m-%d")
+        cfg.stats = cfg.stats or deepCopy(DEFAULT_CONFIG.stats)
+        cfg.stats.byDay[todayKey] = cfg.stats.byDay[todayKey] or { money = 0, az = 0, ops = 0, sources = {} }
+        local dayRec = cfg.stats.byDay[todayKey]
+        dayRec.money = (dayRec.money or 0) + amount
+        dayRec.ops = (dayRec.ops or 0) + 1
+        dayRec.sources[statKey] = dayRec.sources[statKey] or { sum = 0, count = 0 }
+        dayRec.sources[statKey].sum = dayRec.sources[statKey].sum + amount
+        dayRec.sources[statKey].count = dayRec.sources[statKey].count + 1
+        dayRec.log = dayRec.log or {}
+        table.insert(dayRec.log, 1, { time = os.date("%H:%M:%S"), source = source or "Доход", amount = amount, key = statKey, isAZ = false })
+        if #dayRec.log > 50 then table.remove(dayRec.log) end
+        cfg.stats.totalMoney = (cfg.stats.totalMoney or 0) + amount
+        cfg.stats.totalOps = (cfg.stats.totalOps or 0) + 1
+        cfg.stats.allSources[statKey] = cfg.stats.allSources[statKey] or { sum = 0, count = 0 }
+        cfg.stats.allSources[statKey].sum = cfg.stats.allSources[statKey].sum + amount
+        cfg.stats.allSources[statKey].count = cfg.stats.allSources[statKey].count + 1
+        if dayRec.money > (cfg.stats.bestDay.money or 0) then
+            cfg.stats.bestDay = { date = os.date("%d.%m.%Y"), money = dayRec.money }
+        end
+        if #sessionEvents > 12 then table.remove(sessionEvents) end
 
-    if cfg.telegram.notifyBigIncome and amount >= (cfg.telegram.bigIncomeThreshold or 5000000) then
-        sendTelegramAsync(string.format(
-            "<b>Крупный заработок!</b>\nИсточник: <i>%s</i>\nСумма: <b>+%s$</b>",
-            source or "Доход", formatNumber(amount)
-        ))
+        if cfg.telegram.notifyBigIncome and amount >= (cfg.telegram.bigIncomeThreshold or 5000000) then
+            sendTelegramAsync(string.format(
+                "<b>Крупный заработок!</b>\nИсточник: <i>%s</i>\nСумма: <b>+%s$</b>",
+                source or "Доход", formatNumber(amount)
+            ))
+        end
     end
 
     local updated = false
@@ -15515,6 +15518,8 @@ local function renderChartsTab()
     local todayMoney = todayRec and (todayRec.money or 0) or 0
     local todayAZ = todayRec and (todayRec.az or 0) or 0
     local todaySources = todayRec and todayRec.sources or {}
+    local accSumToday = (todaySources.personal_account and todaySources.personal_account.sum) or 0
+    todayMoney = math.max(0, todayMoney - accSumToday)
 
     local hoursElapsed = math.max(1 / 60, (os.clock() - sessionStartClock) / 3600)
     local ratePerHour = math.floor(sessionIncome / hoursElapsed)
@@ -15522,7 +15527,7 @@ local function renderChartsTab()
     local sourceBreakdown = {}
     local breakdownTotal = 0
     for _, s in ipairs(INCOME_SOURCES_LIST) do
-        if not s.isAZ then
+        if not s.isAZ and s.key ~= "personal_account" then
             local st = todaySources[s.key]
             local val = st and (st.sum or 0) or (sessionBySource[s.key] or 0)
             local cnt = st and (st.count or 0) or 0
@@ -16020,7 +16025,7 @@ local function renderStatisticsTab()
     imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
     imgui.BeginChild("StatsSourcesBreakdown", imgui.ImVec2(0, 0), true)
     imgui.SetCursorPos(imgui.ImVec2(14, 10))
-    imgui.Text(u8(useAll and ("Заработок по источникам — нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням — нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
+    imgui.Text(u8(useAll and ("Заработок по источникам ? нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням ? нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
     imgui.Separator()
 
     local sdl = imgui.GetWindowDrawList()
