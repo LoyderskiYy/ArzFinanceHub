@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.4")
+script_version("1.0.5")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -69,6 +69,7 @@ cachedIMWeekTime = 0
 oilLog = {}
 taxiLog = {}
 incassLog = {}
+roadLog = {}
 stockLog = {}
 stockPendingTime = {}
 stockScannedThisSession = false
@@ -156,6 +157,7 @@ local tgConfig = {
 AUTO_AD_CHATS = {"/vr", "/ad", "/s", "/al", "/fam", "/r", "/rb", "/f", "/fb", "/g"}
 autoAdConfig = {
     saveDelay = false,
+    noVrReset = false,
     ads = {},
 }
 chatFilterConfig = {
@@ -164,7 +166,7 @@ chatFilterConfig = {
 }
 autoAdVrDialogState = { pending = false, withAd = false, pendingTime = 0 }
 cryptoPriceDialogState = { pending = false, pendingTime = 0 }
-autoAdAdDialogState = { pending = false, pendingTime = 0, radioIdx = 0, vip = false }
+autoAdAdDialogState = { pending = false, pendingTime = 0, radioIdx = 0, vip = false, biz = false, cmdText = nil, retries = 0 }
 AD_RADIO_STATIONS = {[1] = "Los Santos", [2] = "Las Venturas", [3] = "San Fierro"}
 local sampfuncsNot = [[
  Не обнаружен файл SAMPFUNCS.asi в папке игры, вследствие чего
@@ -751,6 +753,7 @@ paydayUiConfigPath = configDir .. "payday_ui_config.json"
 oilStatsPath = configDir .. "oil_stats.json"
 local taxiStatsPath = configDir .. "taxi_stats.json"
 incassStatsPath = configDir .. "incass_stats.json"
+roadStatsPath = configDir .. "road_stats.json"
 stockStatsPath = configDir .. "stock_stats.json"
 oilConfigPath = configDir .. "oil_config.json"
 caseConfigPath = configDir .. "case_config.json"
@@ -1440,9 +1443,10 @@ local settings = {
     rareSoundFile = "rare.wav",
     coalSoundFile = "ugol.wav",
     achivSoundFile = "achiv.wav",
-    farmOverlayEnabled = false, mineOverlayEnabled = false, sawmillOverlayEnabled = false, oilOverlayEnabled = false, taxiOverlayEnabled = false, incassOverlayEnabled = false,
+    farmOverlayEnabled = false, mineOverlayEnabled = false, sawmillOverlayEnabled = false, oilOverlayEnabled = false, taxiOverlayEnabled = false, incassOverlayEnabled = false, roadOverlayEnabled = false,
     taxiEnabled = false,
     incassEnabled = false,
+    roadEnabled = true,
     oilEnabled = true,
     undermineEnabled = false, underminelavkaEnabled = false, regularmineEnabled = false, farmEnabled = false, sawmillEnabled = false,
     overlayTimerEnabled = false, mineSpawnTimerEnabled = false, overlayStyle = 1, overlayColumns = 2, totalIncomeGoal = 1000000, talonAutoScanEnabled = true,
@@ -1505,13 +1509,14 @@ local mineItemAmounts = { stone = 6, metal = 3, bronze = 3, silver = 2, gold = 2
 local needSave = false
 local needSaveColor = imgui.ImColor(250, 66, 66, 102):GetVec4()
 local overlayConfigs = {
-    [WORK_TYPES.FARM] = { x = 15, y = 300, w = 220, h = 160 },
-    [WORK_TYPES.MINE] = { x = 15, y = 300, w = 280, h = 200 },
-    [WORK_TYPES.SAWMILL] = { x = 15, y = 300, w = 220, h = 120 }
+    [WORK_TYPES.FARM] = { x = 15, y = 300, w = 276, h = 250 },
+    [WORK_TYPES.MINE] = { x = 15, y = 300, w = 316, h = 270 },
+    [WORK_TYPES.SAWMILL] = { x = 15, y = 300, w = 264, h = 196 }
 }
-oilOverlayConfig = { x = 15, y = 300, w = 200, h = 170 }
-taxiOverlayConfig = { x = 15, y = 300, w = 200, h = 140 }
-incassOverlayConfig = { x = 15, y = 300, w = 235, h = 200 }
+oilOverlayConfig = { x = 15, y = 300, w = 276, h = 224 }
+taxiOverlayConfig = { x = 15, y = 300, w = 266, h = 206 }
+incassOverlayConfig = { x = 15, y = 300, w = 276, h = 246 }
+roadOverlayConfig = { x = 15, y = 300, w = 276, h = 240 }
 -- Таймер для оверлея
 local overlayTimer = {
     enabled = false,
@@ -1544,6 +1549,8 @@ cb_taxi = imgui.ImBool(false)
 cb_taxi_overlay = imgui.ImBool(false)
 cb_incass_overlay = imgui.ImBool(false)
 cb_incass = imgui.ImBool(false)
+cb_road_overlay = imgui.ImBool(false)
+cb_road = imgui.ImBool(true)
 cb_sawmill = imgui.ImBool(false)
 goal_vol_slider = imgui.ImInt(80)
 pickup_vol_slider = imgui.ImInt(80)
@@ -1658,6 +1665,7 @@ function saveAutoAdConfig()
     local _, playerId = sampGetPlayerIdByCharHandle(PLAYER_PED)
     local data = {
         saveDelay = autoAdConfig.saveDelay,
+        noVrReset = autoAdConfig.noVrReset,
         serverHost = getCurrentServer() or "",
         serverNick = sampGetPlayerNickname(playerId) or "",
         ads = {}
@@ -1675,6 +1683,7 @@ function saveAutoAdConfig()
             vrWithAd = ad.vrWithAd,
             adRadioIdx = ad.adRadioIdx,
             adVip = ad.adVip,
+            adBiz = ad.adBiz,
             adResendEnabled = ad.adResendEnabled,
             adResendSeconds = ad.adResendSecBuf and ad.adResendSecBuf.v,
             nextSend = autoAdConfig.saveDelay and ad.nextSend or nil,
@@ -1698,6 +1707,7 @@ function loadAutoAdConfig()
     local data = decodeJson(content)
     if not data then return end
     autoAdConfig.saveDelay = data.saveDelay or false
+    autoAdConfig.noVrReset = data.noVrReset or false
     autoAdConfig.savedHost = data.serverHost or ""
     autoAdConfig.savedNick = data.serverNick or ""
     for i, ad in ipairs(data.ads or {}) do
@@ -1714,6 +1724,7 @@ function loadAutoAdConfig()
             vrWithAd = ad.vrWithAd or false,
             adRadioIdx = ad.adRadioIdx or 0,
             adVip = ad.adVip or false,
+            adBiz = ad.adBiz or false,
             adResendEnabled = ad.adResendEnabled or false,
             nextSend = nextSend,
             lastSend = nextSend - interval,
@@ -2261,6 +2272,19 @@ local function generateReport(period)
         report = report .. "\n"
     end
     totalAll = totalAll + oilMoney
+
+    -- Ремонтник дорог
+    local roadMoney = sumLog(roadLog, function(e) return e.money or 0 end)
+    local roadBonus = sumLog(roadLog, function(e) return rhLootSum(e) end)
+    local roadTotal = roadMoney + roadBonus
+    if roadTotal ~= 0 then
+        report = report .. sectionHeader("&#128736;", "Ремонтник дорог", roadTotal)
+        if roadBonus ~= 0 then
+            report = report .. "    &#128230; Ларцы: <b>" .. formatNumber(roadBonus) .. "$</b>\n"
+        end
+        report = report .. "\n"
+    end
+    totalAll = totalAll + roadTotal
     
     -- Сторонний доход (вместо Item Market): Аренда / Осколки / Кейсы / Криптовалюта
     local rentMoney = 0
@@ -3096,12 +3120,4437 @@ function applyAlpha(color, alpha)
     local a = math.floor(math.floor(color / 0x1000000) * alpha)
     return (color % 0x1000000) + (a * 0x1000000)
 end
+
+function autoInviteLower(s)
+    s = tostring(s or ""):lower()
+    s = s:gsub("[\192-\223]", function(c) return string.char(c:byte() + 32) end)
+    s = s:gsub("\168", "\184")
+    return s
+end
+function rhPct(s)
+    return (tostring(s):gsub("[^%w]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+function rhUnPct(s)
+    return (tostring(s):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+rhInfoDbgWrite = rhInfoDbgWrite or function() end
+rhInfoDbgOut = rhInfoDbgOut or function() end
+
+itemsDBPath = configDir .. "items_db.json"
+itemsDB = {}      
+itemsDBList = {}  
+itemsDBLoading = false
+itemPickerSearchBuf = imgui.ImBuffer(64)
+itemPickerTargetAd = nil
+itemPickerOpen = false
+itemPickerAnchor = imgui.ImVec2(0, 0)
+itemPickerMode = 1
+itemPickerTargetBuf = nil
+RH_INV = RH_INV or {items = {}, tok = {}, full = false, last = -100, ver = 0, savedVer = 0, saveAt = 0, checkAt = -100}
+RH_INV.file = configDir .. "ad_inventory.json"
+function rhItemName(id)
+    local n = itemsDB[tostring(id)]
+    if n and n ~= "" then return n end
+    return "Предмет #" .. tostring(id)
+end
+function rhInvWho()
+    local ok, nick = pcall(function()
+        local _, pid = sampGetPlayerIdByCharHandle(PLAYER_PED)
+        return sampGetPlayerNickname(pid)
+    end)
+    local ok2, ip, port = pcall(sampGetCurrentServerAddress)
+    if not ok or not nick or not ok2 or not ip then return nil end
+    return nick .. "@" .. tostring(ip) .. ":" .. tostring(port)
+end
+function rhInvOnCef(text)
+    if not text:find("event.inventory.playerInventory", 1, true) then return end
+    local ev, payload = nftParseEvent(text)
+    if ev ~= "event.inventory.playerInventory" or not payload then return end
+    local ok, d = pcall(decodeJson, payload)
+    if not ok or type(d) ~= "table" then return end
+    local p = d[1] or d
+    if type(p) ~= "table" or type(p.data) ~= "table" then return end
+    if tonumber(p.data.type) ~= 1 or type(p.data.items) ~= "table" then return end
+    local store = RH_INV.items
+    local action = tonumber(p.action)
+    RH_INV.raw = RH_INV.raw or {}
+    for _, it in ipairs(p.data.items) do
+        if type(it) == "table" and type(it.slot) == "number" then
+            RH_INV.raw[tostring(action) .. ":" .. it.slot] = encodeJson(it)
+        end
+    end
+    if action == 0 then
+        local now = os.clock()
+        if now - RH_INV.last > 1.5 then
+            for k in pairs(store) do store[k] = nil end
+        end
+        RH_INV.last, RH_INV.full = now, true
+        for _, it in ipairs(p.data.items) do
+            if type(it) == "table" and type(it.slot) == "number" and type(it.item) == "number" then
+                store[it.slot] = {item = it.item, amount = tonumber(it.amount), text = tostring(it.text or ""), time = tonumber(it.time) or 0}
+            end
+        end
+    elseif action == 2 then
+        for _, it in ipairs(p.data.items) do
+            if type(it) == "table" and type(it.slot) == "number" then
+                if type(it.item) ~= "number" then
+                    store[it.slot] = nil
+                else
+                    local cur = store[it.slot]
+                    if not cur or cur.item ~= it.item then
+                        cur = {item = it.item, amount = tonumber(it.amount), text = "", time = 0}
+                        store[it.slot] = cur
+                    elseif type(it.amount) == "number" then
+                        cur.amount = it.amount
+                    end
+                    if it.text ~= nil then cur.text = tostring(it.text) end
+                    if it.time ~= nil then cur.time = tonumber(it.time) or 0 end
+                end
+            end
+        end
+    else
+        return
+    end
+    RH_INV.ver = RH_INV.ver + 1
+end
+function rhInvSave()
+    local who = rhInvWho()
+    if not who then return end
+    local inv, tok = {}, {}
+    for slot, e in pairs(RH_INV.items) do
+        inv[tostring(slot)] = {item = e.item, amount = e.amount, text = e.text, time = e.time}
+    end
+    for k, v in pairs(RH_INV.tok) do tok[k] = v end
+    local f = io.open(RH_INV.file, "w")
+    if f then
+        f:write(encodeJson({who = who, time = os.time(), inv = inv, tok = tok}))
+        f:close()
+    end
+    RH_INV.savedVer = RH_INV.ver
+end
+function rhInvLoad()
+    local who = rhInvWho()
+    if not who then return end
+    RH_INV.loadedWho = who
+    local f = io.open(RH_INV.file, "r")
+    if not f then return end
+    local content = f:read("*a")
+    f:close()
+    local ok, d = pcall(decodeJson, content)
+    if not ok or type(d) ~= "table" or d.who ~= who then return end
+    if type(d.tok) == "table" then
+        for k, v in pairs(d.tok) do
+            if RH_INV.tok[k] == nil and type(v) == "number" then RH_INV.tok[k] = v end
+        end
+    end
+    if not RH_INV.full and type(d.inv) == "table" then
+        for k, e in pairs(d.inv) do
+            local slot = tonumber(k)
+            if slot and type(e) == "table" and type(e.item) == "number" then
+                RH_INV.items[slot] = {item = e.item, amount = tonumber(e.amount), text = tostring(e.text or ""), time = tonumber(e.time) or 0}
+            end
+        end
+        RH_INV.full = true
+        RH_INV.ver = RH_INV.ver + 1
+        RH_INV.savedVer = RH_INV.ver
+    end
+end
+function rhInvTick()
+    local now = os.clock()
+    if RH_INV.sync and now > RH_INV.sync.till then
+        RH_INV.sync = nil
+        sampAddChatMessage(SCRIPT_PREFIX .. "Не удалось обновить инвентарь: сервер не ответил.", SCRIPT_COLOR)
+    end
+    if now - RH_INV.checkAt >= 2 then
+        RH_INV.checkAt = now
+        local who = rhInvWho()
+        if who and who ~= RH_INV.loadedWho then
+            if RH_INV.loadedWho ~= nil then
+                RH_INV.items, RH_INV.tok, RH_INV.full = {}, {}, false
+                RH_INV.ver = RH_INV.ver + 1
+            end
+            rhInvLoad()
+        end
+    end
+    if RH_INV.ver ~= RH_INV.savedVer and now - RH_INV.saveAt > 3 and RH_INV.ver > 0 then
+        RH_INV.saveAt = now
+        pcall(rhInvSave)
+    end
+end
+function rhInvStrip(s)
+    return cp1251Lower((s:gsub("%s*%b()%s*$", "")))
+end
+function rhInvNameIndex()
+    if RH_INV.nameIdx and RH_INV.nameIdxN == #itemsDBList then return RH_INV.nameIdx end
+    local idx = {}
+    for _, it in ipairs(itemsDBList) do
+        local k = it.nameLower
+        idx[k] = idx[k] or {}
+        idx[k][#idx[k] + 1] = it.n
+    end
+    RH_INV.nameIdx, RH_INV.nameIdxN = idx, #itemsDBList
+    return idx
+end
+function rhInvSyncStart()
+    if RH_INV.sync then return end
+    if scanState.active then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Дождись окончания сканирования инвентаря и повтори.", SCRIPT_COLOR)
+        return
+    end
+    if not (isSampAvailable() and sampIsLocalPlayerSpawned() and not sampIsChatInputActive() and not sampIsDialogActive()) then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Нельзя обновить инвентарь: закрой чат и открытые диалоги.", SCRIPT_COLOR)
+        return
+    end
+    RH_INV.sync = {state = "stats", till = os.clock() + 10, rows = {}, pages = 0}
+    sampSendChat("/stats")
+end
+function rhInvSyncFinish()
+    local rows = RH_INV.sync.rows
+    RH_INV.sync = nil
+    local idx = rhInvNameIndex()
+    local old, new = RH_INV.items, {}
+    local ok, amb, unk = 0, 0, 0
+    for _, r in ipairs(rows) do
+        local cur = old[r.slot]
+        local key, skey = cp1251Lower(r.name), rhInvStrip(r.name)
+        local curName = cur and itemsDB[tostring(cur.item)]
+        if curName and (cp1251Lower(curName) == key or rhInvStrip(curName) == skey) then
+            new[r.slot] = {item = cur.item, amount = r.amount or cur.amount, text = cur.text, time = cur.time}
+            ok = ok + 1
+        else
+            local ids = idx[key] or idx[skey]
+            if ids and #ids == 1 then
+                new[r.slot] = {item = ids[1], amount = r.amount}
+                if cur and cur.item == ids[1] then
+                    new[r.slot].text, new[r.slot].time = cur.text, cur.time
+                end
+                ok = ok + 1
+            elseif ids then
+                amb = amb + 1
+            else
+                unk = unk + 1
+            end
+        end
+    end
+    if ok == 0 and #rows > 0 then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Не удалось опознать предметы инвентаря (база предметов не загружена?).", SCRIPT_COLOR)
+        return
+    end
+    for k in pairs(old) do old[k] = nil end
+    for k, v in pairs(new) do old[k] = v end
+    RH_INV.full = true
+    RH_INV.ver = RH_INV.ver + 1
+    local msg = "Инвентарь обновлён (предметов: " .. ok .. ")."
+    if amb + unk > 0 then
+        msg = msg .. " Не опознано: " .. (amb + unk) .. " (одинаковые или неизвестные названия)."
+    end
+    sampAddChatMessage(SCRIPT_PREFIX .. msg, SCRIPT_COLOR)
+end
+function rhInvSyncDialog(id, title, button1, button2, text)
+    local s = RH_INV.sync
+    if not s or not text then return false end
+    if s.state == "stats" then
+        if title and title:find("Основная статистика", 1, true) then
+            local btn = 1
+            if button2 and button2:find("Инвентарь", 1, true) and not (button1 and button1:find("Инвентарь", 1, true)) then btn = 0 end
+            sampSendDialogResponse(id, btn, 0, "")
+            s.state = "list"
+            return true
+        end
+    elseif s.state == "list" and text:find("[слот] Название", 1, true) then
+        s.pages = s.pages + 1
+        s.till = os.clock() + 10
+        local nextIdx, nextText
+        local n = -1
+        for line in text:gmatch("[^\r\n]+") do
+            local plainLine = line:gsub("{%x%x%x%x%x%x}", "")
+            if n >= 0 then
+                local cell = plainLine:match("^([^\t]*)") or plainLine
+                if cell:find("^>>") then
+                    nextIdx, nextText = n, cell
+                else
+                    local slot, name = cell:match("^%[(%d+)%]%s*(.+)$")
+                    if slot then
+                        local qty = plainLine:match("\t%[(%d+)%s*шт")
+                        s.rows[#s.rows + 1] = {slot = tonumber(slot), name = name, amount = tonumber(qty)}
+                    end
+                end
+            end
+            n = n + 1
+        end
+        if nextIdx and s.pages < 60 then
+            sampSendDialogResponse(id, 1, nextIdx, nextText)
+        else
+            sampSendDialogResponse(id, 0, 0, "")
+            rhInvSyncFinish()
+        end
+        return true
+    end
+    return false
+end
+function rhInvSlotItem(slot, ty)
+    if ty ~= 1 then return nil, false end
+    local want = RH_INV.tok["slot" .. slot .. "_" .. ty]
+    local e = RH_INV.items[slot]
+    if want then
+        if e and e.item == want then return want, true end
+        for _, x in pairs(RH_INV.items) do
+            if x.item == want then return want, true end
+        end
+        return want, false
+    end
+    if e then return e.item, true end
+    return nil, false
+end
+function rhInvResolve(text)
+    local bad
+    local out = text:gsub(":slot(%d+)_(%d+):", function(s, t)
+        if bad then return end
+        local slot, ty = tonumber(s), tonumber(t)
+        if ty ~= 1 then
+            bad = "надетые на персонажа вещи не поддерживаются, выбери предмет из инвентаря"
+            return
+        end
+        if not RH_INV.full then
+            bad = "нет данных инвентаря (в выборе предмета открой «Мой инвентарь» и нажми «Обновить»)"
+            return
+        end
+        local key = "slot" .. s .. "_" .. t
+        local want = RH_INV.tok[key]
+        local e = RH_INV.items[slot]
+        if e and (want == nil or e.item == want) then return end
+        if want then
+            local best
+            for sl, x in pairs(RH_INV.items) do
+                if x.item == want and (not best or sl < best) then best = sl end
+            end
+            if best then
+                local nk = "slot" .. best .. "_" .. t
+                RH_INV.tok[nk] = want
+                RH_INV.ver = RH_INV.ver + 1
+                return ":" .. nk .. ":"
+            end
+            bad = "предмет «" .. rhItemName(want) .. "» не найден в твоём инвентаре"
+        else
+            bad = "выбранная ячейка инвентаря (" .. slot .. ") пуста"
+        end
+    end)
+    if bad then return nil, bad end
+    return out
+end
+function rhRentUntil(e)
+    if not e or not e.time or e.time <= os.time() then return nil end
+    local t, isRent = rhCdInfo(e)
+    if not isRent then return nil end
+    return t
+end
+function rhCdInfo(e)
+    if not e or not e.time or e.time <= os.time() then return nil end
+    local txt = e.text or ""
+    local pref = txt:sub(1, 2)
+    return e.time, (pref == "P:" or pref == "R:" or txt:match("^%d+$") ~= nil)
+end
+function rhRentLeft(untilTs)
+    local left = math.max(untilTs - os.time(), 0)
+    local d, h, m = math.floor(left / 86400), math.floor(left % 86400 / 3600), math.floor(left % 3600 / 60)
+    if d > 0 then return d .. "д " .. h .. "ч" end
+    if h > 0 then return h .. "ч " .. m .. "м" end
+    return math.max(m, 1) .. "м"
+end
+function rhInvRows(q)
+    local c = RH_INV.rowsCache
+    if c and c.ver == RH_INV.ver and c.q == q then return c.rows end
+    local rows = {}
+    local isNum = q:match("^%d+$")
+    for slot, e in pairs(RH_INV.items) do
+        local name = rhItemName(e.item)
+        local hit = true
+        if q ~= "" then
+            if isNum then hit = tostring(e.item):find(q, 1, true) ~= nil
+            else hit = cp1251Lower(name):find(q, 1, true) ~= nil end
+        end
+        if hit then rows[#rows + 1] = {slot = slot, item = e.item, amount = e.amount, u8name = u8(name)} end
+    end
+    table.sort(rows, function(a, b) return a.slot < b.slot end)
+    RH_INV.rowsCache = {ver = RH_INV.ver, q = q, rows = rows}
+    return rows
+end
+function rhFitText(str, maxW)
+    if imgui.CalcTextSize(str).x <= maxW then return str end
+    local chars = {}
+    for ch in str:gmatch("[\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+    local k = #chars
+    while k > 0 do
+        k = k - 1
+        local shown = table.concat(chars, "", 1, k) .. "..."
+        if imgui.CalcTextSize(shown).x <= maxW then return shown end
+    end
+    return "..."
+end
+local cp1251LowerMap = {}
+for b = 0xC0, 0xDF do cp1251LowerMap[string.char(b)] = string.char(b + 0x20) end
+cp1251LowerMap[string.char(0xA8)] = string.char(0xB8)
+for b = 0x41, 0x5A do cp1251LowerMap[string.char(b)] = string.char(b + 0x20) end
+function cp1251Lower(str)
+    return (str:gsub("[\65-\90\168\192-\223]", cp1251LowerMap))
+end
+function rebuildItemsDBList(yieldEvery)
+    local list, cnt = {}, 0
+    for id, name in pairs(itemsDB) do
+        cnt = cnt + 1
+        list[cnt] = { id = id, n = tonumber(id) or 0, name = name, nameLower = cp1251Lower(name) }
+        if yieldEvery and cnt % yieldEvery == 0 then wait(0) end
+    end
+    table.sort(list, function(a, b) return a.n < b.n end)
+    itemsDBList = list
+end
+function loadItemsDBFromDisk()
+    local f = io.open(itemsDBPath, "r")
+    if f then
+        local content = f:read("*a")
+        f:close()
+        local ok, data = pcall(decodeJson, content)
+        if ok and data then
+            itemsDB = data
+            rebuildItemsDBList()
+            return true
+        end
+    end
+    return false
+end
+function saveItemsDBToDisk()
+    local dir = dirml .. "/ResHelper/files"
+    if not doesDirectoryExist(dir) then
+        createDirectory(dir)
+    end
+    local f = io.open(itemsDBPath, "w")
+    if f then
+        f:write(encodeJson(itemsDB))
+        f:close()
+    end
+end
+function downloadItemsDB()
+    if itemsDBLoading then return end
+    itemsDBLoading = true
+    local asyncReq = effil.thread(function(u)
+        local req = require("requests")
+        local ok, result = pcall(req.get, u)
+        if ok and result then
+            return result.text
+        end
+        return nil
+    end)("https://items.shinoa.tech/items.php")
+    lua_thread.create(function()
+        local startTime = os.time()
+        while true do
+            local status = asyncReq:status()
+            if status == "completed" then
+                local text = asyncReq:get()
+                itemsDBLoading = false
+                if text then
+                    local ok, parsed = pcall(decodeJson, text)
+                    if ok and parsed then
+                        wait(0)
+                        local newDB, newCount = {}, 0
+                        for i, item in ipairs(parsed) do
+                            if item.id and item.item_name then
+                                newDB[tostring(item.id)] = u8:decode(tostring(item.item_name))
+                                newCount = newCount + 1
+                            end
+                            if i % 500 == 0 then wait(0) end
+                        end
+                        local changed = newCount ~= #itemsDBList
+                        if not changed then
+                            for id, name in pairs(newDB) do
+                                if itemsDB[id] ~= name then changed = true; break end
+                            end
+                        end
+                        if changed then
+                            itemsDB = newDB
+                            rebuildItemsDBList(1500)
+                            wait(0)
+                            saveItemsDBToDisk()
+                        end
+                        scanSummary.itemsDBCount = #itemsDBList
+                        sampAddChatMessage(SCRIPT_PREFIX .. "База предметов обновлена (" .. #itemsDBList .. " шт.)", SCRIPT_COLOR)
+                    else
+                        sampAddChatMessage(SCRIPT_PREFIX .. "Не удалось разобрать базу предметов.", SCRIPT_COLOR)
+                    end
+                else
+                    sampAddChatMessage(SCRIPT_PREFIX .. "Не удалось скачать базу предметов.", SCRIPT_COLOR)
+                end
+                return
+            elseif status == "canceled" or (os.time() - startTime > 15) then
+                itemsDBLoading = false
+                return
+            end
+            wait(0)
+        end
+    end)
+end
+RHWEBP = (function()
+local T_COEF0 = {
+128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+128,128,128,128,128,128,128,128,128,253,136,254,255,228,219,128,128,128,128,128,189,129,242,255,
+227,213,255,219,128,128,128,106,126,227,252,214,209,255,255,128,128,128,1,98,248,255,236,226,
+255,255,128,128,128,181,133,238,254,221,234,255,154,128,128,128,78,134,202,247,198,180,255,219,
+128,128,128,1,185,249,255,243,255,128,128,128,128,128,184,150,247,255,236,224,128,128,128,128,
+128,77,110,216,255,236,230,128,128,128,128,128,1,101,251,255,241,255,128,128,128,128,128,170,
+139,241,252,236,209,255,255,128,128,128,37,116,196,243,228,255,255,255,128,128,128,1,204,254,
+255,245,255,128,128,128,128,128,207,160,250,255,238,128,128,128,128,128,128,102,103,231,255,211,
+171,128,128,128,128,128,1,152,252,255,240,255,128,128,128,128,128,177,135,243,255,234,225,128,
+128,128,128,128,80,129,211,255,194,224,128,128,128,128,128,1,1,255,128,128,128,128,128,128,
+128,128,246,1,255,128,128,128,128,128,128,128,128,255,128,128,128,128,128,128,128,128,128,128,
+198,35,237,223,193,187,162,160,145,155,62,131,45,198,221,172,176,220,157,252,221,1,68,47,
+146,208,149,167,221,162,255,223,128,1,149,241,255,221,224,255,255,128,128,128,184,141,234,253,
+222,220,255,199,128,128,128,81,99,181,242,176,190,249,202,255,255,128,1,129,232,253,214,197,
+242,196,255,255,128,99,121,210,250,201,198,255,202,128,128,128,23,91,163,242,170,187,247,210,
+255,255,128,1,200,246,255,234,255,128,128,128,128,128,109,178,241,255,231,245,255,255,128,128,
+128,44,130,201,253,205,192,255,255,128,128,128,1,132,239,251,219,209,255,165,128,128,128,94,
+136,225,251,218,190,255,255,128,128,128,22,100,174,245,186,161,255,199,128,128,128,1,182,249,
+255,232,235,128,128,128,128,128,124,143,241,255,227,234,128,128,128,128,128,35,77,181,251,193,
+211,255,205,128,128,128,1,157,247,255,236,231,255,255,128,128,128,121,141,235,255,225,227,255,
+255,128,128,128,45,99,188,251,195,217,255,224,128,128,128,1,1,251,255,213,255,128,128,128,
+128,128,203,1,248,255,255,128,128,128,128,128,128,137,1,177,255,224,255,128,128,128,128,128,
+253,9,248,251,207,208,255,192,128,128,128,175,13,224,243,193,185,249,198,255,255,128,73,17,
+171,221,161,179,236,167,255,234,128,1,95,247,253,212,183,255,255,128,128,128,239,90,244,250,
+211,209,255,255,128,128,128,155,77,195,248,188,195,255,255,128,128,128,1,24,239,251,218,219,
+255,205,128,128,128,201,51,219,255,196,186,128,128,128,128,128,69,46,190,239,201,218,255,228,
+128,128,128,1,191,251,255,255,128,128,128,128,128,128,223,165,249,255,213,255,128,128,128,128,
+128,141,124,248,255,255,128,128,128,128,128,128,1,16,248,255,255,128,128,128,128,128,128,190,
+36,230,255,236,255,128,128,128,128,128,149,1,255,128,128,128,128,128,128,128,128,1,226,255,
+128,128,128,128,128,128,128,128,247,192,255,128,128,128,128,128,128,128,128,240,128,255,128,128,
+128,128,128,128,128,128,1,134,252,255,255,128,128,128,128,128,128,213,62,250,255,255,128,128,
+128,128,128,128,55,93,255,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,
+202,24,213,235,186,191,220,160,240,175,255,126,38,182,232,169,184,228,174,255,187,128,61,46,
+138,219,151,178,240,170,255,216,128,1,112,230,250,199,191,247,159,255,255,128,166,109,228,252,
+211,215,255,174,128,128,128,39,77,162,232,172,180,245,178,255,255,128,1,52,220,246,198,199,
+249,220,255,255,128,124,74,191,243,183,193,250,221,255,255,128,24,71,130,219,154,170,243,182,
+255,255,128,1,182,225,249,219,240,255,224,128,128,128,149,150,226,252,216,205,255,171,128,128,
+128,28,108,170,242,183,194,254,223,255,255,128,1,81,230,252,204,203,255,192,128,128,128,123,
+102,209,247,188,196,255,233,128,128,128,20,95,153,243,164,173,255,203,128,128,128,1,222,248,
+255,216,213,128,128,128,128,128,168,175,246,252,235,205,255,255,128,128,128,47,116,215,255,211,
+212,255,255,128,128,128,1,121,236,253,212,214,255,255,128,128,128,141,84,213,252,201,202,255,
+219,128,128,128,42,80,160,240,162,185,255,205,128,128,128,1,1,255,128,128,128,128,128,128,
+128,128,244,1,255,128,128,128,128,128,128,128,128,238,1,255,128,128,128,128,128,128,128,128
+}
+local T_UPD = {
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,176,246,255,255,255,255,255,255,255,255,255,223,241,252,255,
+255,255,255,255,255,255,255,249,253,253,255,255,255,255,255,255,255,255,255,244,252,255,255,255,
+255,255,255,255,255,234,254,254,255,255,255,255,255,255,255,255,253,255,255,255,255,255,255,255,
+255,255,255,255,246,254,255,255,255,255,255,255,255,255,239,253,254,255,255,255,255,255,255,255,
+255,254,255,254,255,255,255,255,255,255,255,255,255,248,254,255,255,255,255,255,255,255,255,251,
+255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,253,254,
+255,255,255,255,255,255,255,255,251,254,254,255,255,255,255,255,255,255,255,254,255,254,255,255,
+255,255,255,255,255,255,255,254,253,255,254,255,255,255,255,255,255,250,255,254,255,254,255,255,
+255,255,255,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+217,255,255,255,255,255,255,255,255,255,255,225,252,241,253,255,255,254,255,255,255,255,234,250,
+241,250,253,255,253,254,255,255,255,255,254,255,255,255,255,255,255,255,255,255,223,254,254,255,
+255,255,255,255,255,255,255,238,253,254,254,255,255,255,255,255,255,255,255,248,254,255,255,255,
+255,255,255,255,255,249,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,253,255,255,255,255,255,255,255,255,255,247,254,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,253,254,255,255,255,255,255,255,255,255,252,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,254,
+255,255,255,255,255,255,255,255,253,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,254,253,255,255,255,255,255,255,255,255,250,255,255,255,255,255,255,
+255,255,255,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+186,251,250,255,255,255,255,255,255,255,255,234,251,244,254,255,255,255,255,255,255,255,251,251,
+243,253,254,255,254,255,255,255,255,255,253,254,255,255,255,255,255,255,255,255,236,253,254,255,
+255,255,255,255,255,255,255,251,253,253,254,254,255,255,255,255,255,255,255,254,254,255,255,255,
+255,255,255,255,255,254,254,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,254,255,255,255,255,255,255,255,255,255,254,254,255,255,255,255,255,255,255,255,
+255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,254,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+248,255,255,255,255,255,255,255,255,255,255,250,254,252,254,255,255,255,255,255,255,255,248,254,
+249,253,255,255,255,255,255,255,255,255,253,253,255,255,255,255,255,255,255,255,246,253,253,255,
+255,255,255,255,255,255,255,252,254,251,254,254,255,255,255,255,255,255,255,254,252,255,255,255,
+255,255,255,255,255,248,254,253,255,255,255,255,255,255,255,255,253,255,254,254,255,255,255,255,
+255,255,255,255,251,254,255,255,255,255,255,255,255,255,245,251,254,255,255,255,255,255,255,255,
+255,253,253,254,255,255,255,255,255,255,255,255,255,251,253,255,255,255,255,255,255,255,255,252,
+253,254,255,255,255,255,255,255,255,255,255,254,255,255,255,255,255,255,255,255,255,255,252,255,
+255,255,255,255,255,255,255,255,249,255,254,255,255,255,255,255,255,255,255,255,255,254,255,255,
+255,255,255,255,255,255,255,255,253,255,255,255,255,255,255,255,255,250,255,255,255,255,255,255,
+255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
+255,255,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255
+}
+local T_BMODES = {
+231,120,48,89,115,113,120,152,112,152,179,64,126,170,118,46,70,95,175,69,143,80,85,82,
+72,155,103,56,58,10,171,218,189,17,13,152,114,26,17,163,44,195,21,10,173,121,24,80,
+195,26,62,44,64,85,144,71,10,38,171,213,144,34,26,170,46,55,19,136,160,33,206,71,
+63,20,8,114,114,208,12,9,226,81,40,11,96,182,84,29,16,36,134,183,89,137,98,101,
+106,165,148,72,187,100,130,157,111,32,75,80,66,102,167,99,74,62,40,234,128,41,53,9,
+178,241,141,26,8,107,74,43,26,146,73,166,49,23,157,65,38,105,160,51,52,31,115,128,
+104,79,12,27,217,255,87,17,7,87,68,71,44,114,51,15,186,23,47,41,14,110,182,183,
+21,17,194,66,45,25,102,197,189,23,18,22,88,88,147,150,42,46,45,196,205,43,97,183,
+117,85,38,35,179,61,39,53,200,87,26,21,43,232,171,56,34,51,104,114,102,29,93,77,
+39,28,85,171,58,165,90,98,64,34,22,116,206,23,34,43,166,73,107,54,32,26,51,1,
+81,43,31,68,25,106,22,64,171,36,225,114,34,19,21,102,132,188,16,76,124,62,18,78,
+95,85,57,50,48,51,193,101,35,159,215,111,89,46,111,60,148,31,172,219,228,21,18,111,
+112,113,77,85,179,255,38,120,114,40,42,1,196,245,209,10,25,109,88,43,29,140,166,213,
+37,43,154,61,63,30,155,67,45,68,1,209,100,80,8,43,154,1,51,26,71,142,78,78,
+16,255,128,34,197,171,41,40,5,102,211,183,4,1,221,51,50,17,168,209,192,23,25,82,
+138,31,36,171,27,166,38,44,229,67,87,58,169,82,115,26,59,179,63,59,90,180,59,166,
+93,73,154,40,40,21,116,143,209,34,39,175,47,15,16,183,34,223,49,45,183,46,17,33,
+183,6,98,15,32,183,57,46,22,24,128,1,54,17,37,65,32,73,115,28,128,23,128,205,
+40,3,9,115,51,192,18,6,223,87,37,9,115,59,77,64,21,47,104,55,44,218,9,54,
+53,130,226,64,90,70,205,40,41,23,26,57,54,57,112,184,5,41,38,166,213,30,34,26,
+133,152,116,10,32,134,39,19,53,221,26,114,32,73,255,31,9,65,234,2,15,1,118,73,
+75,32,12,51,192,255,160,43,51,88,31,35,67,102,85,55,186,85,56,21,23,111,59,205,
+45,37,192,55,38,70,124,73,102,1,34,98,125,98,42,88,104,85,117,175,82,95,84,53,
+89,128,100,113,101,45,75,79,123,47,51,128,81,171,1,57,17,5,71,102,57,53,41,49,
+38,33,13,121,57,73,26,1,85,41,10,67,138,77,110,90,47,114,115,21,2,10,102,255,
+166,23,6,101,29,16,10,85,128,101,196,26,57,18,10,102,102,213,34,20,43,117,20,15,
+36,163,128,68,1,26,102,61,71,37,34,53,31,243,192,69,60,71,38,73,119,28,222,37,
+68,45,128,34,1,47,11,245,171,62,17,19,70,146,85,55,62,70,37,43,37,154,100,163,
+85,160,1,63,9,92,136,28,64,32,201,85,75,15,9,9,64,255,184,119,16,86,6,28,
+5,64,255,25,248,1,56,8,17,132,137,255,55,116,128,58,15,20,82,135,57,26,121,40,
+164,50,31,137,154,133,25,35,218,51,103,44,131,131,123,31,6,158,86,40,64,135,148,224,
+45,183,128,22,26,17,131,240,154,14,1,209,45,16,21,91,64,222,7,1,197,56,21,39,
+155,60,138,23,102,213,83,12,13,54,192,255,68,47,28,85,26,85,85,128,128,32,146,171,
+18,11,7,63,144,171,4,4,246,35,27,10,146,174,171,12,26,128,190,80,35,99,180,80,
+126,54,45,85,126,47,87,176,51,41,20,32,101,75,128,139,118,146,116,128,85,56,41,15,
+176,236,85,37,9,62,71,30,17,119,118,255,17,18,138,101,38,60,138,55,70,43,26,142,
+146,36,19,30,171,255,97,27,20,138,45,61,62,219,1,81,188,64,32,41,20,117,151,142,
+20,21,163,112,19,12,61,195,128,48,4,24
+}
+local T_DC = {
+4,5,6,7,8,9,10,10,11,12,13,14,15,16,17,17,18,19,20,20,21,21,22,22,
+23,23,24,25,25,26,27,28,29,30,31,32,33,34,35,36,37,37,38,39,40,41,42,43,
+44,45,46,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,
+67,68,69,70,71,72,73,74,75,76,76,77,78,79,80,81,82,83,84,85,86,87,88,89,
+91,93,95,96,98,100,101,102,104,106,108,110,112,114,116,118,122,124,126,128,130,132,134,136,
+138,140,143,145,148,151,154,157
+}
+local T_AC = {
+4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,
+28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,
+52,53,54,55,56,57,58,60,62,64,66,68,70,72,74,76,78,80,82,84,86,88,90,92,
+94,96,98,100,102,104,106,108,110,112,114,116,119,122,125,128,131,134,137,140,143,146,149,152,
+155,158,161,164,167,170,173,177,181,185,189,193,197,201,205,209,213,217,221,225,229,234,239,245,
+249,254,259,264,269,274,279,284
+}
+local T_C2P = {
+24,7,23,25,40,6,39,41,22,26,38,42,56,5,55,57,21,27,54,58,37,43,72,4,
+71,73,20,28,53,59,70,74,36,44,88,69,75,52,60,3,87,89,19,29,86,90,35,45,
+68,76,85,91,51,61,104,2,103,105,18,30,102,106,34,46,84,92,67,77,101,107,50,62,
+120,1,119,121,83,93,17,31,100,108,66,78,118,122,33,47,117,123,49,63,99,109,82,94,
+0,116,124,65,79,16,32,98,110,48,115,125,81,95,64,114,126,97,111,80,113,127,96,112
+}
+local bit = require 'bit'
+local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
+local floor, abs, min, max = math.floor, math.abs, math.min, math.max
+local sbyte = string.byte
+local function u16(s, i) local a, b = sbyte(s, i, i + 1) return a + b * 256 end
+local function u24(s, i) local a, b, c = sbyte(s, i, i + 2) return a + b * 256 + c * 65536 end
+local function u32(s, i) local a, b, c, d = sbyte(s, i, i + 3) return a + b * 256 + c * 65536 + d * 16777216 end
+local function clip(v) if v < 0 then return 0 elseif v > 255 then return 255 end return v end
+local BANDS = { 0, 1, 2, 3, 6, 4, 5, 6, 6, 6, 6, 6, 6, 6, 6, 7, 0 }
+local ZIGZAG = { 0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 14, 15 }
+local CATS = { { 173, 148, 140 }, { 176, 155, 140, 135 }, { 180, 157, 141, 134, 130 },
+    { 254, 254, 243, 230, 196, 177, 153, 140, 133, 130, 129 } }
+local KY4 = { 0, 1, -1, 2, -2, 3, 4, 6, -3, 5, -4, -5, -6, 7, -7, 8, -8, -9 }
+local function newBD(s, pos, size)
+    local b0, b1 = sbyte(s, pos, pos + 1)
+    return { s = s, p = pos + 2, e = pos + size, value = (b0 or 0) * 256 + (b1 or 0), range = 255, bits = 0 }
+end
+local function getBit(bd, prob)
+    local range = bd.range
+    local split = 1 + floor(((range - 1) * prob) / 256)
+    local SPLIT = split * 256
+    local v
+    local value = bd.value
+    if value >= SPLIT then
+        v = 1
+        range = range - split
+        value = value - SPLIT
+    else
+        v = 0
+        range = split
+    end
+    while range < 128 do
+        value = value * 2
+        range = range * 2
+        local nb = bd.bits + 1
+        if nb == 8 then
+            nb = 0
+            local p = bd.p
+            if p < bd.e then value = value + sbyte(bd.s, p) end
+            bd.p = p + 1
+        end
+        bd.bits = nb
+    end
+    bd.range = range
+    bd.value = value
+    return v
+end
+local function getValue(bd, n)
+    local v = 0
+    for _ = 1, n do v = v * 2 + getBit(bd, 128) end
+    return v
+end
+local function getSigned(bd, n)
+    local v = getValue(bd, n)
+    if getBit(bd, 128) == 1 then return -v end
+    return v
+end
+local function getLarge(bd, probs, base)
+    local v
+    if getBit(bd, probs[base + 4]) == 0 then
+        if getBit(bd, probs[base + 5]) == 0 then v = 2 else v = 3 + getBit(bd, probs[base + 6]) end
+    else
+        if getBit(bd, probs[base + 7]) == 0 then
+            if getBit(bd, probs[base + 8]) == 0 then
+                v = 5 + getBit(bd, 159)
+            else
+                v = 7 + 2 * getBit(bd, 165)
+                v = v + getBit(bd, 145)
+            end
+        else
+            local bit1 = getBit(bd, probs[base + 9])
+            local bit0 = getBit(bd, probs[base + 10 + bit1])
+            local cat = 2 * bit1 + bit0
+            local tab = CATS[cat + 1]
+            v = 0
+            for i = 1, #tab do v = v + v + getBit(bd, tab[i]) end
+            v = v + 3 + 8 * (2 ^ cat)
+        end
+    end
+    return v
+end
+local function getCoeffs(bd, probs, t, ctx, dcq, acq, n, out, ob)
+    local base = (t * 8 + BANDS[n + 1]) * 33 + ctx * 11
+    while n < 16 do
+        if getBit(bd, probs[base + 1]) == 0 then return n end
+        while getBit(bd, probs[base + 2]) == 0 do
+            n = n + 1
+            if n == 16 then return 16 end
+            base = (t * 8 + BANDS[n + 1]) * 33
+        end
+        local nbase = (t * 8 + BANDS[n + 2]) * 33
+        local v
+        if getBit(bd, probs[base + 3]) == 0 then
+            v = 1
+            base = nbase + 11
+        else
+            v = getLarge(bd, probs, base)
+            base = nbase + 22
+        end
+        if getBit(bd, 128) == 1 then v = -v end
+        out[ob + ZIGZAG[n + 1] + 1] = v * (n > 0 and acq or dcq)
+        n = n + 1
+    end
+    return 16
+end
+local function wht(inp, out)
+    local tmp = {}
+    for i = 0, 3 do
+        local a0 = inp[1 + i] + inp[13 + i]
+        local a1 = inp[5 + i] + inp[9 + i]
+        local a2 = inp[5 + i] - inp[9 + i]
+        local a3 = inp[1 + i] - inp[13 + i]
+        tmp[1 + i] = a0 + a1
+        tmp[9 + i] = a0 - a1
+        tmp[5 + i] = a3 + a2
+        tmp[13 + i] = a3 - a2
+    end
+    for i = 0, 3 do
+        local dc = tmp[1 + i * 4] + 3
+        local a0 = dc + tmp[4 + i * 4]
+        local a1 = tmp[2 + i * 4] + tmp[3 + i * 4]
+        local a2 = tmp[2 + i * 4] - tmp[3 + i * 4]
+        local a3 = dc - tmp[4 + i * 4]
+        out[(i * 4 + 0) * 16 + 1] = floor((a0 + a1) / 8)
+        out[(i * 4 + 1) * 16 + 1] = floor((a3 + a2) / 8)
+        out[(i * 4 + 2) * 16 + 1] = floor((a0 - a1) / 8)
+        out[(i * 4 + 3) * 16 + 1] = floor((a3 - a2) / 8)
+    end
+end
+local function mul1(a) return floor(a * 20091 / 65536) + a end
+local function mul2(a) return floor(a * 35468 / 65536) end
+local function idctAdd(coef, co, W, S, px, py)
+    local tmp = {}
+    for i = 0, 3 do
+        local i0, i4, i8, i12 = coef[co + 1 + i], coef[co + 5 + i], coef[co + 9 + i], coef[co + 13 + i]
+        local a, b = i0 + i8, i0 - i8
+        local c = mul2(i4) - mul1(i12)
+        local d = mul1(i4) + mul2(i12)
+        tmp[4 * i + 1] = a + d
+        tmp[4 * i + 2] = b + c
+        tmp[4 * i + 3] = b - c
+        tmp[4 * i + 4] = a - d
+    end
+    for i = 0, 3 do
+        local dc = tmp[i + 1] + 4
+        local a, b = dc + tmp[i + 9], dc - tmp[i + 9]
+        local c = mul2(tmp[i + 5]) - mul1(tmp[i + 13])
+        local d = mul1(tmp[i + 5]) + mul2(tmp[i + 13])
+        local base = (py + i + 1) * S + px + 2
+        W[base] = clip(W[base] + floor((a + d) / 8))
+        W[base + 1] = clip(W[base + 1] + floor((b + c) / 8))
+        W[base + 2] = clip(W[base + 2] + floor((b - c) / 8))
+        W[base + 3] = clip(W[base + 3] + floor((a - d) / 8))
+    end
+end
+local function wi(S, px, py) return (py + 1) * S + px + 2 end
+local function predBig(W, S, N, mode, mbx, mby)
+    if mode == 0 then
+        local sum, dc = 0, 128
+        if mby > 0 and mbx > 0 then
+            for i = 0, N - 1 do sum = sum + W[wi(S, i, -1)] + W[wi(S, -1, i)] end
+            dc = floor((sum + N) / (2 * N))
+        elseif mby > 0 then
+            for i = 0, N - 1 do sum = sum + W[wi(S, i, -1)] end
+            dc = floor((sum + N / 2) / N)
+        elseif mbx > 0 then
+            for i = 0, N - 1 do sum = sum + W[wi(S, -1, i)] end
+            dc = floor((sum + N / 2) / N)
+        end
+        for y = 0, N - 1 do for x = 0, N - 1 do W[wi(S, x, y)] = dc end end
+    elseif mode == 1 then
+        local corner = W[wi(S, -1, -1)]
+        for y = 0, N - 1 do
+            local l = W[wi(S, -1, y)] - corner
+            for x = 0, N - 1 do W[wi(S, x, y)] = clip(l + W[wi(S, x, -1)]) end
+        end
+    elseif mode == 2 then
+        for y = 0, N - 1 do for x = 0, N - 1 do W[wi(S, x, y)] = W[wi(S, x, -1)] end end
+    else
+        for y = 0, N - 1 do
+            local l = W[wi(S, -1, y)]
+            for x = 0, N - 1 do W[wi(S, x, y)] = l end
+        end
+    end
+end
+local function avg3(a, b, c) return floor((a + 2 * b + c + 2) / 4) end
+local function avg2(a, b) return floor((a + b + 1) / 2) end
+local function pred4(W, S, px, py, mode)
+    local base = (py + 1) * S + px + 2
+    local top = base - S
+    local A, B, C, D, E, F, G, H = W[top], W[top + 1], W[top + 2], W[top + 3], W[top + 4], W[top + 5], W[top + 6], W[top + 7]
+    local I, J, K, L = W[base - 1], W[base + S - 1], W[base + 2 * S - 1], W[base + 3 * S - 1]
+    local X = W[top - 1]
+    local o = {}
+    local function d(x, y, v) o[y * 4 + x + 1] = v end
+    if mode == 0 then
+        local dc = floor((A + B + C + D + I + J + K + L + 4) / 8)
+        for i = 1, 16 do o[i] = dc end
+    elseif mode == 1 then
+        local ls = { I, J, K, L }
+        local ts = { A, B, C, D }
+        for y = 0, 3 do for x = 0, 3 do d(x, y, clip(ls[y + 1] + ts[x + 1] - X)) end end
+    elseif mode == 2 then
+        local v = { avg3(X, A, B), avg3(A, B, C), avg3(B, C, D), avg3(C, D, E) }
+        for y = 0, 3 do for x = 0, 3 do d(x, y, v[x + 1]) end end
+    elseif mode == 3 then
+        local v = { avg3(X, I, J), avg3(I, J, K), avg3(J, K, L), avg3(K, L, L) }
+        for y = 0, 3 do for x = 0, 3 do d(x, y, v[y + 1]) end end
+    elseif mode == 4 then
+        d(0, 3, avg3(J, K, L))
+        local v = avg3(I, J, K); d(1, 3, v); d(0, 2, v)
+        v = avg3(X, I, J); d(2, 3, v); d(1, 2, v); d(0, 1, v)
+        v = avg3(A, X, I); d(3, 3, v); d(2, 2, v); d(1, 1, v); d(0, 0, v)
+        v = avg3(B, A, X); d(3, 2, v); d(2, 1, v); d(1, 0, v)
+        v = avg3(C, B, A); d(3, 1, v); d(2, 0, v)
+        d(3, 0, avg3(D, C, B))
+    elseif mode == 5 then
+        local v = avg2(X, A); d(0, 0, v); d(1, 2, v)
+        v = avg2(A, B); d(1, 0, v); d(2, 2, v)
+        v = avg2(B, C); d(2, 0, v); d(3, 2, v)
+        d(3, 0, avg2(C, D))
+        d(0, 3, avg3(K, J, I))
+        d(0, 2, avg3(J, I, X))
+        v = avg3(I, X, A); d(0, 1, v); d(1, 3, v)
+        v = avg3(X, A, B); d(1, 1, v); d(2, 3, v)
+        v = avg3(A, B, C); d(2, 1, v); d(3, 3, v)
+        d(3, 1, avg3(B, C, D))
+    elseif mode == 6 then
+        d(0, 0, avg3(A, B, C))
+        local v = avg3(B, C, D); d(1, 0, v); d(0, 1, v)
+        v = avg3(C, D, E); d(2, 0, v); d(1, 1, v); d(0, 2, v)
+        v = avg3(D, E, F); d(3, 0, v); d(2, 1, v); d(1, 2, v); d(0, 3, v)
+        v = avg3(E, F, G); d(3, 1, v); d(2, 2, v); d(1, 3, v)
+        v = avg3(F, G, H); d(3, 2, v); d(2, 3, v)
+        d(3, 3, avg3(G, H, H))
+    elseif mode == 7 then
+        d(0, 0, avg2(A, B))
+        local v = avg2(B, C); d(1, 0, v); d(0, 2, v)
+        v = avg2(C, D); d(2, 0, v); d(1, 2, v)
+        v = avg2(D, E); d(3, 0, v); d(2, 2, v)
+        d(0, 1, avg3(A, B, C))
+        v = avg3(B, C, D); d(1, 1, v); d(0, 3, v)
+        v = avg3(C, D, E); d(2, 1, v); d(1, 3, v)
+        v = avg3(D, E, F); d(3, 1, v); d(2, 3, v)
+        d(3, 2, avg3(E, F, G))
+        d(3, 3, avg3(F, G, H))
+    elseif mode == 8 then
+        local v = avg2(I, X); d(0, 0, v); d(2, 1, v)
+        v = avg2(J, I); d(0, 1, v); d(2, 2, v)
+        v = avg2(K, J); d(0, 2, v); d(2, 3, v)
+        d(0, 3, avg2(L, K))
+        d(3, 0, avg3(A, B, C))
+        d(2, 0, avg3(X, A, B))
+        v = avg3(I, X, A); d(1, 0, v); d(3, 1, v)
+        v = avg3(J, I, X); d(1, 1, v); d(3, 2, v)
+        v = avg3(K, J, I); d(1, 2, v); d(3, 3, v)
+        d(1, 3, avg3(L, K, J))
+    else
+        d(0, 0, avg2(I, J))
+        local v = avg2(J, K); d(2, 0, v); d(0, 1, v)
+        v = avg2(K, L); d(2, 1, v); d(0, 2, v)
+        d(1, 0, avg3(I, J, K))
+        v = avg3(J, K, L); d(3, 0, v); d(1, 1, v)
+        v = avg3(K, L, L); d(3, 1, v); d(1, 2, v)
+        d(3, 2, L); d(2, 2, L); d(0, 3, L); d(1, 3, L); d(2, 3, L); d(3, 3, L)
+    end
+    for y = 0, 3 do
+        for x = 0, 3 do W[base + y * S + x] = o[y * 4 + x + 1] end
+    end
+end
+local function sclip1(v) if v < -128 then return -128 elseif v > 127 then return 127 end return v end
+local function sclip2(v) if v < -16 then return -16 elseif v > 15 then return 15 end return v end
+local function doFilter2(P, p, st)
+    local p1, p0, q0, q1 = P[p - 2 * st], P[p - st], P[p], P[p + st]
+    local a = 3 * (q0 - p0) + sclip1(p1 - q1)
+    local a1 = sclip2(floor((a + 4) / 8))
+    local a2 = sclip2(floor((a + 3) / 8))
+    P[p - st] = clip(p0 + a2)
+    P[p] = clip(q0 - a1)
+end
+local function doFilter4(P, p, st)
+    local p1, p0, q0, q1 = P[p - 2 * st], P[p - st], P[p], P[p + st]
+    local a = 3 * (q0 - p0)
+    local a1 = sclip2(floor((a + 4) / 8))
+    local a2 = sclip2(floor((a + 3) / 8))
+    local a3 = floor((a1 + 1) / 2)
+    P[p - 2 * st] = clip(p1 + a3)
+    P[p - st] = clip(p0 + a2)
+    P[p] = clip(q0 - a1)
+    P[p + st] = clip(q1 - a3)
+end
+local function doFilter6(P, p, st)
+    local p2, p1, p0 = P[p - 3 * st], P[p - 2 * st], P[p - st]
+    local q0, q1, q2 = P[p], P[p + st], P[p + 2 * st]
+    local a = sclip1(3 * (q0 - p0) + sclip1(p1 - q1))
+    local a1 = floor((27 * a + 63) / 128)
+    local a2 = floor((18 * a + 63) / 128)
+    local a3 = floor((9 * a + 63) / 128)
+    P[p - 3 * st] = clip(p2 + a3)
+    P[p - 2 * st] = clip(p1 + a2)
+    P[p - st] = clip(p0 + a1)
+    P[p] = clip(q0 - a1)
+    P[p + st] = clip(q1 - a2)
+    P[p + 2 * st] = clip(q2 - a3)
+end
+local function hev(P, p, st, th)
+    return abs(P[p - 2 * st] - P[p - st]) > th or abs(P[p + st] - P[p]) > th
+end
+local function needs1(P, p, st, t)
+    return 4 * abs(P[p - st] - P[p]) + abs(P[p - 2 * st] - P[p + st]) <= t
+end
+local function needs2(P, p, st, t, it)
+    local p3, p2, p1, p0 = P[p - 4 * st], P[p - 3 * st], P[p - 2 * st], P[p - st]
+    local q0, q1, q2, q3 = P[p], P[p + st], P[p + 2 * st], P[p + 3 * st]
+    if 4 * abs(p0 - q0) + abs(p1 - q1) > t then return false end
+    return abs(p3 - p2) <= it and abs(p2 - p1) <= it and abs(p1 - p0) <= it
+        and abs(q3 - q2) <= it and abs(q2 - q1) <= it and abs(q1 - q0) <= it
+end
+local function loop26(P, p, hs, vs, size, thresh, ith, hth)
+    local t2 = 2 * thresh + 1
+    for _ = 1, size do
+        if needs2(P, p, hs, t2, ith) then
+            if hev(P, p, hs, hth) then doFilter2(P, p, hs) else doFilter6(P, p, hs) end
+        end
+        p = p + vs
+    end
+end
+local function loop24(P, p, hs, vs, size, thresh, ith, hth)
+    local t2 = 2 * thresh + 1
+    for _ = 1, size do
+        if needs2(P, p, hs, t2, ith) then
+            if hev(P, p, hs, hth) then doFilter2(P, p, hs) else doFilter4(P, p, hs) end
+        end
+        p = p + vs
+    end
+end
+local function simpleLoop(P, p, hs, vs, thresh)
+    local t2 = 2 * thresh + 1
+    for _ = 1, 16 do
+        if needs1(P, p, hs, t2) then doFilter2(P, p, hs) end
+        p = p + vs
+    end
+end
+local function dqIdx(q, mx) if q < 0 then return 0 elseif q > mx then return mx end return q end
+local function decodeVP8Planes(s, pos, size)
+    local b0, b1, b2 = sbyte(s, pos, pos + 2)
+    local tag = b0 + b1 * 256 + b2 * 65536
+    if tag % 2 ~= 0 then error('VP8: не ключевой кадр') end
+    local firstSize = floor(tag / 32)
+    local c0, c1, c2 = sbyte(s, pos + 3, pos + 5)
+    if c0 ~= 0x9d or c1 ~= 0x01 or c2 ~= 0x2a then error('VP8: нет стартового кода') end
+    local w = u16(s, pos + 6) % 16384
+    local h = u16(s, pos + 8) % 16384
+    local bd = newBD(s, pos + 10, firstSize)
+    local mbw, mbh = floor((w + 15) / 16), floor((h + 15) / 16)
+    getValue(bd, 1)
+    getValue(bd, 1)
+    local useSeg, updateMap, absDelta = getValue(bd, 1), 0, 0
+    local segQ, segF, segP = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 255, 255, 255 }
+    if useSeg == 1 then
+        updateMap = getValue(bd, 1)
+        if getValue(bd, 1) == 1 then
+            absDelta = getValue(bd, 1)
+            for i = 1, 4 do segQ[i] = (getValue(bd, 1) == 1) and getSigned(bd, 7) or 0 end
+            for i = 1, 4 do segF[i] = (getValue(bd, 1) == 1) and getSigned(bd, 6) or 0 end
+        end
+        if updateMap == 1 then
+            for i = 1, 3 do segP[i] = (getValue(bd, 1) == 1) and getValue(bd, 8) or 255 end
+        end
+    end
+    local simple = getValue(bd, 1)
+    local level = getValue(bd, 6)
+    local sharp = getValue(bd, 3)
+    local useDelta = getValue(bd, 1)
+    local refD, modeD = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+    if useDelta == 1 then
+        if getValue(bd, 1) == 1 then
+            for i = 1, 4 do if getValue(bd, 1) == 1 then refD[i] = getSigned(bd, 6) end end
+            for i = 1, 4 do if getValue(bd, 1) == 1 then modeD[i] = getSigned(bd, 6) end end
+        end
+    end
+    local filterType = (level == 0) and 0 or (simple == 1 and 1 or 2)
+    local nparts = 2 ^ getValue(bd, 2)
+    local partsStart = pos + 10 + firstSize
+    local dataPos = partsStart + 3 * (nparts - 1)
+    local endPos = pos + size
+    local tbds = {}
+    for i = 1, nparts do
+        local psz
+        if i < nparts then psz = u24(s, partsStart + 3 * (i - 1)) else psz = endPos - dataPos end
+        if psz < 0 then psz = 0 end
+        tbds[i] = newBD(s, dataPos, psz)
+        dataPos = dataPos + psz
+    end
+    local baseQ = getValue(bd, 7)
+    local function dq() if getValue(bd, 1) == 1 then return getSigned(bd, 4) end return 0 end
+    local dqy1dc, dqy2dc, dqy2ac, dquvdc, dquvac = dq(), dq(), dq(), dq(), dq()
+    local dqm = {}
+    for i = 1, 4 do
+        local q
+        if useSeg == 1 then
+            q = segQ[i]
+            if absDelta == 0 then q = q + baseQ end
+        else
+            q = baseQ
+        end
+        local m = {}
+        m.y1dc = T_DC[dqIdx(q + dqy1dc, 127) + 1]
+        m.y1ac = T_AC[dqIdx(q, 127) + 1]
+        m.y2dc = T_DC[dqIdx(q + dqy2dc, 127) + 1] * 2
+        m.y2ac = floor(T_AC[dqIdx(q + dqy2ac, 127) + 1] * 101581 / 65536)
+        if m.y2ac < 8 then m.y2ac = 8 end
+        m.uvdc = T_DC[dqIdx(q + dquvdc, 117) + 1]
+        m.uvac = T_AC[dqIdx(q + dquvac, 127) + 1]
+        dqm[i] = m
+    end
+    getValue(bd, 1)
+    local probs = {}
+    for i = 1, 1056 do
+        if getBit(bd, T_UPD[i]) == 1 then probs[i] = getValue(bd, 8) else probs[i] = T_COEF0[i] end
+    end
+    local useSkip, skipP = getValue(bd, 1), 0
+    if useSkip == 1 then skipP = getValue(bd, 8) end
+    local fstr = {}
+    if filterType > 0 then
+        for sgi = 1, 4 do
+            fstr[sgi] = {}
+            local baseLevel
+            if useSeg == 1 then
+                baseLevel = segF[sgi]
+                if absDelta == 0 then baseLevel = baseLevel + level end
+            else
+                baseLevel = level
+            end
+            for i4 = 0, 1 do
+                local lv = baseLevel
+                if useDelta == 1 then
+                    lv = lv + refD[1]
+                    if i4 == 1 then lv = lv + modeD[1] end
+                end
+                if lv < 0 then lv = 0 elseif lv > 63 then lv = 63 end
+                local info = { limit = 0, inner = i4 }
+                if lv > 0 then
+                    local il = lv
+                    if sharp > 0 then
+                        if sharp > 4 then il = floor(il / 4) else il = floor(il / 2) end
+                        if il > 9 - sharp then il = 9 - sharp end
+                    end
+                    if il < 1 then il = 1 end
+                    info.ilevel = il
+                    info.limit = 2 * lv + il
+                    info.hth = (lv >= 40) and 2 or ((lv >= 15) and 1 or 0)
+                end
+                fstr[sgi][i4 + 1] = info
+            end
+        end
+    end
+    local ys, uvs = mbw * 16, mbw * 8
+    local Y, U, V = {}, {}, {}
+    local topNz, topModes = {}, {}
+    for i = 1, mbw do topNz[i] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 } end
+    for i = 1, 4 * mbw do topModes[i] = 0 end
+    local finfo = {}
+    local coeffs, y2 = {}, {}
+    local WY, WU, WV = {}, {}, {}
+    local SY, SU = 21, 9
+    for mby = 0, mbh - 1 do
+        local tbd = tbds[(mby % nparts) + 1]
+        local leftNz = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+        local leftModes = { 0, 0, 0, 0 }
+        for mbx = 0, mbw - 1 do
+            local seg = 0
+            if updateMap == 1 then
+                if getBit(bd, segP[1]) == 0 then seg = getBit(bd, segP[2]) else seg = getBit(bd, segP[3]) + 2 end
+            end
+            local skip = 0
+            if useSkip == 1 then skip = getBit(bd, skipP) end
+            local isI4 = (getBit(bd, 145) == 0)
+            local ymode
+            local imodes = {}
+            if not isI4 then
+                if getBit(bd, 156) == 1 then
+                    if getBit(bd, 128) == 1 then ymode = 1 else ymode = 3 end
+                else
+                    if getBit(bd, 163) == 1 then ymode = 2 else ymode = 0 end
+                end
+                for i = 1, 4 do topModes[4 * mbx + i] = ymode; leftModes[i] = ymode end
+            else
+                for y = 0, 3 do
+                    local lm = leftModes[y + 1]
+                    for x = 0, 3 do
+                        local pb = (topModes[4 * mbx + x + 1] * 10 + lm) * 9
+                        local i = KY4[getBit(bd, T_BMODES[pb + 1]) + 1]
+                        while i > 0 do
+                            i = KY4[2 * i + getBit(bd, T_BMODES[pb + i + 1]) + 1]
+                        end
+                        lm = -i
+                        imodes[y * 4 + x + 1] = lm
+                        topModes[4 * mbx + x + 1] = lm
+                    end
+                    leftModes[y + 1] = lm
+                end
+            end
+            local uvmode
+            if getBit(bd, 142) == 0 then uvmode = 0
+            elseif getBit(bd, 114) == 0 then uvmode = 2
+            elseif getBit(bd, 183) == 1 then uvmode = 1
+            else uvmode = 3 end
+            for i = 1, 384 do coeffs[i] = 0 end
+            local tnz = topNz[mbx + 1]
+            local nzAny = false
+            local dqs = dqm[seg + 1]
+            if skip == 0 then
+                local first, tY
+                if not isI4 then
+                    for i = 1, 16 do y2[i] = 0 end
+                    local ctx = tnz[9] + leftNz[9]
+                    local nz = getCoeffs(tbd, probs, 1, ctx, dqs.y2dc, dqs.y2ac, 0, y2, 0)
+                    local f = (nz > 0) and 1 or 0
+                    tnz[9], leftNz[9] = f, f
+                    if nz > 1 then
+                        wht(y2, coeffs)
+                    else
+                        local dc0 = floor((y2[1] + 3) / 8)
+                        for i = 0, 15 do coeffs[i * 16 + 1] = dc0 end
+                    end
+                    first, tY = 1, 0
+                else
+                    first, tY = 0, 3
+                end
+                for y = 0, 3 do
+                    local l = leftNz[y + 1]
+                    for x = 0, 3 do
+                        local ctx = l + tnz[x + 1]
+                        local nz = getCoeffs(tbd, probs, tY, ctx, dqs.y1dc, dqs.y1ac, first, coeffs, (y * 4 + x) * 16)
+                        l = (nz > first) and 1 or 0
+                        tnz[x + 1] = l
+                        if nz > 1 or coeffs[(y * 4 + x) * 16 + 1] ~= 0 then nzAny = true end
+                    end
+                    leftNz[y + 1] = l
+                end
+                for ch = 0, 2, 2 do
+                    for y = 0, 1 do
+                        local l = leftNz[5 + ch + y]
+                        for x = 0, 1 do
+                            local ctx = l + tnz[5 + ch + x]
+                            local nz = getCoeffs(tbd, probs, 2, ctx, dqs.uvdc, dqs.uvac, 0, coeffs, 256 + (ch * 2 + y * 2 + x) * 16)
+                            l = (nz > 0) and 1 or 0
+                            tnz[5 + ch + x] = l
+                            if nz > 0 then nzAny = true end
+                        end
+                        leftNz[5 + ch + y] = l
+                    end
+                end
+            else
+                for i = 1, 8 do tnz[i] = 0; leftNz[i] = 0 end
+                if not isI4 then tnz[9] = 0; leftNz[9] = 0 end
+            end
+            if filterType > 0 then
+                local fi = fstr[seg + 1][(isI4 and 2 or 1)]
+                finfo[mby * mbw + mbx + 1] = { limit = fi.limit, ilevel = fi.ilevel, hth = fi.hth,
+                    inner = (fi.inner == 1 or nzAny) }
+            end
+            local x0, y0 = mbx * 16, mby * 16
+            for i = 0, 15 do
+                WY[wi(SY, i, -1)] = (mby > 0) and Y[(y0 - 1) * ys + x0 + i + 1] or 127
+                WY[wi(SY, -1, i)] = (mbx > 0) and Y[(y0 + i) * ys + x0 - 1 + 1] or 129
+            end
+            if mby == 0 then WY[wi(SY, -1, -1)] = 127
+            elseif mbx == 0 then WY[wi(SY, -1, -1)] = 129
+            else WY[wi(SY, -1, -1)] = Y[(y0 - 1) * ys + x0 - 1 + 1] end
+            for i = 16, 19 do
+                local v
+                if mby == 0 then v = 127
+                elseif mbx == mbw - 1 then v = Y[(y0 - 1) * ys + x0 + 15 + 1]
+                else v = Y[(y0 - 1) * ys + x0 + i + 1] end
+                WY[wi(SY, i, -1)] = v
+                WY[wi(SY, i, 3)] = v
+                WY[wi(SY, i, 7)] = v
+                WY[wi(SY, i, 11)] = v
+            end
+            local cx0, cy0 = mbx * 8, mby * 8
+            for pl = 1, 2 do
+                local W, P = (pl == 1) and WU or WV, (pl == 1) and U or V
+                for i = 0, 7 do
+                    W[wi(SU, i, -1)] = (mby > 0) and P[(cy0 - 1) * uvs + cx0 + i + 1] or 127
+                    W[wi(SU, -1, i)] = (mbx > 0) and P[(cy0 + i) * uvs + cx0 - 1 + 1] or 129
+                end
+                if mby == 0 then W[wi(SU, -1, -1)] = 127
+                elseif mbx == 0 then W[wi(SU, -1, -1)] = 129
+                else W[wi(SU, -1, -1)] = P[(cy0 - 1) * uvs + cx0 - 1 + 1] end
+            end
+            if not isI4 then
+                predBig(WY, SY, 16, ymode, mbx, mby)
+                for by = 0, 3 do for bx = 0, 3 do
+                    idctAdd(coeffs, (by * 4 + bx) * 16, WY, SY, bx * 4, by * 4)
+                end end
+            else
+                for by = 0, 3 do for bx = 0, 3 do
+                    pred4(WY, SY, bx * 4, by * 4, imodes[by * 4 + bx + 1])
+                    idctAdd(coeffs, (by * 4 + bx) * 16, WY, SY, bx * 4, by * 4)
+                end end
+            end
+            predBig(WU, SU, 8, uvmode, mbx, mby)
+            predBig(WV, SU, 8, uvmode, mbx, mby)
+            for by = 0, 1 do for bx = 0, 1 do
+                idctAdd(coeffs, 256 + (by * 2 + bx) * 16, WU, SU, bx * 4, by * 4)
+                idctAdd(coeffs, 256 + (4 + by * 2 + bx) * 16, WV, SU, bx * 4, by * 4)
+            end end
+            for y = 0, 15 do
+                local o = (y0 + y) * ys + x0 + 1
+                for x = 0, 15 do Y[o + x] = WY[wi(SY, x, y)] end
+            end
+            for y = 0, 7 do
+                local o = (cy0 + y) * uvs + cx0 + 1
+                for x = 0, 7 do
+                    U[o + x] = WU[wi(SU, x, y)]
+                    V[o + x] = WV[wi(SU, x, y)]
+                end
+            end
+        end
+    end
+    if filterType > 0 then
+        for mby = 0, mbh - 1 do
+            for mbx = 0, mbw - 1 do
+                local fi = finfo[mby * mbw + mbx + 1]
+                if fi.limit > 0 then
+                    local yp = (mby * 16) * ys + mbx * 16 + 1
+                    local up = (mby * 8) * uvs + mbx * 8 + 1
+                    local limit = fi.limit
+                    if filterType == 1 then
+                        if mbx > 0 then simpleLoop(Y, yp, 1, ys, limit + 4) end
+                        if fi.inner then for k = 1, 3 do simpleLoop(Y, yp + 4 * k, 1, ys, limit) end end
+                        if mby > 0 then simpleLoop(Y, yp, ys, 1, limit + 4) end
+                        if fi.inner then for k = 1, 3 do simpleLoop(Y, yp + 4 * k * ys, ys, 1, limit) end end
+                    else
+                        local il, ht = fi.ilevel, fi.hth
+                        if mbx > 0 then
+                            loop26(Y, yp, 1, ys, 16, limit + 4, il, ht)
+                            loop26(U, up, 1, uvs, 8, limit + 4, il, ht)
+                            loop26(V, up, 1, uvs, 8, limit + 4, il, ht)
+                        end
+                        if fi.inner then
+                            for k = 1, 3 do loop24(Y, yp + 4 * k, 1, ys, 16, limit, il, ht) end
+                            loop24(U, up + 4, 1, uvs, 8, limit, il, ht)
+                            loop24(V, up + 4, 1, uvs, 8, limit, il, ht)
+                        end
+                        if mby > 0 then
+                            loop26(Y, yp, ys, 1, 16, limit + 4, il, ht)
+                            loop26(U, up, uvs, 1, 8, limit + 4, il, ht)
+                            loop26(V, up, uvs, 1, 8, limit + 4, il, ht)
+                        end
+                        if fi.inner then
+                            for k = 1, 3 do loop24(Y, yp + 4 * k * ys, ys, 1, 16, limit, il, ht) end
+                            loop24(U, up + 4 * uvs, uvs, 1, 8, limit, il, ht)
+                            loop24(V, up + 4 * uvs, uvs, 1, 8, limit, il, ht)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return w, h, Y, U, V, ys, uvs
+end
+local function multHi(v, c) return floor(v * c / 256) end
+local function clip8(v)
+    if v >= 0 and v < 16384 then return floor(v / 64) end
+    if v < 0 then return 0 end
+    return 255
+end
+local function yuv2rgb(y, u, v)
+    local yy = multHi(y, 19077)
+    return clip8(yy + multHi(v, 26149) - 14234),
+        clip8(yy - multHi(u, 6419) - multHi(v, 13320) + 8708),
+        clip8(yy + multHi(u, 33050) - 17685)
+end
+local function upsampleRows(w, h, Y, U, V, ys, uvs)
+    local rgb = {}
+    local cw = floor((w + 1) / 2)
+    local function chroma(P, row)
+        local r, o = {}, row * uvs
+        for i = 1, cw do r[i] = P[o + i] end
+        return r
+    end
+    local function pair(ytop, ybot, tu, tv, cu, cv)
+        local function emit(yrow, uarr, varr)
+            local yo = yrow * ys
+            local ro = yrow * w * 3
+            for x = 0, w - 1 do
+                local r, g, b = yuv2rgb(Y[yo + x + 1], uarr[x], varr[x])
+                rgb[ro + x * 3 + 1], rgb[ro + x * 3 + 2], rgb[ro + x * 3 + 3] = r, g, b
+            end
+        end
+        local function interp(ta, ca, bottomRow)
+            local out = {}
+            local last = floor((w - 1) / 2)
+            local tl, l = ta[1], ca[1]
+            local function first(a, b) return floor((3 * a + b + 2) / 4) end
+            if bottomRow then out[0] = first(l, tl) else out[0] = first(tl, l) end
+            local o1 = {}
+            for x = 1, last do
+                local t, c = ta[x + 1], ca[x + 1]
+                local avg = tl + t + l + c + 8
+                local d12 = floor((avg + 2 * (t + l)) / 8)
+                local d03 = floor((avg + 2 * (tl + c)) / 8)
+                if not bottomRow then
+                    out[2 * x - 1] = floor((d12 + tl) / 2)
+                    out[2 * x] = floor((d03 + t) / 2)
+                else
+                    out[2 * x - 1] = floor((d03 + l) / 2)
+                    out[2 * x] = floor((d12 + c) / 2)
+                end
+                tl, l = t, c
+            end
+            if w % 2 == 0 then
+                if bottomRow then out[w - 1] = first(l, tl) else out[w - 1] = first(tl, l) end
+            end
+            return out
+        end
+        emit(ytop, interp(tu, cu, false), interp(tv, cv, false))
+        if ybot then emit(ybot, interp(tu, cu, true), interp(tv, cv, true)) end
+    end
+    local c0u, c0v = chroma(U, 0), chroma(V, 0)
+    pair(0, nil, c0u, c0v, c0u, c0v)
+    local k = 1
+    local tu, tv = c0u, c0v
+    while 2 * k - 1 < h do
+        local ytop = 2 * k - 1
+        local ybot = 2 * k
+        if ybot >= h then ybot = nil end
+        local cu, cv
+        if ybot then
+            cu, cv = chroma(U, k), chroma(V, k)
+            pair(ytop, ybot, tu, tv, cu, cv)
+        else
+            pair(ytop, nil, tu, tv, tu, tv)
+        end
+        if ybot then tu, tv = cu, cv end
+        k = k + 1
+    end
+    return rgb
+end
+local POW2 = {}
+for i = 0, 40 do POW2[i] = 2 ^ i end
+local function newBR(s, pos, e)
+    return { s = s, p = pos, e = e, val = 0, cnt = 0 }
+end
+local function rb(br, n)
+    if n == 0 then return 0 end
+    while br.cnt < n do
+        local p = br.p
+        local b = 0
+        if p <= br.e then b = sbyte(br.s, p) or 0 end
+        br.val = br.val + b * POW2[br.cnt]
+        br.cnt = br.cnt + 8
+        br.p = p + 1
+    end
+    local r = br.val % POW2[n]
+    br.val = floor(br.val / POW2[n])
+    br.cnt = br.cnt - n
+    return r
+end
+local function buildHuff(lens, n)
+    local count = {}
+    for l = 0, 15 do count[l] = 0 end
+    local nonzero, last = 0, 0
+    for i = 1, n do
+        local l = lens[i] or 0
+        if l > 0 then count[l] = count[l] + 1; nonzero = nonzero + 1; last = i - 1 end
+    end
+    if nonzero == 0 then return { single = 0 } end
+    if nonzero == 1 then return { single = last } end
+    local offs = {}
+    offs[1] = 0
+    for l = 1, 15 do offs[l + 1] = offs[l] + count[l] end
+    local sorted = {}
+    for i = 1, n do
+        local l = lens[i] or 0
+        if l > 0 then
+            sorted[offs[l] + 1] = i - 1
+            offs[l] = offs[l] + 1
+        end
+    end
+    return { count = count, sorted = sorted }
+end
+local function readSym(br, h)
+    if h.single then return h.single end
+    local code, first, index = 0, 0, 0
+    local count = h.count
+    for len = 1, 15 do
+        code = code + rb(br, 1)
+        local c = count[len]
+        if code - c < first then return h.sorted[index + (code - first) + 1] end
+        index = index + c
+        first = (first + c) * 2
+        code = code * 2
+    end
+    error('VP8L: плохой код Хаффмана')
+end
+local CL_ORDER = { 17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
+local function readHuffCode(br, alphabet)
+    local lens = {}
+    if rb(br, 1) == 1 then
+        local nsym = rb(br, 1) + 1
+        local firstBits = rb(br, 1)
+        local s0 = rb(br, firstBits == 0 and 1 or 8)
+        lens[s0 + 1] = 1
+        if nsym == 2 then
+            local s1 = rb(br, 8)
+            lens[s1 + 1] = 1
+        end
+        return buildHuff(lens, alphabet)
+    end
+    local ncodes = rb(br, 4) + 4
+    local cll = {}
+    for i = 1, 19 do cll[i] = 0 end
+    for i = 1, ncodes do cll[CL_ORDER[i] + 1] = rb(br, 3) end
+    local clh = buildHuff(cll, 19)
+    local maxSym
+    if rb(br, 1) == 1 then
+        local lnb = 2 + 2 * rb(br, 3)
+        maxSym = 2 + rb(br, lnb)
+    else
+        maxSym = alphabet
+    end
+    local sym, prev = 0, 8
+    while sym < alphabet do
+        if maxSym == 0 then break end
+        maxSym = maxSym - 1
+        local cl = readSym(br, clh)
+        if cl < 16 then
+            lens[sym + 1] = cl
+            sym = sym + 1
+            if cl ~= 0 then prev = cl end
+        else
+            local useprev = (cl == 16)
+            local slot = cl - 16
+            local extra = (slot == 0) and 2 or ((slot == 1) and 3 or 7)
+            local off = (slot == 2) and 11 or 3
+            local rep = rb(br, extra) + off
+            if sym + rep > alphabet then error('VP8L: повтор длин за пределом') end
+            local len = useprev and prev or 0
+            for _ = 1, rep do lens[sym + 1] = len; sym = sym + 1 end
+        end
+    end
+    return buildHuff(lens, alphabet)
+end
+local function prefixValue(br, prefix)
+    if prefix < 4 then return prefix + 1 end
+    local extra = floor((prefix - 2) / 2)
+    local offset = (2 + (prefix % 2)) * POW2[extra]
+    return offset + rb(br, extra) + 1
+end
+local function ch4(x)
+    return floor(x / 16777216), floor(x / 65536) % 256, floor(x / 256) % 256, x % 256
+end
+local function pack4(a, r, g, b) return a * 16777216 + r * 65536 + g * 256 + b end
+local function mul32(a, b)
+    local lo = b % 65536
+    local hi = floor(b / 65536)
+    return ((a * lo) % 4294967296 + ((a * hi) % 65536) * 65536) % 4294967296
+end
+local decodeImageStream
+local function applyInverse(tr, px, w, h)
+    local t = tr.type
+    if t == 2 then
+        for i = 1, w * h do
+            local a, r, g, b = ch4(px[i])
+            px[i] = pack4(a, (r + g) % 256, g, (b + g) % 256)
+        end
+        return px, w
+    elseif t == 1 then
+        local bits, bw, timg = tr.bits, tr.bw, tr.img
+        local function s8(v) if v > 127 then return v - 256 end return v end
+        for y = 0, h - 1 do
+            for x = 0, w - 1 do
+                local code = timg[(floor(y / POW2[bits])) * bw + floor(x / POW2[bits]) + 1]
+                local _, cr, cg, cb = ch4(code)
+                local g2r, g2b, r2b = cb, cg, cr
+                local i = y * w + x + 1
+                local a, r, g, b = ch4(px[i])
+                local sg = s8(g)
+                local nr = (r + floor((s8(g2r) * sg) / 32)) % 256
+                local nb = (b + floor((s8(g2b) * sg) / 32) + floor((s8(r2b) * s8(nr)) / 32)) % 256
+                px[i] = pack4(a, nr, g, nb)
+            end
+        end
+        return px, w
+    elseif t == 0 then
+        local bits, bw, timg = tr.bits, tr.bw, tr.img
+        local function avg2(a, b)
+            local aa, ar, ag, ab = ch4(a)
+            local ba, br_, bg, bb = ch4(b)
+            return pack4(floor((aa + ba) / 2), floor((ar + br_) / 2), floor((ag + bg) / 2), floor((ab + bb) / 2))
+        end
+        local function addpx(a, b)
+            local aa, ar, ag, ab = ch4(a)
+            local ba, br_, bg, bb = ch4(b)
+            return pack4((aa + ba) % 256, (ar + br_) % 256, (ag + bg) % 256, (ab + bb) % 256)
+        end
+        local function pr(mode, L, T, TR, TL)
+            if mode == 0 then return 0xFF000000
+            elseif mode == 1 then return L
+            elseif mode == 2 then return T
+            elseif mode == 3 then return TR
+            elseif mode == 4 then return TL
+            elseif mode == 5 then return avg2(avg2(L, TR), T)
+            elseif mode == 6 then return avg2(L, TL)
+            elseif mode == 7 then return avg2(L, T)
+            elseif mode == 8 then return avg2(TL, T)
+            elseif mode == 9 then return avg2(T, TR)
+            elseif mode == 10 then return avg2(avg2(L, TL), avg2(T, TR))
+            elseif mode == 11 then
+                local la, lr, lg, lb = ch4(L)
+                local ta, tr_, tg, tb = ch4(T)
+                local ca, cr, cg, cb = ch4(TL)
+                local pL = abs(ta - ca) + abs(tr_ - cr) + abs(tg - cg) + abs(tb - cb)
+                local pT = abs(la - ca) + abs(lr - cr) + abs(lg - cg) + abs(lb - cb)
+                if pL < pT then return L else return T end
+            elseif mode == 12 then
+                local la, lr, lg, lb = ch4(L)
+                local ta, tr_, tg, tb = ch4(T)
+                local ca, cr, cg, cb = ch4(TL)
+                return pack4(clip(la + ta - ca), clip(lr + tr_ - cr), clip(lg + tg - cg), clip(lb + tb - cb))
+            elseif mode == 13 then
+                local av = avg2(L, T)
+                local aa, ar, ag, ab = ch4(av)
+                local ca, cr, cg, cb = ch4(TL)
+                local function hf(a, b)
+                    local d = a - b
+                    if d >= 0 then d = floor(d / 2) else d = -floor(-d / 2) end
+                    return clip(a + d)
+                end
+                return pack4(hf(aa, ca), hf(ar, cr), hf(ag, cg), hf(ab, cb))
+            end
+            return 0xFF000000
+        end
+        for y = 0, h - 1 do
+            for x = 0, w - 1 do
+                local i = y * w + x + 1
+                local pred
+                if y == 0 then
+                    if x == 0 then pred = 0xFF000000 else pred = px[i - 1] end
+                elseif x == 0 then
+                    pred = px[i - w]
+                else
+                    local mode = floor(timg[floor(y / POW2[bits]) * bw + floor(x / POW2[bits]) + 1] / 256) % 16
+                    pred = pr(mode, px[i - 1], px[i - w], px[i - w + 1], px[i - w - 1])
+                end
+                px[i] = addpx(px[i], pred)
+            end
+        end
+        return px, w
+    else
+        local pal, np = tr.pal, tr.ncol
+        local wb = tr.bits
+        local ow = tr.xsize
+        local out = {}
+        if wb == 0 then
+            for i = 1, ow * h do
+                local idx = floor(px[i] / 256) % 256
+                out[i] = (idx < np) and pal[idx + 1] or 0
+            end
+        else
+            local bpp = 8 / POW2[wb]
+            local mask = POW2[bpp] - 1
+            local pw = tr.pw
+            for y = 0, h - 1 do
+                for x = 0, ow - 1 do
+                    local packed = floor(px[y * pw + floor(x / POW2[wb]) + 1] / 256) % 256
+                    local idx = floor(packed / POW2[(x % POW2[wb]) * bpp]) % POW2[bpp]
+                    out[y * ow + x + 1] = (idx < np) and pal[idx + 1] or 0
+                end
+            end
+        end
+        return out, ow
+    end
+end
+local DIST_MAP = T_C2P
+decodeImageStream = function(br, xsize, ysize, level0)
+    local transforms = {}
+    local origX = xsize
+    if level0 then
+        while rb(br, 1) == 1 do
+            local tt = rb(br, 2)
+            local tr = { type = tt, xsize = xsize }
+            if tt == 0 or tt == 1 then
+                tr.bits = rb(br, 3) + 2
+                tr.bw = floor((xsize + POW2[tr.bits] - 1) / POW2[tr.bits])
+                local bh = floor((ysize + POW2[tr.bits] - 1) / POW2[tr.bits])
+                tr.img = decodeImageStream(br, tr.bw, bh, false)
+            elseif tt == 3 then
+                local ncol = rb(br, 8) + 1
+                local bits = (ncol > 16) and 0 or ((ncol > 4) and 1 or ((ncol > 2) and 2 or 3))
+                local pal = decodeImageStream(br, ncol, 1, false)
+                for i = 2, ncol do
+                    local pa, pr_, pg, pb = ch4(pal[i - 1])
+                    local ca, cr, cg, cb = ch4(pal[i])
+                    pal[i] = pack4((pa + ca) % 256, (pr_ + cr) % 256, (pg + cg) % 256, (pb + cb) % 256)
+                end
+                tr.pal, tr.ncol, tr.bits = pal, ncol, bits
+                tr.pw = floor((xsize + POW2[bits] - 1) / POW2[bits])
+                xsize = tr.pw
+            end
+            transforms[#transforms + 1] = tr
+        end
+    end
+    local cacheBits = 0
+    if rb(br, 1) == 1 then
+        cacheBits = rb(br, 4)
+        if cacheBits < 1 or cacheBits > 11 then error('VP8L: плохой размер кэша') end
+    end
+    local metaBits, metaW, meta, ngroups = 0, 0, nil, 1
+    if level0 and rb(br, 1) == 1 then
+        metaBits = rb(br, 3) + 2
+        metaW = floor((xsize + POW2[metaBits] - 1) / POW2[metaBits])
+        local mh = floor((ysize + POW2[metaBits] - 1) / POW2[metaBits])
+        meta = decodeImageStream(br, metaW, mh, false)
+        for i = 1, metaW * mh do
+            local g = floor(meta[i] / 256) % 65536
+            meta[i] = g
+            if g + 1 > ngroups then ngroups = g + 1 end
+        end
+    end
+    local cacheSize = (cacheBits > 0) and POW2[cacheBits] or 0
+    local groups = {}
+    for g = 1, ngroups do
+        groups[g] = {
+            readHuffCode(br, 256 + 24 + cacheSize),
+            readHuffCode(br, 256),
+            readHuffCode(br, 256),
+            readHuffCode(br, 256),
+            readHuffCode(br, 40),
+        }
+    end
+    local total = xsize * ysize
+    local px = {}
+    local cache = {}
+    local pos = 0
+    while pos < total do
+        local x, y = pos % xsize, floor(pos / xsize)
+        local grp = groups[1]
+        if meta then grp = groups[meta[floor(y / POW2[metaBits]) * metaW + floor(x / POW2[metaBits]) + 1] + 1] end
+        local code = readSym(br, grp[1])
+        if code < 256 then
+            local r = readSym(br, grp[2])
+            local b = readSym(br, grp[3])
+            local a = readSym(br, grp[4])
+            local v = a * 16777216 + r * 65536 + code * 256 + b
+            pos = pos + 1
+            px[pos] = v
+            if cacheBits > 0 then cache[floor(mul32(0x1e35a7bd, v) / POW2[32 - cacheBits])] = v end
+        elseif code < 280 then
+            local len = prefixValue(br, code - 256)
+            local dsym = readSym(br, grp[5])
+            local dcode = prefixValue(br, dsym)
+            local dist
+            if dcode > 120 then
+                dist = dcode - 120
+            else
+                local dc = DIST_MAP[dcode]
+                local yoff = floor(dc / 16)
+                local xoff = 8 - (dc % 16)
+                dist = yoff * xsize + xoff
+                if dist < 1 then dist = 1 end
+            end
+            if dist > pos or pos + len > total then error('VP8L: плохая ссылка назад') end
+            for _ = 1, len do
+                pos = pos + 1
+                local v = px[pos - dist]
+                px[pos] = v
+                if cacheBits > 0 then cache[floor(mul32(0x1e35a7bd, v) / POW2[32 - cacheBits])] = v end
+            end
+        else
+            local v = cache[code - 280] or 0
+            pos = pos + 1
+            px[pos] = v
+            if cacheBits > 0 then cache[floor(mul32(0x1e35a7bd, v) / POW2[32 - cacheBits])] = v end
+        end
+    end
+    if not level0 then return px end
+    local curW = xsize
+    for i = #transforms, 1, -1 do
+        local tr = transforms[i]
+        px, curW = applyInverse(tr, px, (tr.type == 3) and tr.pw or tr.xsize, ysize)
+    end
+    return px, curW
+end
+local function decodeVP8L(s, pos, size)
+    if sbyte(s, pos) ~= 0x2f then error('VP8L: нет сигнатуры') end
+    local br = newBR(s, pos + 1, pos + size - 1)
+    local w = rb(br, 14) + 1
+    local h = rb(br, 14) + 1
+    rb(br, 1)
+    rb(br, 3)
+    local px = decodeImageStream(br, w, h, true)
+    return w, h, px
+end
+local function decodeAlpha(s, pos, size, w, h)
+    local hdr = sbyte(s, pos)
+    local comp = hdr % 4
+    local filter = floor(hdr / 4) % 4
+    local a = {}
+    if comp == 0 then
+        for i = 1, w * h do a[i] = sbyte(s, pos + i) or 255 end
+    else
+        local br = newBR(s, pos + 1, pos + size - 1)
+        local px = decodeImageStream(br, w, h, true)
+        for i = 1, w * h do a[i] = floor(px[i] / 256) % 256 end
+    end
+    if filter > 0 then
+        local out = {}
+        for y = 0, h - 1 do
+            for x = 0, w - 1 do
+                local i = y * w + x + 1
+                local v = a[i]
+                local pred
+                if y == 0 then
+                    pred = (x == 0) and 0 or out[i - 1]
+                elseif x == 0 then
+                    pred = out[i - w]
+                elseif filter == 1 then
+                    pred = out[i - 1]
+                elseif filter == 2 then
+                    pred = out[i - w]
+                else
+                    pred = clip(out[i - 1] + out[i - w] - out[i - w - 1])
+                end
+                out[i] = (v + pred) % 256
+            end
+        end
+        a = out
+    end
+    return a
+end
+local M = {}
+function M.decode(s)
+    if s:sub(1, 4) ~= 'RIFF' or s:sub(9, 12) ~= 'WEBP' then error('это не WebP') end
+    local p = 13
+    local alph, vp8, vp8l
+    while p + 8 <= #s + 1 do
+        local tag = s:sub(p, p + 3)
+        local sz = u32(s, p + 4)
+        local dp = p + 8
+        if tag == 'ALPH' then alph = { dp, sz }
+        elseif tag == 'VP8 ' then vp8 = { dp, sz }
+        elseif tag == 'VP8L' then vp8l = { dp, sz } end
+        p = dp + sz + (sz % 2)
+    end
+    local rgba = {}
+    if vp8 then
+        local w, h, Y, U, V, ys, uvs = decodeVP8Planes(s, vp8[1], vp8[2])
+        local rgb = upsampleRows(w, h, Y, U, V, ys, uvs)
+        local al
+        if alph then
+            local ok, r = pcall(decodeAlpha, s, alph[1], alph[2], w, h)
+            if ok then al = r end
+        end
+        for i = 1, w * h do
+            rgba[(i - 1) * 4 + 1] = rgb[(i - 1) * 3 + 1]
+            rgba[(i - 1) * 4 + 2] = rgb[(i - 1) * 3 + 2]
+            rgba[(i - 1) * 4 + 3] = rgb[(i - 1) * 3 + 3]
+            rgba[(i - 1) * 4 + 4] = al and al[i] or 255
+        end
+        return w, h, rgba
+    elseif vp8l then
+        local w, h, px = decodeVP8L(s, vp8l[1], vp8l[2])
+        for i = 1, w * h do
+            local a, r, g, b = ch4(px[i])
+            rgba[(i - 1) * 4 + 1], rgba[(i - 1) * 4 + 2], rgba[(i - 1) * 4 + 3], rgba[(i - 1) * 4 + 4] = r, g, b, a
+        end
+        return w, h, rgba
+    end
+    error('WebP: нет данных изображения')
+end
+return M
+end)()
+RHZ = RHZ or {}
+RHZ.cache, RHZ.modes = {}, {}
+RHZ.iconEnt, RHZ.iconEnt48, RHZ.iconAlias = {}, {}, {}
+RHZ.budget, RHZ.lastT = 0, 0
+do
+    local ffi = require("ffi")
+    pcall(ffi.cdef, [[
+    typedef struct { int Pitch; void* pBits; } rhz_lockrect;
+    typedef long (__stdcall *rhz_fnCreateTex)(void*, unsigned int, unsigned int, unsigned int, unsigned long, unsigned int, unsigned int, void**, void*);
+    typedef long (__stdcall *rhz_fnLock)(void*, rhz_lockrect*, const void*, unsigned long);
+    typedef long (__stdcall *rhz_fnUnlock)(void*);
+    typedef unsigned long (__stdcall *rhz_fnRelease)(void*);
+    ]])
+    local function rd16(s, i) local a, b = s:byte(i, i + 1) return a + b * 256 end
+    local function rd32(s, i)
+        local a, b, c, d = s:byte(i, i + 3)
+        return a + b * 256 + c * 65536 + d * 16777216
+    end
+    local function zipOpen(path)
+        local f = io.open(path, "rb")
+        if not f then return nil, "no file " .. path end
+        local size = f:seek("end")
+        local tailLen = math.min(size, 65557)
+        f:seek("set", size - tailLen)
+        local tail = f:read(tailLen)
+        local pos, from = nil, 1
+        while true do
+            local a = tail:find("PK\5\6", from, true)
+            if not a then break end
+            pos = a
+            from = a + 1
+        end
+        if not pos then f:close() return nil, "zip: no central directory" end
+        local total = rd16(tail, pos + 10)
+        local cdSize = rd32(tail, pos + 12)
+        local cdOff = rd32(tail, pos + 16)
+        if cdOff == 0xFFFFFFFF or total == 0xFFFF then f:close() return nil, "zip64 not supported" end
+        f:seek("set", cdOff)
+        local cd = f:read(cdSize)
+        if not cd then f:close() return nil, "zip: cannot read directory" end
+        local list = {}
+        local p = 1
+        while p + 45 <= #cd and cd:sub(p, p + 3) == "PK\1\2" do
+            local nlen = rd16(cd, p + 28)
+            local elen = rd16(cd, p + 30)
+            local clen = rd16(cd, p + 32)
+            list[#list + 1] = {
+                name = cd:sub(p + 46, p + 45 + nlen),
+                method = rd16(cd, p + 10),
+                csize = rd32(cd, p + 20),
+                lho = rd32(cd, p + 42),
+            }
+            p = p + 46 + nlen + elen + clen
+        end
+        return { f = f, list = list }
+    end
+    local function zipRead(z, ent)
+        if ent.method ~= 0 then return nil, "entry is compressed (method " .. ent.method .. ")" end
+        z.f:seek("set", ent.lho)
+        local h = z.f:read(30)
+        if not h or #h < 30 or h:sub(1, 4) ~= "PK\3\4" then return nil, "bad zip entry" end
+        z.f:seek("set", ent.lho + 30 + rd16(h, 27) + rd16(h, 29))
+        return z.f:read(ent.csize)
+    end
+    local function isUtf8(str)
+        if not str:find("[\128-\255]") then return true end
+        local i, n = 1, #str
+        while i <= n do
+            local c = str:byte(i)
+            if c < 0x80 then
+                i = i + 1
+            else
+                local len = (c >= 0xC2 and c <= 0xDF) and 2
+                    or (c >= 0xE0 and c <= 0xEF) and 3
+                    or (c >= 0xF0 and c <= 0xF4) and 4 or 0
+                if len == 0 or i + len - 1 > n then return false end
+                for k = 1, len - 1 do
+                    local b = str:byte(i + k)
+                    if b < 0x80 or b > 0xBF then return false end
+                end
+                i = i + len
+            end
+        end
+        return true
+    end
+    local function parseItemsBin(s)
+        local n = #s
+        if s:sub(1, 4) ~= "ITM2" then return nil, "unknown items.bin format" end
+        local byte, sub, find = string.byte, string.sub, string.find
+        local function u16(p)
+            local a, b = byte(s, p, p + 1)
+            if not b then return nil end
+            return a + b * 256
+        end
+        local function goodName(nm)
+            if find(nm, "\0", 1, true) then return false end
+            if find(nm, "[\1-\8\11\12\14-\31]") then return false end
+            return isUtf8(nm)
+        end
+        local function readRec(p, prev)
+            local id, nl = u16(p), u16(p + 4)
+            if not id or not nl or nl > 300 then return nil end
+            if id <= prev or id > prev + 4000 then return nil end
+            local name = sub(s, p + 6, p + 5 + nl)
+            if #name ~= nl or not goodName(name) then return nil end
+            local q = p + 6 + nl
+            local dl = u16(q)
+            if not dl or dl > 8000 then return nil end
+            q = q + 2 + dl + 13
+            local sl = u16(q)
+            if not sl or sl > 3000 then return nil end
+            local xp = q + 2
+            q = q + 2 + sl + 3 + 1
+            for _ = 1, 3 do
+                local c = byte(s, q)
+                if not c then return nil end
+                q = q + 1 + 2 * c
+            end
+            if q > n + 1 then return nil end
+            return id, name, q, p + 8 + nl, dl, xp, sl
+        end
+        local function confirmed(q, id)
+            if q == n + 1 then return true end
+            local id2, nl = u16(q), u16(q + 4)
+            if not id2 or not nl or id2 <= id or id2 > id + 4000 or nl > 300 then return false end
+            local nm = sub(s, q + 6, q + 5 + nl)
+            return #nm == nl and goodName(nm)
+        end
+        local p = 6
+        for _ = 1, byte(s, 5) do p = p + 1 + (byte(s, p) or 0) end
+        local first
+        for off = 0, 16 do
+            local id, _, q = readRec(p + off, 0)
+            if id and id < 50 and confirmed(q, id) then first = p + off break end
+        end
+        if not first then return nil, "first record not found in items.bin" end
+        local list, prev = {}, 0
+        p = first
+        while p <= n do
+            local id, name, q = readRec(p, prev)
+            if id and confirmed(q, id) then
+                if name ~= "" then list[#list + 1] = { id = id, name = name } end
+                prev, p = id, q
+            else
+                local from = id and (p + 8) or p
+                local nextP
+                for r = from, math.min(n, from + 20000) do
+                    local rid, _, rq = readRec(r, prev)
+                    if rid and confirmed(rq, rid) then
+                        local rid2, _, rq2 = readRec(rq, rid)
+                        if rq == n + 1 or (rid2 and confirmed(rq2, rid2)) then nextP = r break end
+                    end
+                end
+                if not nextP then break end
+                p = nextP
+            end
+        end
+        if #list == 0 then return nil, "items list is empty" end
+        return list
+    end
+    function RHZ.open()
+        if RHZ.tried then return RHZ.ok end
+        RHZ.tried = true
+        local ok, err = pcall(function()
+            local gd = getGameDirectory()
+            local zpath
+            for _, p in ipairs({ gd .. "\\arizona\\items.zip", gd .. "\\items.zip" }) do
+                if doesFileExist(p) then zpath = p break end
+            end
+            if not zpath then error("items.zip not found in the game folder", 0) end
+            local z, zerr = zipOpen(zpath)
+            if not z then error(zerr, 0) end
+            local ent
+            for _, e in ipairs(z.list) do
+                if e.name == "items.bin" or e.name:sub(-10) == "/items.bin" then ent = e break end
+            end
+            if not ent then z.f:close() error("no items.bin in items.zip", 0) end
+            local data, derr = zipRead(z, ent)
+            if not data then z.f:close() error(derr or "cannot read items.bin", 0) end
+            local list, perr = parseItemsBin(data)
+            data = nil
+            if not list then z.f:close() error(perr, 0) end
+            local aliasEnt
+            for _, e in ipairs(z.list) do
+                local n = e.name:match("^icons/24/(%d+)%.webp$")
+                if n then RHZ.iconEnt[tonumber(n)] = e
+                elseif e.name == "icons/aliases.json" then aliasEnt = e
+                else
+                    local n48 = e.name:match("^icons/48/(%d+)%.webp$")
+                    if n48 then RHZ.iconEnt48[tonumber(n48)] = e end
+                end
+            end
+            if aliasEnt then
+                local aj = zipRead(z, aliasEnt)
+                if aj then
+                    for k, v in aj:gmatch('"(%d+)"%s*:%s*(%d+)') do RHZ.iconAlias[tonumber(k)] = tonumber(v) end
+                end
+            end
+            z.list = nil
+            RHZ.zip, RHZ.list = z, list
+        end)
+        if not ok then RHZ.err = tostring(err) end
+        RHZ.ok = (ok and RHZ.zip ~= nil) and true or false
+        return RHZ.ok
+    end
+    function RHZ.loadNames()
+        if not RHZ.open() then
+            print("[ArzFinanceHub] items.zip: " .. tostring(RHZ.err) .. " (names will be downloaded from the server)")
+            return false
+        end
+        local db, cnt = {}, 0
+        for _, it in ipairs(RHZ.list or {}) do
+            local okd, nm = pcall(function() return u8:decode(it.name) end)
+            if okd and nm and nm ~= "" then
+                db[tostring(it.id)] = nm
+                cnt = cnt + 1
+            end
+        end
+        RHZ.list = nil
+        if cnt == 0 then return false end
+        itemsDB = db
+        rebuildItemsDBList()
+        local n24, n48, na = 0, 0, 0
+        for _ in pairs(RHZ.iconEnt) do n24 = n24 + 1 end
+        for _ in pairs(RHZ.iconEnt48) do n48 = n48 + 1 end
+        for _ in pairs(RHZ.iconAlias) do na = na + 1 end
+        print("[ArzFinanceHub] items.zip: " .. cnt .. " items loaded, icons24=" .. n24 .. " icons48=" .. n48 .. " aliases=" .. na .. ", webp=" .. tostring(RHWEBP ~= nil))
+        return true
+    end
+    local function d3dTexture(w, h, px)
+        local dev = ffi.cast("void**", 0xC97C28)[0]
+        if dev == nil then return nil end
+        local vt = ffi.cast("void***", dev)[0]
+        local create = ffi.cast("rhz_fnCreateTex", vt[23])
+        local pp = ffi.new("void*[1]")
+        if create(dev, w, h, 1, 0, 21, 1, pp, nil) ~= 0 then return nil end
+        local tex = pp[0]
+        local tvt = ffi.cast("void***", tex)[0]
+        local lr = ffi.new("rhz_lockrect[1]")
+        if ffi.cast("rhz_fnLock", tvt[19])(tex, lr, nil, 0) ~= 0 then
+            ffi.cast("rhz_fnRelease", tvt[2])(tex)
+            return nil
+        end
+        local dst = ffi.cast("uint8_t*", lr[0].pBits)
+        for y = 0, h - 1 do
+            ffi.copy(dst + y * lr[0].Pitch, px + y * w * 4, w * 4)
+        end
+        ffi.cast("rhz_fnUnlock", tvt[20])(tex)
+        return tex
+    end
+    local function mimTexture(w, h, px)
+        if not imgui.CreateTextureFromFileInMemory then return nil end
+        local hdr = string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            w % 256, math.floor(w / 256), h % 256, math.floor(h / 256), 32, 0x28)
+        local s = hdr .. ffi.string(px, w * h * 4)
+        return imgui.CreateTextureFromFileInMemory(ffi.cast("const char*", s), #s)
+    end
+    local bit = require("bit")
+    local crcTab
+    local function crc32(str)
+        if not crcTab then
+            crcTab = {}
+            for i = 0, 255 do
+                local c = i
+                for _ = 1, 8 do
+                    if bit.band(c, 1) == 1 then c = bit.bxor(0xEDB88320, bit.rshift(c, 1)) else c = bit.rshift(c, 1) end
+                end
+                crcTab[i] = c
+            end
+        end
+        local crc = -1
+        for i = 1, #str do
+            crc = bit.bxor(crcTab[bit.band(bit.bxor(crc, str:byte(i)), 255)], bit.rshift(crc, 8))
+        end
+        return bit.bnot(crc)
+    end
+    local function be32(v)
+        return string.char(bit.band(bit.rshift(v, 24), 255), bit.band(bit.rshift(v, 16), 255),
+            bit.band(bit.rshift(v, 8), 255), bit.band(v, 255))
+    end
+    local function pngChunk(tag, data)
+        return be32(#data) .. tag .. data .. be32(crc32(tag .. data))
+    end
+    local function pngTexture(w, h, rgba, key)
+        local rows = {}
+        for y = 0, h - 1 do
+            rows[#rows + 1] = "\0" .. string.char(unpack(rgba, y * w * 4 + 1, (y + 1) * w * 4))
+        end
+        local raw = table.concat(rows)
+        local a, b = 1, 0
+        for i = 1, #raw do
+            a = (a + raw:byte(i)) % 65521
+            b = (b + a) % 65521
+        end
+        local n = #raw
+        local z = "\120\1" .. "\1" .. string.char(n % 256, math.floor(n / 256), (65535 - n) % 256, math.floor((65535 - n) / 256))
+            .. raw .. be32(b * 65536 + a)
+        local png = "\137PNG\13\10\26\10" .. pngChunk("IHDR", be32(w) .. be32(h) .. "\8\6\0\0\0")
+            .. pngChunk("IDAT", z) .. pngChunk("IEND", "")
+        local path = getWorkingDirectory() .. "\\ResHelper\\files\\_rhic_" .. tostring(key) .. ".png"
+        local f = io.open(path, "wb")
+        if not f then error("cannot write temp png", 0) end
+        f:write(png)
+        f:close()
+        local tex = imgui.CreateTextureFromFile(path)
+        os.remove(path)
+        return tex or nil
+    end
+    local function iconSized(id, big)
+        local ents = big and RHZ.iconEnt48 or RHZ.iconEnt
+        local iid = ents[id] and id or nil
+        if not iid then
+            local a = RHZ.iconAlias[id]
+            if a and ents[a] then iid = a end
+        end
+        if not iid then return nil end
+        local key = big and (iid + 1000000) or iid
+        local c = RHZ.cache[key]
+        if c ~= nil then return c or nil end
+        local now = os.clock()
+        if now - RHZ.lastT > 0.015 then RHZ.lastT = now; RHZ.budget = 3 end
+        if RHZ.budget <= 0 or not RHZ.zip then return nil end
+        RHZ.budget = RHZ.budget - 1
+        RHZ.stat = RHZ.stat or { png = { ok = 0, bad = 0 }, d3d = { ok = 0, bad = 0 }, mim = { ok = 0, bad = 0 } }
+        local ok, res = pcall(function()
+            local data = zipRead(RHZ.zip, ents[iid])
+            if not data then error("no icon data", 0) end
+            local w, h, rgba = RHWEBP.decode(data)
+            local buf = ffi.new("uint8_t[?]", w * h * 4)
+            for i = 0, w * h - 1 do
+                buf[i * 4] = rgba[i * 4 + 3]
+                buf[i * 4 + 1] = rgba[i * 4 + 2]
+                buf[i * 4 + 2] = rgba[i * 4 + 1]
+                buf[i * 4 + 3] = rgba[i * 4 + 4]
+            end
+            local methods = {
+                { "png", function() return pngTexture(w, h, rgba, key) end },
+                { "d3d", function() return d3dTexture(w, h, buf) end },
+                { "mim", function() return mimTexture(w, h, buf) end },
+            }
+            local t, mode
+            local why = {}
+            for _, m in ipairs(methods) do
+                local s = RHZ.stat[m[1]]
+                if not t and not (s.bad >= 5 and s.ok == 0) then
+                    local ok2, r = pcall(m[2])
+                    if ok2 and r then
+                        t, mode = r, m[1]
+                        s.ok = s.ok + 1
+                    else
+                        s.bad = s.bad + 1
+                        why[#why + 1] = m[1] .. ": " .. tostring(ok2 and "nil" or r)
+                    end
+                end
+            end
+            if not t then error(table.concat(why, "; "), 0) end
+            if not RHZ.firstOk then
+                RHZ.firstOk = true
+                print("[ArzFinanceHub] icons: first icon ok, mode=" .. mode .. ", size=" .. w .. "x" .. h)
+            end
+            return { t, mode }
+        end)
+        if ok and res then
+            RHZ.cache[key] = res[1]
+            RHZ.modes[key] = res[2]
+            return res[1]
+        end
+        RHZ.cache[key] = false
+        RHZ.nerr = (RHZ.nerr or 0) + 1
+        if RHZ.nerr <= 5 then print("[ArzFinanceHub] icon " .. tostring(iid) .. " failed: " .. tostring(res)) end
+        return nil
+    end
+    function RHZ.icon(id, big)
+        if not RHZ.zip then return nil end
+        local t = iconSized(id, big)
+        if not t then t = iconSized(id, not big) end
+        if not t and not RHZ.iconEnt[id] and not RHZ.iconEnt48[id] and not RHZ.iconAlias[id] then
+            RHZ.nmiss = (RHZ.nmiss or 0) + 1
+            if RHZ.nmiss <= 3 then print("[ArzFinanceHub] icons: no entry in items.zip for item id " .. tostring(id)) end
+        end
+        return t
+    end
+    function RHZ.texFromBGRA(w, h, buf, key)
+        RHZ.stat = RHZ.stat or { png = { ok = 0, bad = 0 }, d3d = { ok = 0, bad = 0 }, mim = { ok = 0, bad = 0 } }
+        local methods = {
+            { "png", function()
+                local rgba = {}
+                for i = 0, w * h - 1 do
+                    rgba[i * 4 + 1] = buf[i * 4 + 2]
+                    rgba[i * 4 + 2] = buf[i * 4 + 1]
+                    rgba[i * 4 + 3] = buf[i * 4]
+                    rgba[i * 4 + 4] = buf[i * 4 + 3]
+                end
+                return pngTexture(w, h, rgba, key)
+            end },
+            { "d3d", function() return d3dTexture(w, h, buf) end },
+            { "mim", function() return mimTexture(w, h, buf) end },
+        }
+        local t, mode
+        local why = {}
+        for _, m in ipairs(methods) do
+            local s = RHZ.stat[m[1]]
+            if not t and not (s.bad >= 5 and s.ok == 0) then
+                local ok2, r = pcall(m[2])
+                if ok2 and r then
+                    t, mode = r, m[1]
+                    s.ok = s.ok + 1
+                else
+                    s.bad = s.bad + 1
+                    why[#why + 1] = m[1] .. ": " .. tostring(ok2 and "nil" or r)
+                end
+            end
+        end
+        return t, mode, table.concat(why, "; ")
+    end
+    function RHZ.freeTex(t, mode)
+        pcall(function()
+            if mode == "d3d" then
+                local vt = ffi.cast("void***", t)[0]
+                ffi.cast("rhz_fnRelease", vt[2])(t)
+            elseif imgui.ReleaseTexture then
+                imgui.ReleaseTexture(t)
+            end
+        end)
+    end
+    RHZ.zipOpen, RHZ.zipRead = zipOpen, zipRead
+    function RHZ.unload(quit)
+        if not quit then
+            for key, t in pairs(RHZ.cache) do
+                if t then
+                    pcall(function()
+                        if RHZ.modes[key] == "d3d" then
+                            local vt = ffi.cast("void***", t)[0]
+                            ffi.cast("rhz_fnRelease", vt[2])(t)
+                        elseif imgui.ReleaseTexture then
+                            imgui.ReleaseTexture(t)
+                        end
+                    end)
+                end
+            end
+        end
+        RHZ.cache, RHZ.modes = {}, {}
+        if RHZ.zip and RHZ.zip.f then pcall(function() RHZ.zip.f:close() end) end
+        RHZ.zip = nil
+    end
+end
+RHICON = RHICON or {}
+RHICON.enabled = true
+RHICON.map, RHICON.pages, RHICON.dir = nil, nil, nil
+function RHICON.index()
+    if RHICON.map then return RHICON.map end
+    RHICON.map, RHICON.pages = {}, {}
+    local wd = getWorkingDirectory()
+    local dirs = { wd .. "\\ResHelper\\files\\icons\\" }
+    for _, dir in ipairs(dirs) do
+        local f = io.open(dir .. "items_atlas.txt", "r")
+        if f then
+            RHICON.dir = dir
+            local cur = nil
+            for line in f:lines() do
+                line = line:gsub("\r", "")
+                local id, x, y = line:match("^(%d+) (%d+) (%d+)")
+                if id then
+                    id = tonumber(id)
+                    if cur ~= nil and RHICON.map[id] == nil then
+                        RHICON.map[id] = { tonumber(x), tonumber(y), cur }
+                    end
+                elseif line:find("^none ") then
+                    for nid in line:gmatch("%d+") do
+                        nid = tonumber(nid)
+                        if RHICON.map[nid] == nil then RHICON.map[nid] = false end
+                    end
+                else
+                    local w, h, cell = line:match("^atlas (%d+) (%d+) (%d+)")
+                    if w then
+                        cur = 0
+                        RHICON.pages[0] = { file = "items_atlas.png", w = tonumber(w), h = tonumber(h), cell = tonumber(cell) }
+                    else
+                        local n, file, pw, ph, pc = line:match("^page (%d+) ([%w_%.]+) (%d+) (%d+) (%d+)")
+                        if n then
+                            cur = tonumber(n)
+                            RHICON.pages[cur] = { file = file, w = tonumber(pw), h = tonumber(ph), cell = tonumber(pc) }
+                        end
+                    end
+                end
+            end
+            f:close()
+            break
+        end
+    end
+    print("[ArzFinanceHub] icons: " .. (RHICON.dir and ("atlas found in " .. RHICON.dir) or "atlas not found, letters are used"))
+    if RHICON.dir then
+        local need = { 596, 597, 598, 599, 600, 7425, 7424, 7423, 7281, 7426,
+                       809, 1692, 3561, 7795, 594, 595, 566, 4032 }
+        local miss = {}
+        for _, nid in ipairs(need) do
+            if not RHICON.map[nid] then miss[#miss + 1] = tostring(nid) end
+        end
+        if #miss > 0 then
+            print("[ArzFinanceHub] icons: no icon in atlas for ids: " .. table.concat(miss, ","))
+        end
+    end
+    return RHICON.map
+end
+function RHICON.page(n)
+    local pg = RHICON.pages and RHICON.pages[n]
+    if not pg then return nil end
+    if pg.tex then return pg end
+    if pg.failed then return nil end
+    local path = RHICON.dir .. pg.file
+    if not doesFileExist(path) then pg.failed = true; return nil end
+    local ok, tex = pcall(imgui.CreateTextureFromFile, path)
+    if ok and tex then pg.tex = tex; return pg end
+    pg.failed = true
+    return nil
+end
+function RHICON.draw(dl, id, x, y, size, col)
+    if not RHICON.enabled or not id then return false end
+    if RHZ.open() then
+        local ztex = RHZ.icon(id, size > 26)
+        if ztex then
+            local P = imgui.ImVec2
+            local okA, eA = pcall(dl.AddImage, dl, ztex, P(x, y), P(x + size, y + size), P(0, 0), P(1, 1), col or 0xFFFFFFFF)
+            if okA then return true end
+            if not RHZ.addErr then RHZ.addErr = true print("[ArzFinanceHub] AddImage failed: " .. tostring(eA)) end
+        end
+    end
+    local slot = RHICON.index()[id]
+    if not slot then return false end
+    local pg = RHICON.page(slot[3])
+    if not pg then return false end
+    local P = imgui.ImVec2
+    dl:AddImage(pg.tex, P(x, y), P(x + size, y + size),
+        P(slot[1] / pg.w, slot[2] / pg.h),
+        P((slot[1] + pg.cell) / pg.w, (slot[2] + pg.cell) / pg.h), col or 0xFFFFFFFF)
+    return true
+end
+RHICON.FARM_EXTRA = { flax = 595, cotton = 594 }
+function RHICON.itemFor(wt, k)
+    if wt == WORK_TYPES.MINE then return MINE_RES_TO_ITEM[k] end
+    if wt == WORK_TYPES.FARM then return FARM_RES_TO_ITEM[k] or RHICON.FARM_EXTRA[k] end
+    if wt == WORK_TYPES.SAWMILL then return SAWMILL_RES_TO_ITEM[k] end
+    return nil
+end
+function onScriptTerminate(s, quit)
+    if s == thisScript() then
+        if RHEMO and RHEMO.unload then pcall(RHEMO.unload, quit) end
+        if RHZ and RHZ.unload then pcall(RHZ.unload, quit) end
+    end
+end
+
+RHEMO_DATA = function() return [==[
+:d	1F600	1	1
+u1f601	1F601	1	1
+joy	1F602	1	1
+rofl	1F923	1	1
+smiley	1F603	1	1
+smile	1F604	1	1
+sweat	1F605	1	1
+xd	1F606	1	1
+;)	1F609	1	1
+^_^	1F60A	1	1
+yum	1F60B	1	1
+u1f60e	1F60E	1	1
+heart_eyes	1F60D	1	1
+:*	1F618	1	1
+love	1F970	1	1
+kissing	1F617	1	1
+u1f619	1F619	1	1
+:')	1F972	1	1
+u1f61a	1F61A	1	1
+u263a	263A	1	1
+:)	1F642	1	1
+hugging	1F917	1	1
+starstruck	1F929	1	1
+thinking	1F914	1	1
+salut	1FAE1	1	1
+what	1F928	1	1
+:|	1F610	1	1
+-_-	1F611	1	1
+muted	1F636	1	1
+dotted	1FAE5	1	1
+rolleye	1F644	1	1
+smirk	1F60F	1	1
+>_<	1F623	1	1
+sad	1F625	1	1
+:o	1F62E	1	1
+zipper	1F910	1	1
+hushed	1F62F	1	1
+sleepy	1F62A	1	1
+tired	1F62B	1	1
+yawn	1F971	1	1
+zzz	1F634	1	1
+relieved	1F60C	1	1
+:p	1F61B	1	1
+;p	1F61C	1	1
+u1f61d	1F61D	1	1
+drooling	1F924	1	1
+bruh	1F612	1	1
+u1f613	1F613	1	1
+pensive	1F614	1	1
+:\	1F615	1	1
+u1fae4	1FAE4	1	1
+u1f643	1F643	1	1
+melt	1FAE0	1	1
+money	1F911	1	1
+astonished	1F632	1	1
+u2639	2639	1	1
+:(	1F641	1	1
+>~<	1F616	1	1
+pained	1F61E	1	1
+worried	1F61F	1	1
+triumph	1F624	1	1
+:'(	1F622	1	1
+sob	1F62D	1	1
+frowning	1F626	1	1
+anguished	1F627	1	1
+fearful	1F628	1	1
+weary	1F629	1	1
+fyp	1F92F	1	1
+grimacing	1F62C	1	1
+anxious	1F630	1	1
+scream	1F631	1	1
+hot	1F975	1	1
+cold	1F976	1	1
+0_0	1F633	1	1
+zany	1F92A	1	1
+dizzy	1F635	1	1
+woozy	1F974	1	1
+angry	1F620	1	1
+rage	1F621	1	1
+swear	1F92C	1	1
+mask	1F637	1	1
+u1f912	1F912	1	1
+bandage	1F915	1	1
+nauseated	1F922	1	1
+vomit	1F92E	1	1
+tissue	1F927	1	1
+halo	1F607	1	1
+party	1F973	1	1
+albert	1F978	1	1
+u1f97a	1F97A	1	1
+u1f979	1F979	1	1
+cowboy	1F920	1	1
+clown	1F921	1	1
+lying	1F925	1	1
+u1fae8	1FAE8	1	1
+shush	1F92B	1	1
+u1f92d	1F92D	1	1
+u1fae2	1FAE2	1	1
+u1fae3	1FAE3	1	1
+monocle	1F9D0	1	1
+nerd	1F913	1	1
+horns	1F608	1	1
+imp	1F47F	1	1
+ogre	1F479	1	1
+goblin	1F47A	1	1
+skull	1F480	1	1
+u2620	2620	1	1
+ghost	1F47B	1	1
+alien	1F47D	1	1
+alienm	1F47E	1	1
+robot	1F916	1	1
+poo	1F4A9	1	1
+cat	1F63A	1	1
+smile_cat	1F638	1	1
+joy_cat	1F639	1	1
+u1f63b	1F63B	1	1
+smirk_cat	1F63C	1	1
+u1f63d	1F63D	1	1
+scream_cat	1F640	1	1
+u1f63f	1F63F	1	1
+u1f63e	1F63E	1	1
+u1f648	1F648	1	1
+u1f649	1F649	1	1
+u1f64a	1F64A	1	1
+monkey	1F435	1	1
+dog	1F436	1	1
+wolf	1F43A	1	1
+lion	1F981	1	1
+tiger	1F42F	1	1
+giraffe	1F992	1	1
+fox	1F98A	1	1
+raccoon	1F99D	1	1
+cow	1F42E	1	1
+pig	1F437	1	1
+boar	1F417	1	1
+mouse	1F42D	1	1
+hamster	1F439	1	1
+rabbit	1F430	1	1
+bear	1F43B	1	1
+koala	1F428	1	1
+panda	1F43C	1	1
+frog	1F438	1	1
+zebra	1F993	1	1
+horse	1F434	1	1
+u1face	1FACE	1	1
+u1facf	1FACF	1	1
+unicorn	1F984	1	1
+chicken	1F414	1	1
+u1f432	1F432	1	1
+pig_nose	1F43D	1	1
+feet	1F43E	1	1
+monkey2	1F412	1	1
+gorilla	1F98D	1	1
+orangutan	1F9A7	1	1
+guide_dog	1F9AE	1	1
+poodle	1F429	1	1
+dog2	1F415	1	1
+cat2	1F408	1	1
+tiger2	1F405	1	1
+leopard	1F406	1	1
+racehorse	1F40E	1	1
+deer	1F98C	1	1
+u1f9ac	1F9AC	1	1
+rhinoceros	1F98F	1	1
+u1f99b	1F99B	1	1
+ox	1F402	1	1
+u1f403	1F403	1	1
+cow2	1F404	1	1
+pig2	1F416	1	1
+ram	1F40F	1	1
+sheep	1F411	1	1
+goat	1F410	1	1
+u1f42a	1F42A	1	1
+camel	1F42B	1	1
+llama	1F999	1	1
+kangaroo	1F998	1	1
+sloth	1F9A5	1	1
+skunk	1F9A8	1	1
+badger	1F9A1	1	1
+elephant	1F418	1	1
+u1f9a3	1F9A3	1	1
+mouse2	1F401	1	1
+rat	1F400	1	1
+hedgehog	1F994	1	1
+rabbit2	1F407	1	1
+chipmunk	1F43F	1	1
+u1f9ab	1F9AB	1	1
+lizard	1F98E	1	1
+crocodile	1F40A	1	1
+turtle	1F422	1	1
+snake	1F40D	1	1
+dragon	1F409	1	1
+sauropod	1F995	1	1
+trex	1F996	1	1
+otter	1F9A6	1	1
+shark	1F988	1	1
+dolphin	1F42C	1	1
+u1f9ad	1F9AD	1	1
+whale	1F433	1	1
+whale2	1F40B	1	1
+fish	1F41F	1	1
+u1f420	1F420	1	1
+blowfish	1F421	1	1
+shrimp	1F990	1	1
+squid	1F991	1	1
+octopus	1F419	1	1
+lobster	1F99E	1	1
+crab	1F980	1	1
+shell	1F41A	1	1
+u1fab8	1FAB8	1	1
+u1fabc	1FABC	1	1
+duck	1F986	1	1
+cock	1F413	1	1
+turkey	1F983	1	1
+eagle	1F985	1	1
+dove	1F54A	1	1
+swan	1F9A2	1	1
+parrot	1F99C	1	1
+u1fabd	1FABD	1	1
+u1fabf	1FABF	1	1
+flamingo	1F9A9	1	1
+peacock	1F99A	1	1
+owl	1F989	1	1
+u1f9a4	1F9A4	1	1
+u1fab6	1FAB6	1	1
+bird	1F426	1	1
+penguin	1F427	1	1
+u1f425	1F425	1	1
+chick	1F424	1	1
+u1f423	1F423	1	1
+bat	1F987	1	1
+butterfly	1F98B	1	1
+snail	1F40C	1	1
+u1f41b	1F41B	1	1
+mosquito	1F99F	1	1
+fly	1FAB0	1	1
+worm	1FAB1	1	1
+cricket	1F997	1	1
+ant	1F41C	1	1
+u1fab3	1FAB3	1	1
+bee	1F41D	1	1
+beetle	1FAB2	1	1
+bug	1F41E	1	1
+scorpion	1F982	1	1
+spider	1F577	1	1
+spider_web	1F578	1	1
+microbe	1F9A0	1	1
+genie	1F9DE	1	1
+zombie	1F9DF	1	1
+u1f9cc	1F9CC	1	1
+u1f5e3	1F5E3	1	1
+u1f464	1F464	1	1
+u1f465	1F465	1	1
+u1fac2	1FAC2	1	1
+eye	1F441	1	1
+eyes	1F440	1	1
+bone	1F9B4	1	1
+tooth	1F9B7	1	1
+tongue	1F445	1	1
+lips	1F444	1	1
+u1fae6	1FAE6	1	1
+brain	1F9E0	1	1
+u1fac0	1FAC0	1	1
+u1fac1	1FAC1	1	1
+u1f9be	1F9BE	1	1
+u1f9bf	1F9BF	1	1
+footprints	1F463	1	1
+u1f93a	1F93A	1	1
+skier	26F7	1	1
+woman	1F469	2	1
+man	1F468	2	1
+person	1F9D1	2	1
+girl	1F467	2	1
+boy	1F466	2	1
+child	1F9D2	2	1
+baby	1F476	2	1
+older_woman	1F475	2	1
+older_man	1F474	2	1
+u1f9d3	1F9D3	2	1
+princess	1F478	2	1
+prince	1F934	2	1
+u1fac5	1FAC5	2	1
+turban	1F473	2	1
+u1f472	1F472	2	1
+beard	1F9D4	2	1
+angel	1F47C	2	1
+u1f936	1F936	2	1
+santa	1F385	2	1
+cop	1F46E	2	1
+detective	1F575	2	1
+guardsman	1F482	2	1
+u1f977	1F977	2	1
+u1f477	1F477	2	1
+u1f9d5	1F9D5	2	1
+u1f470	1F470	2	1
+u1f935	1F935	2	1
+u1f931	1F931	2	1
+u1f930	1F930	2	1
+u1fac3	1FAC3	2	1
+u1fac4	1FAC4	2	1
+superhero	1F9B8	2	1
+u1f9b9	1F9B9	2	1
+mage	1F9D9	2	1
+fairy	1F9DA	2	1
+vampire	1F9DB	2	1
+merperson	1F9DC	2	1
+elf	1F9DD	2	1
+u1f64d	1F64D	2	1
+u1f64e	1F64E	2	1
+no_good	1F645	2	1
+ok1	1F646	2	1
+u1f9cf	1F9CF	2	1
+u1f481	1F481	2	1
+u1f64b	1F64B	2	1
+bow	1F647	2	1
+u1f926	1F926	2	1
+u1f937	1F937	2	1
+massage	1F486	2	1
+haircut	1F487	2	1
+u1f9d6	1F9D6	2	1
+u1f939	1F939	2	1
+u1f9ce	1F9CE	2	1
+u1f9cd	1F9CD	2	1
+walking	1F6B6	2	1
+runner	1F3C3	2	1
+dancer	1F483	2	1
+u1f57a	1F57A	2	1
+u1f9d7	1F9D7	2	1
+u1f9d8	1F9D8	2	1
+bath	1F6C0	2	1
+u1f6cc	1F6CC	2	1
+u1f574	1F574	2	1
+u1f3c7	1F3C7	2	1
+u1f3c2	1F3C2	2	1
+golfer	1F3CC	2	1
+surfer	1F3C4	2	1
+rowboat	1F6A3	2	1
+swimmer	1F3CA	2	1
+u1f93d	1F93D	2	1
+u1f93e	1F93E	2	1
+u26f9	26F9	2	1
+u1f3cb	1F3CB	2	1
+bicyclist	1F6B4	2	1
+u1f6b5	1F6B5	2	1
+u1f938	1F938	2	1
+selfie	1F933	2	1
+muscle	1F4AA	2	1
+leg	1F9B5	2	1
+foot	1F9B6	2	1
+ear	1F442	2	1
+u1f9bb	1F9BB	2	1
+nose	1F443	2	1
+u1f90f	1F90F	2	1
+left	1F448	2	1
+right	1F449	2	1
+up1	261D	2	1
+u1faf5	1FAF5	2	1
+up	1F446	2	1
+down	1F447	2	1
+v	270C	2	1
+u1f91e	1F91E	2	1
+u1faf0	1FAF0	2	1
+u1f596	1F596	2	1
+u1faf1	1FAF1	2	1
+u1faf2	1FAF2	2	1
+u1faf3	1FAF3	2	1
+u1faf4	1FAF4	2	1
+u1faf7	1FAF7	2	1
+u1faf8	1FAF8	2	1
+fuck	1F595	2	1
+rock	1F918	2	1
+call	1F919	2	1
+u1f590	1F590	2	1
+u270b	270B	2	1
+ok	1F44C	2	1
+u1f90c	1F90C	2	1
++	1F44D	2	1
+-	1F44E	2	1
+fist	270A	2	1
+u1f44a	1F44A	2	1
+u1f91b	1F91B	2	1
+u1f91c	1F91C	2	1
+u1f91a	1F91A	2	1
+wave	1F44B	2	1
+u1f91f	1F91F	2	1
+u270d	270D	2	1
+clap	1F44F	2	1
+open_hands	1F450	2	1
+u1f64c	1F64C	2	1
+hheart	1FAF6	2	1
+u1f932	1F932	2	1
+pray	1F64F	2	1
+handshake	1F91D	2	1
+nails	1F485	2	1
+u1f93c	1F93C	2	1
+dancers	1F46F	2	1
+u1f491	1F491	2	1
+u1f48f	1F48F	2	1
+u1f46a	1F46A	2	1
+balloon	1F388	3	1
+fireworks	1F386	3	1
+sparkler	1F387	3	1
+u1f9e8	1F9E8	3	1
+sparkles	2728	3	1
+tada	1F389	3	1
+u1f38a	1F38A	3	1
+u1f383	1F383	3	1
+u1f384	1F384	3	1
+u1f38b	1F38B	3	1
+bamboo	1F38D	3	1
+dolls	1F38E	3	1
+flags	1F38F	3	1
+wind_chime	1F390	3	1
+rice_scene	1F391	3	1
+u1f9e7	1F9E7	3	1
+ribbon	1F380	3	1
+gift	1F381	3	1
+u1f397	1F397	3	1
+u1f39e	1F39E	3	1
+u1f39f	1F39F	3	1
+ticket	1F3AB	3	1
+u1f3a0	1F3A0	3	1
+u1f6dd	1F6DD	3	1
+u1f3a1	1F3A1	3	1
+u1f3a2	1F3A2	3	1
+u1f3aa	1F3AA	3	1
+u1f3ad	1F3AD	3	1
+u1f5bc	1F5BC	3	1
+u1f3a8	1F3A8	3	1
+thread	1F9F5	3	1
+u1faa1	1FAA1	3	1
+yarn	1F9F6	3	1
+u1faa2	1FAA2	3	1
+u1f6d2	1F6D2	3	1
+eyeglasses	1F453	3	1
+u1f576	1F576	3	1
+u1f9ba	1F9BA	3	1
+goggles	1F97D	3	1
+lab_coat	1F97C	3	1
+coat	1F9E5	3	1
+necktie	1F454	3	1
+shirt	1F455	3	1
+jeans	1F456	3	1
+shorts	1FA73	3	1
+scarf	1F9E3	3	1
+gloves	1F9E4	3	1
+socks	1F9E6	3	1
+dress	1F457	3	1
+sari	1F97B	3	1
+kimono	1F458	3	1
+u1f45a	1F45A	3	1
+u1faad	1FAAD	3	1
+briefs	1FA72	3	1
+u1fa71	1FA71	3	1
+bikini	1F459	3	1
+purse	1F45B	3	1
+handbag	1F45C	3	1
+pouch	1F45D	3	1
+u1f6cd	1F6CD	3	1
+u1f392	1F392	3	1
+u1fa74	1FA74	3	1
+mans_shoe	1F45E	3	1
+u1f45f	1F45F	3	1
+u1f97e	1F97E	3	1
+flat_shoe	1F97F	3	1
+high_heel	1F460	3	1
+sandal	1F461	3	1
+boot	1F462	3	1
+u1faae	1FAAE	3	1
+u1fa70	1FA70	3	1
+crown	1F451	3	1
+billed_cap	1F9E2	3	1
+u1fa96	1FA96	3	1
+u26d1	26D1	3	1
+womans_hat	1F452	3	1
+tophat	1F3A9	3	1
+u1f393	1F393	3	1
+kiss	1F48B	3	1
+lipstick	1F484	3	1
+ring	1F48D	3	1
+gem	1F48E	3	1
+soccer	26BD	3	1
+baseball	26BE	3	1
+softball	1F94E	3	1
+basketball	1F3C0	3	1
+volleyball	1F3D0	3	1
+football	1F3C8	3	1
+u1f3c9	1F3C9	3	1
+8ball	1F3B1	3	1
+bowling	1F3B3	3	1
+u1f94c	1F94C	3	1
+golf	26F3	3	1
+ice_skate	26F8	3	1
+u1f3a3	1F3A3	3	1
+u1f93f	1F93F	3	1
+u1f3bd	1F3BD	3	1
+canoe	1F6F6	3	1
+ski	1F3BF	3	1
+sled	1F6F7	3	1
+goal_net	1F945	3	1
+ice_hockey	1F3D2	3	1
+lacrosse	1F94D	3	1
+u1f3cf	1F3CF	3	1
+u1f3d1	1F3D1	3	1
+ping_pong	1F3D3	3	1
+badminton	1F3F8	3	1
+tennis	1F3BE	3	1
+u1f94f	1F94F	3	1
+kite	1FA81	3	1
+dart	1F3AF	3	1
+u1f94a	1F94A	3	1
+u1f94b	1F94B	3	1
+u1f947	1F947	3	1
+u1f948	1F948	3	1
+u1f949	1F949	3	1
+medal	1F3C5	3	1
+u1f396	1F396	3	1
+trophy	1F3C6	3	1
+video_game	1F3AE	3	1
+joystick	1F579	3	1
+u1f3b0	1F3B0	3	1
+game_die	1F3B2	3	1
+u1f52e	1F52E	3	1
+u1fa84	1FA84	3	1
+u1f9ff	1F9FF	3	1
+u1faac	1FAAC	3	1
+u1f9e9	1F9E9	3	1
+teddy_bear	1F9F8	3	1
+u1fa85	1FA85	3	1
+u1faa9	1FAA9	3	1
+u1fa86	1FA86	3	1
+yoyo	1FA80	3	1
+u1f3b4	1F3B4	3	1
+u1f0cf	1F0CF	3	1
+mahjong	1F004	3	1
+chess_pawn	265F	3	1
+spades	2660	3	1
+clubs	2663	3	1
+hearts	2665	3	1
+diamonds	2666	3	1
+speaker	1F508	3	1
+sound	1F509	3	1
+loud_sound	1F50A	3	1
+u1f4e2	1F4E2	3	1
+mega	1F4E3	3	1
+bell	1F514	3	1
+u1f3bc	1F3BC	3	1
+u1f3b5	1F3B5	3	1
+notes	1F3B6	3	1
+u1f399	1F399	3	1
+microphone	1F3A4	3	1
+u1f39a	1F39A	3	1
+u1f39b	1F39B	3	1
+headphones	1F3A7	3	1
+u1f4ef	1F4EF	3	1
+drum	1F941	3	1
+u1fa98	1FA98	3	1
+u1fa87	1FA87	3	1
+u1fa88	1FA88	3	1
+saxophone	1F3B7	3	1
+u1fa97	1FA97	3	1
+trumpet	1F3BA	3	1
+guitar	1F3B8	3	1
+banjo	1FA95	3	1
+violin	1F3BB	3	1
+u1f3b9	1F3B9	3	1
+radio	1F4FB	3	1
+lock	1F512	3	1
+unlock	1F513	3	1
+u1f50f	1F50F	3	1
+u1f510	1F510	3	1
+key	1F511	3	1
+old_key	1F5DD	3	1
+axe	1FA93	3	1
+hammer	1F528	3	1
+pick	26CF	3	1
+u2692	2692	3	1
+u1f6e0	1F6E0	3	1
+wrench	1F527	3	1
+u1fa9b	1FA9B	3	1
+u1f529	1F529	3	1
+brick	1F9F1	3	1
+u1faa8	1FAA8	3	1
+u1fab5	1FAB5	3	1
+u1f6d6	1F6D6	3	1
+gear	2699	3	1
+u1f5dc	1F5DC	3	1
+oil_drum	1F6E2	3	1
+alembic	2697	3	1
+test_tube	1F9EA	3	1
+petri_dish	1F9EB	3	1
+dna	1F9EC	3	1
+u1fa7a	1FA7A	3	1
+u1fa7b	1FA7B	3	1
+syringe	1F489	3	1
+u1fa78	1FA78	3	1
+u1fa79	1FA79	3	1
+u1fa7c	1FA7C	3	1
+pill	1F48A	3	1
+microscope	1F52C	3	1
+telescope	1F52D	3	1
+scales	2696	3	1
+u1f4ff	1F4FF	3	1
+link	1F517	3	1
+chains	26D3	3	1
+u1fa9d	1FA9D	3	1
+toolbox	1F9F0	3	1
+magnet	1F9F2	3	1
+u1fa9c	1FA9C	3	1
+u1f9af	1F9AF	3	1
+shield	1F6E1	3	1
+u1fa9a	1FA9A	3	1
+u1f3f9	1F3F9	3	1
+dagger	1F5E1	3	1
+u2694	2694	3	1
+u1f52a	1F52A	3	1
+u1fad9	1FAD9	3	1
+bomb	1F4A3	3	1
+gun	1F52B	3	1
+u1fa83	1FA83	3	1
+telephone	260E	3	1
+u1f4de	1F4DE	3	1
+pager	1F4DF	3	1
+fax	1F4E0	3	1
+phone	1F4F1	3	1
+calling	1F4F2	3	1
+u1f4f3	1F4F3	3	1
+u1f4f4	1F4F4	3	1
+female	2640	3	1
+male	2642	3	1
+u26a7	26A7	3	1
+smoking	1F6AC	3	1
+coffin	26B0	3	1
+cleo	1FAA6	3	1
+u26b1	26B1	3	1
+moai	1F5FF	3	1
+u1faa7	1FAA7	3	1
+u1faaa	1FAAA	3	1
+battery	1F50B	3	1
+u1faab	1FAAB	3	1
+u1f50c	1F50C	3	1
+computer	1F4BB	3	1
+u1f5a5	1F5A5	3	1
+printer	1F5A8	3	1
+keyboard	2328	3	1
+u1f5b1	1F5B1	3	1
+trackball	1F5B2	3	1
+minidisc	1F4BD	3	1
+u1f4be	1F4BE	3	1
+cd	1F4BF	3	1
+dvd	1F4C0	3	1
+abacus	1F9EE	3	1
+u1f3a5	1F3A5	3	1
+clapper	1F3AC	3	1
+u1f4fd	1F4FD	3	1
+satellite	1F4E1	3	1
+tv	1F4FA	3	1
+camera	1F4F7	3	1
+u1f4f8	1F4F8	3	1
+u1f4f9	1F4F9	3	1
+vhs	1F4FC	3	1
+mag	1F50D	3	1
+mag_right	1F50E	3	1
+candle	1F56F	3	1
+diya_lamp	1FA94	3	1
+bulb	1F4A1	3	1
+flashlight	1F526	3	1
+u1f3ee	1F3EE	3	1
+u1f4d4	1F4D4	3	1
+u1f4d5	1F4D5	3	1
+book	1F4D6	3	1
+green_book	1F4D7	3	1
+blue_book	1F4D8	3	1
+u1f4d9	1F4D9	3	1
+books	1F4DA	3	1
+notebook	1F4D3	3	1
+ledger	1F4D2	3	1
+u1f4c3	1F4C3	3	1
+scroll	1F4DC	3	1
+u1f4c4	1F4C4	3	1
+u1f4d1	1F4D1	3	1
+newspaper	1F4F0	3	1
+u1f5de	1F5DE	3	1
+bookmark	1F516	3	1
+label	1F3F7	3	1
+moneybag	1F4B0	3	1
+coin	1FA99	3	1
+yen	1F4B4	3	1
+dollar	1F4B5	3	1
+u1f4b6	1F4B6	3	1
+pound	1F4B7	3	1
+u1f4b8	1F4B8	3	1
+u1f4b3	1F4B3	3	1
+receipt	1F9FE	3	1
+atm	1F3E7	3	1
+envelope	2709	3	1
+email	1F4E7	3	1
+u1f4e8	1F4E8	3	1
+u1f4e9	1F4E9	3	1
+u1f4e4	1F4E4	3	1
+inbox_tray	1F4E5	3	1
+package	1F4E6	3	1
+mailbox	1F4EB	3	1
+u1f4ea	1F4EA	3	1
+u1f4ec	1F4EC	3	1
+u1f4ed	1F4ED	3	1
+postbox	1F4EE	3	1
+ballot_box	1F5F3	3	1
+pencil2	270F	3	1
+black_nib	2712	3	1
+u1f58b	1F58B	3	1
+pen	1F58A	3	1
+paintbrush	1F58C	3	1
+crayon	1F58D	3	1
+memo	1F4DD	3	1
+u1f5d2	1F5D2	3	1
+briefcase	1F4BC	3	1
+u1f4c1	1F4C1	3	1
+u1f4c2	1F4C2	3	1
+u1f5c2	1F5C2	3	1
+date	1F4C5	3	1
+calendar	1F4C6	3	1
+u1f5d3	1F5D3	3	1
+card_index	1F4C7	3	1
+u1f4c8	1F4C8	3	1
+u1f4c9	1F4C9	3	1
+bar_chart	1F4CA	3	1
+clipboard	1F4CB	3	1
+pushpin	1F4CC	3	1
+u1f4cd	1F4CD	3	1
+paperclip	1F4CE	3	1
+u1f587	1F587	3	1
+u1f4cf	1F4CF	3	1
+u1f4d0	1F4D0	3	1
+scissors	2702	3	1
+u1f5c3	1F5C3	3	1
+u1f5c4	1F5C4	3	1
+u1f5d1	1F5D1	3	1
+hourglass	231B	3	1
+u23f3	23F3	3	1
+watch	231A	3	1
+u23f0	23F0	3	1
+stopwatch	23F1	3	1
+u23f2	23F2	3	1
+u1f570	1F570	3	1
+pizza	1F355	4	1
+hamburger	1F354	4	1
+fries	1F35F	4	1
+hotdog	1F32D	4	1
+popcorn	1F37F	4	1
+salt	1F9C2	4	1
+bacon	1F953	4	1
+egg	1F95A	4	1
+cooking	1F373	4	1
+waffle	1F9C7	4	1
+pancakes	1F95E	4	1
+butter	1F9C8	4	1
+bread	1F35E	4	1
+croissant	1F950	4	1
+pretzel	1F968	4	1
+bagel	1F96F	4	1
+u1f956	1F956	4	1
+u1fad3	1FAD3	4	1
+u1f9c0	1F9C0	4	1
+u1f957	1F957	4	1
+u1f959	1F959	4	1
+sandwich	1F96A	4	1
+taco	1F32E	4	1
+burrito	1F32F	4	1
+u1fad4	1FAD4	4	1
+u1f96b	1F96B	4	1
+u1f356	1F356	4	1
+u1f357	1F357	4	1
+u1f969	1F969	4	1
+u1f360	1F360	4	1
+dumpling	1F95F	4	1
+u1f960	1F960	4	1
+u1f961	1F961	4	1
+bento	1F371	4	1
+u1f358	1F358	4	1
+rice_ball	1F359	4	1
+rice	1F35A	4	1
+curry	1F35B	4	1
+ramen	1F35C	4	1
+oyster	1F9AA	4	1
+sushi	1F363	4	1
+u1f364	1F364	4	1
+fish_cake	1F365	4	1
+moon_cake	1F96E	4	1
+oden	1F362	4	1
+falafel	1F9C6	4	1
+u1f958	1F958	4	1
+stew	1F372	4	1
+u1fad5	1FAD5	4	1
+spaghetti	1F35D	4	1
+u1f963	1F963	4	1
+pie	1F967	4	1
+icecream	1F366	4	1
+shaved_ice	1F367	4	1
+ice_cream	1F368	4	1
+doughnut	1F369	4	1
+cookie	1F36A	4	1
+birthday	1F382	4	1
+cake	1F370	4	1
+cupcake	1F9C1	4	1
+u1f36b	1F36B	4	1
+candy	1F36C	4	1
+lollipop	1F36D	4	1
+dango	1F361	4	1
+custard	1F36E	4	1
+honey_pot	1F36F	4	1
+u1f37c	1F37C	4	1
+u1f95b	1F95B	4	1
+u1f9c3	1F9C3	4	1
+coffee	2615	4	1
+u1fad6	1FAD6	4	1
+tea	1F375	4	1
+mate	1F9C9	4	1
+sake	1F376	4	1
+champagne	1F37E	4	1
+wine_glass	1F377	4	1
+cocktail	1F378	4	1
+u1f379	1F379	4	1
+beer	1F37A	4	1
+beers	1F37B	4	1
+u1f942	1F942	4	1
+u1f943	1F943	4	1
+u1fad7	1FAD7	4	1
+ice	1F9CA	4	1
+u1f964	1F964	4	1
+u1f9cb	1F9CB	4	1
+chopsticks	1F962	4	1
+u1f37d	1F37D	4	1
+u1f374	1F374	4	1
+spoon	1F944	4	1
+amphora	1F3FA	4	1
+kiwi	1F95D	4	1
+coconut	1F965	4	1
+grapes	1F347	4	1
+melon	1F348	4	1
+watermelon	1F349	4	1
+tangerine	1F34A	4	1
+lemon	1F34B	4	1
+banana	1F34C	4	1
+pineapple	1F34D	4	1
+mango	1F96D	4	1
+apple	1F34E	4	1
+u1f34f	1F34F	4	1
+pear	1F350	4	1
+peach	1F351	4	1
+cherries	1F352	4	1
+strawberry	1F353	4	1
+u1fad0	1FAD0	4	1
+tomato	1F345	4	1
+u1fad2	1FAD2	4	1
+eggplant	1F346	4	1
+corn	1F33D	4	1
+pepper	1F336	4	1
+u1fad1	1FAD1	4	1
+mushroom	1F344	4	1
+avocado	1F951	4	1
+cucumber	1F952	4	1
+u1f96c	1F96C	4	1
+broccoli	1F966	4	1
+potato	1F954	4	1
+garlic	1F9C4	4	1
+onion	1F9C5	4	1
+carrot	1F955	4	1
+chestnut	1F330	4	1
+u1fada	1FADA	4	1
+u1fadb	1FADB	4	1
+peanuts	1F95C	4	1
+u1fad8	1FAD8	4	1
+bouquet	1F490	4	1
+u1f338	1F338	4	1
+rosette	1F3F5	4	1
+rose	1F339	4	1
+hibiscus	1F33A	4	1
+sunflower	1F33B	4	1
+blossom	1F33C	4	1
+tulip	1F337	4	1
+u1fabb	1FABB	4	1
+u1f940	1F940	4	1
+shamrock	2618	4	1
+seedling	1F331	4	1
+u1fab4	1FAB4	4	1
+u1f332	1F332	4	1
+u1f333	1F333	4	1
+palm_tree	1F334	4	1
+cactus	1F335	4	1
+u1f33e	1F33E	4	1
+herb	1F33F	4	1
+u1f340	1F340	4	1
+maple_leaf	1F341	4	1
+u1f342	1F342	4	1
+leaves	1F343	4	1
+u1fab9	1FAB9	4	1
+u1faba	1FABA	4	1
+automobile	1F697	5	1
+police_car	1F693	5	1
+taxi	1F695	5	1
+u1f6fa	1F6FA	5	1
+blue_car	1F699	5	1
+u1f6fb	1F6FB	5	1
+bus	1F68C	5	1
+minibus	1F690	5	1
+trolleybus	1F68E	5	1
+ambulance	1F691	5	1
+u1f692	1F692	5	1
+truck	1F69A	5	1
+u1f69b	1F69B	5	1
+tractor	1F69C	5	1
+u1f698	1F698	5	1
+u1f694	1F694	5	1
+u1f696	1F696	5	1
+u1f68d	1F68D	5	1
+u1f9bd	1F9BD	5	1
+u1f9bc	1F9BC	5	1
+skateboard	1F6F9	5	1
+u1f6fc	1F6FC	5	1
+bike	1F6B2	5	1
+u1f6f4	1F6F4	5	1
+u1f6f5	1F6F5	5	1
+motorcycle	1F3CD	5	1
+racing_car	1F3CE	5	1
+u1f684	1F684	5	1
+u1f685	1F685	5	1
+light_rail	1F688	5	1
+monorail	1F69D	5	1
+u1f69e	1F69E	5	1
+u1f683	1F683	5	1
+train	1F68B	5	1
+train2	1F686	5	1
+station	1F689	5	1
+tram	1F68A	5	1
+metro	1F687	5	1
+u1f69f	1F69F	5	1
+u1f6a0	1F6A0	5	1
+u1f6a1	1F6A1	5	1
+u1f682	1F682	5	1
+u1f6e9	1F6E9	5	1
+parachute	1FA82	5	1
+airplane	2708	5	1
+u1f6eb	1F6EB	5	1
+u1f6ec	1F6EC	5	1
+seat	1F4BA	5	1
+helicopter	1F681	5	1
+rocket	1F680	5	1
+u1f6f8	1F6F8	5	1
+u1f6f0	1F6F0	5	1
+sailboat	26F5	5	1
+speedboat	1F6A4	5	1
+motor_boat	1F6E5	5	1
+ferry	26F4	5	1
+u1f6f3	1F6F3	5	1
+ship	1F6A2	5	1
+anchor	2693	5	1
+u1f6df	1F6DF	5	1
+busstop	1F68F	5	1
+fuelpump	26FD	5	1
+u1f6de	1F6DE	5	1
+u1f6a8	1F6A8	5	1
+u1f6a5	1F6A5	5	1
+u1f6a6	1F6A6	5	1
+u1f6a7	1F6A7	5	1
+u1f3c1	1F3C1	5	1
+u1fc05	1FC05	5	1
+u1fc06	1FC06	5	1
+flag_white	1F3F3	5	1
+flag_black	1F3F4	5	1
+u1fc04	1FC04	5	1
+red_flag	1F6A9	5	1
+milky_way	1F30C	5	1
+u1fa90	1FA90	5	1
+u1f30d	1F30D	5	1
+u1f30e	1F30E	5	1
+earth_asia	1F30F	5	1
+world_map	1F5FA	5	1
+compass	1F9ED	5	1
+u1f3d4	1F3D4	5	1
+mountain	26F0	5	1
+volcano	1F30B	5	1
+fuji	1F5FB	5	1
+u1f6e4	1F6E4	5	1
+camping	1F3D5	5	1
+u1f3de	1F3DE	5	1
+motorway	1F6E3	5	1
+u1f3d6	1F3D6	5	1
+desert	1F3DC	5	1
+u1f3dd	1F3DD	5	1
+stadium	1F3DF	5	1
+u1f3db	1F3DB	5	1
+u1f3d7	1F3D7	5	1
+houses	1F3D8	5	1
+cityscape	1F3D9	5	1
+u1f3da	1F3DA	5	1
+house	1F3E0	5	1
+u1f3e1	1F3E1	5	1
+church	26EA	5	1
+kaaba	1F54B	5	1
+mosque	1F54C	5	1
+u1f6d5	1F6D5	5	1
+synagogue	1F54D	5	1
+u26e9	26E9	5	1
+office	1F3E2	5	1
+u1f3e3	1F3E3	5	1
+u1f3e4	1F3E4	5	1
+hospital	1F3E5	5	1
+bank	1F3E6	5	1
+hotel	1F3E8	5	1
+u1f3e9	1F3E9	5	1
+u1f3ea	1F3EA	5	1
+school	1F3EB	5	1
+u1f3ec	1F3EC	5	1
+factory	1F3ED	5	1
+u1f3ef	1F3EF	5	1
+u1f3f0	1F3F0	5	1
+wedding	1F492	5	1
+u1f5fc	1F5FC	5	1
+u1f309	1F309	5	1
+u1f5fd	1F5FD	5	1
+japan	1F5FE	5	1
+u1f38c	1F38C	5	1
+fountain	26F2	5	1
+tent	26FA	5	1
+foggy	1F301	5	1
+u1f303	1F303	5	1
+u1f304	1F304	5	1
+sunrise	1F305	5	1
+u1f306	1F306	5	1
+u1f307	1F307	5	1
+hotsprings	2668	5	1
+barber	1F488	5	1
+u1f6ce	1F6CE	5	1
+luggage	1F9F3	5	1
+chair	1FA91	5	1
+door	1F6AA	5	1
+u1f6d7	1F6D7	5	1
+u1fa9e	1FA9E	5	1
+u1fa9f	1FA9F	5	1
+bed	1F6CF	5	1
+u1f6cb	1F6CB	5	1
+toilet	1F6BD	5	1
+u1faa0	1FAA0	5	1
+u1f9fb	1F9FB	5	1
+u1faa3	1FAA3	5	1
+shower	1F6BF	5	1
+bathtub	1F6C1	5	1
+u1faa4	1FAA4	5	1
+soap	1F9FC	5	1
+u1fae7	1FAE7	5	1
+u1faa5	1FAA5	5	1
+sponge	1F9FD	5	1
+u1f9f4	1F9F4	5	1
+razor	1FA92	5	1
+safety_pin	1F9F7	5	1
+broom	1F9F9	5	1
+basket	1F9FA	5	1
+u1f9ef	1F9EF	5	1
+cloud	2601	5	1
+u26c5	26C5	5	1
+u26c8	26C8	5	1
+u1f324	1F324	5	1
+u1f325	1F325	5	1
+u1f326	1F326	5	1
+u1f327	1F327	5	1
+u1f328	1F328	5	1
+u1f329	1F329	5	1
+tornado	1F32A	5	1
+fog	1F32B	5	1
+u1f31d	1F31D	5	1
+new_moon	1F311	5	1
+u1f312	1F312	5	1
+u1f313	1F313	5	1
+u1f314	1F314	5	1
+full_moon	1F315	5	1
+u1f316	1F316	5	1
+u1f317	1F317	5	1
+u1f318	1F318	5	1
+u1f319	1F319	5	1
+moon_face	1F31A	5	1
+u1f31b	1F31B	5	1
+u1f31c	1F31C	5	1
+sun	2600	5	1
+sun_face	1F31E	5	1
+star2	1F31F	5	1
+stars	1F320	5	1
+comet	2604	5	1
+u1f321	1F321	5	1
+u1f32c	1F32C	5	1
+cyclone	1F300	5	1
+rainbow	1F308	5	1
+u1f302	1F302	5	1
+u2602	2602	5	1
+umbrella	2614	5	1
+u26f1	26F1	5	1
+zap	26A1	5	1
+snowflake	2744	5	1
+u2603	2603	5	1
+snowman	26C4	5	1
+fire	1F525	5	1
+droplet	1F4A7	5	1
+ocean	1F30A	5	1
+<3	2764	6	1
+u1fa77	1FA77	6	1
+u1f9e1	1F9E1	6	1
+u1f49b	1F49B	6	1
+u1f49a	1F49A	6	1
+u1f499	1F499	6	1
+u1fa75	1FA75	6	1
+u1f49c	1F49C	6	1
+u1f90e	1F90E	6	1
+u1f5a4	1F5A4	6	1
+u1fa76	1FA76	6	1
+u1f90d	1F90D	6	1
+u1f494	1F494	6	1
+u1fc02	1FC02	6	1
+u1fc03	1FC03	6	1
+u2763	2763	6	1
+two_hearts	1F495	6	1
+u1f49e	1F49E	6	1
+heartbeat	1F493	6	1
+heartpulse	1F497	6	1
+u1f496	1F496	6	1
+cupid	1F498	6	1
+gift_heart	1F49D	6	1
+u1f49f	1F49F	6	1
+u1f48c	1F48C	6	1
+anger	1F4A2	6	1
+boom	1F4A5	6	1
+afk	1F4A4	6	1
+u1f4a6	1F4A6	6	1
+dash	1F4A8	6	1
+u1f4ab	1F4AB	6	1
+hole	1F573	6	1
+peace	262E	6	1
+cross	271D	6	1
+u262a	262A	6	1
+om	1F549	6	1
+u2638	2638	6	1
+u2721	2721	6	1
+u1f52f	1F52F	6	1
+u1faaf	1FAAF	6	1
+menorah	1F54E	6	1
+yin_yang	262F	6	1
+u2626	2626	6	1
+u1f6d0	1F6D0	6	1
+ophiuchus	26CE	6	1
+aries	2648	6	1
+taurus	2649	6	1
+gemini	264A	6	1
+cancer	264B	6	1
+leo	264C	6	1
+virgo	264D	6	1
+libra	264E	6	1
+scorpius	264F	6	1
+u2650	2650	6	1
+capricorn	2651	6	1
+aquarius	2652	6	1
+pisces	2653	6	1
+id	1F194	6	1
+u2695	2695	6	1
+infinity	267E	6	1
+atom	269B	6	1
+u2734	2734	6	1
+vs	1F19A	6	1
+u1f4ae	1F4AE	6	1
+u1fab7	1FAB7	6	1
+u1f6bc	1F6BC	6	1
+cl	1F191	6	1
+sos	1F198	6	1
+no_entry	26D4	6	1
+u1f6d1	1F6D1	6	1
+name_badge	1F4DB	6	1
+x	274C	6	1
+u1f6ab	1F6AB	6	1
+mute	1F507	6	1
+no_bell	1F515	6	1
+u1f6ad	1F6AD	6	1
+u1f6b7	1F6B7	6	1
+u1f6af	1F6AF	6	1
+u1f6b3	1F6B3	6	1
+u1f6b1	1F6B1	6	1
+u1f51e	1F51E	6	1
+u1f4f5	1F4F5	6	1
+u2757	2757	6	1
+u2755	2755	6	1
+u2753	2753	6	1
+u2754	2754	6	1
+u203c	203C	6	1
+u2049	2049	6	1
+u1f4af	1F4AF	6	1
+u1f505	1F505	6	1
+u1f506	1F506	6	1
+trident	1F531	6	1
+u269c	269C	6	1
+u2622	2622	6	1
+biohazard	2623	6	1
+warning	26A0	6	1
+u1f6b8	1F6B8	6	1
+beginner	1F530	6	1
+recycle	267B	6	1
+chart	1F4B9	6	1
+u2733	2733	6	1
+u274e	274E	6	1
+true	2705	6	1
+u1f4a0	1F4A0	6	1
+u1f310	1F310	6	1
+u1f6c2	1F6C2	6	1
+customs	1F6C3	6	1
+u1f6c4	1F6C4	6	1
+u1f6c5	1F6C5	6	1
+lua	267F	6	1
+wc	1F6BE	6	1
+u1f6b0	1F6B0	6	1
+mens	1F6B9	6	1
+restroom	1F6BB	6	1
+u1f6ae	1F6AE	6	1
+u1f4f6	1F4F6	6	1
+u1f6dc	1F6DC	6	1
+u1f196	1F196	6	1
+ok2	1F197	6	1
+up2	1F199	6	1
+cool	1F192	6	1
+new	1F195	6	1
+free	1F193	6	1
+u1f522	1F522	6	1
+u23f8	23F8	6	1
+play_pause	23EF	6	1
+u23f9	23F9	6	1
+u23fa	23FA	6	1
+track_next	23ED	6	1
+u23ee	23EE	6	1
+u23e9	23E9	6	1
+rewind	23EA	6	1
+u1f500	1F500	6	1
+repeat	1F501	6	1
+repeat_one	1F502	6	1
+u1f53c	1F53C	6	1
+u23eb	23EB	6	1
+u1f53d	1F53D	6	1
+u23ec	23EC	6	1
+u23cf	23CF	6	1
+cinema	1F3A6	6	1
+u1f504	1F504	6	1
+abc	1F524	6	1
+abcd	1F521	6	1
+u1f520	1F520	6	1
+symbols	1F523	6	1
+u1f503	1F503	6	1
+on	1F51B	6	1
+top	1F51D	6	1
+soon	1F51C	6	1
+end	1F51A	6	1
+back	1F519	6	1
+u2714	2714	6	1
+u1f4b2	1F4B2	6	1
+u1f4b1	1F4B1	6	1
+u2716	2716	6	1
+u1f7f0	1F7F0	6	1
+u1f518	1F518	6	1
+u1f534	1F534	6	1
+u1f7e0	1F7E0	6	1
+u1f7e1	1F7E1	6	1
+u1f7e2	1F7E2	6	1
+u1f535	1F535	6	1
+u1f7e3	1F7E3	6	1
+u1f7e4	1F7E4	6	1
+u26ab	26AB	6	1
+u26aa	26AA	6	1
+u1f7e5	1F7E5	6	1
+u1f7e7	1F7E7	6	1
+u1f7e8	1F7E8	6	1
+u1f7e9	1F7E9	6	1
+u1f7e6	1F7E6	6	1
+u1f7ea	1F7EA	6	1
+u1f7eb	1F7EB	6	1
+u1f536	1F536	6	1
+u1f538	1F538	6	1
+u1f537	1F537	6	1
+u1f539	1F539	6	1
+u1f53a	1F53A	6	1
+u1f53b	1F53B	6	1
+u1f532	1F532	6	1
+u1f533	1F533	6	1
+u1f4ad	1F4AD	6	1
+u1f5ef	1F5EF	6	1
+u1f4ac	1F4AC	6	1
+u1f5e8	1F5E8	6	1
+u1f550	1F550	6	1
+u1f551	1F551	6	1
+u1f552	1F552	6	1
+u1f553	1F553	6	1
+u1f554	1F554	6	1
+u1f555	1F555	6	1
+u1f556	1F556	6	1
+u1f557	1F557	6	1
+u1f558	1F558	6	1
+u1f559	1F559	6	1
+u1f55a	1F55A	6	1
+u1f55b	1F55B	6	1
+u1f55c	1F55C	6	1
+u1f55d	1F55D	6	1
+u1f55e	1F55E	6	1
+u1f55f	1F55F	6	1
+u1f560	1F560	6	1
+u1f561	1F561	6	1
+u1f562	1F562	6	1
+u1f563	1F563	6	1
+u1f564	1F564	6	1
+u1f565	1F565	6	1
+u1f566	1F566	6	1
+u1f567	1F567	6	1
+la	1F1E6	7	1
+lb	1F1E7	7	1
+lc	1F1E8	7	1
+ld	1F1E9	7	1
+le	1F1EA	7	1
+lf	1F1EB	7	1
+lg	1F1EC	7	1
+lh	1F1ED	7	1
+li	1F1EE	7	1
+lj	1F1EF	7	1
+lk	1F1F0	7	1
+ll	1F1F1	7	1
+lm	1F1F2	7	1
+ln	1F1F3	7	1
+lo	1F1F4	7	1
+lp	1F1F5	7	1
+lq	1F1F6	7	1
+lr	1F1F7	7	1
+ls	1F1F8	7	1
+lt	1F1F9	7	1
+lu	1F1FA	7	1
+lv	1F1FB	7	1
+lw	1F1FC	7	1
+lx	1F1FD	7	1
+ly	1F1FE	7	1
+lz	1F1FF	7	1
+na	1FC10	7	1
+nb	1FC11	7	1
+nc	1FC12	7	1
+nd	1FC13	7	1
+ne	1FC14	7	1
+nf	1FC15	7	1
+ng	1FC16	7	1
+nh	1FC17	7	1
+ni	1FC18	7	1
+nj	1FC19	7	1
+rc	1FC01	7	1
+arz	1FC08	7	1
+az	1FC09	7	1
+ag	1FC0A	7	1
+rodina	1FC0B	7	1
+uf003	F003	8	1
+uf004	F004	8	1
+uf005	F005	8	1
+uf006	F006	8	1
+uf007	F007	8	1
+uf008	F008	8	1
+uf009	F009	8	1
+uf00a	F00A	8	1
+uf013	F013	8	1
+uf030	F030	8	1
+uf118	F118	8	1
+uf11a	F11A	8	1
+uf200	F200	9	2
+uf201	F201	9	2
+uf202	F202	9	2
+uf203	F203	9	2
+uf204	F204	9	2
+uf205	F205	9	2
+uf206	F206	9	2
+uf207	F207	9	2
+uf208	F208	9	2
+uf209	F209	9	2
+uf20a	F20A	9	2
+uf20b	F20B	9	2
+uf20c	F20C	9	2
+uf20d	F20D	9	2
+uf20e	F20E	9	2
+uf20f	F20F	9	2
+uf210	F210	9	2
+uf211	F211	9	2
+uf212	F212	9	2
+uf213	F213	9	2
+uf214	F214	9	2
+uf215	F215	9	2
+uf216	F216	9	2
+uf217	F217	9	2
+uf218	F218	9	2
+uf219	F219	9	2
+uf21a	F21A	9	2
+uf21b	F21B	9	2
+uf21c	F21C	9	2
+uf21d	F21D	9	2
+uf21e	F21E	9	2
+uf21f	F21F	9	2
+uf220	F220	9	2
+uf221	F221	9	2
+uf222	F222	9	2
+uf223	F223	9	2
+uf224	F224	9	2
+uf225	F225	9	2
+uf226	F226	9	2
+uf227	F227	9	2
+uf230	F230	9	3
+uf231	F231	9	3
+uf232	F232	9	3
+uf233	F233	9	3
+uf234	F234	9	3
+uf235	F235	9	3
+uf236	F236	9	3
+uf237	F237	9	3
+uf238	F238	9	3
+uf239	F239	9	3
+uf23a	F23A	9	3
+uf23b	F23B	9	3
+uf23c	F23C	9	4
+uf240	F240	10	1
+uf241	F241	10	1
+uf242	F242	10	1
+uf243	F243	10	1
+uf244	F244	10	1
+uf245	F245	10	1
+uf246	F246	10	1
+uf247	F247	10	1
+uf248	F248	10	1
+uf249	F249	10	1
+uf24a	F24A	10	1
+uf24b	F24B	10	1
+uf24c	F24C	10	1
+uf24d	F24D	10	1
+uf24e	F24E	10	1
+uf250	F250	10	2
+uf251	F251	10	2
+uf252	F252	10	2
+uf253	F253	10	2
+uf254	F254	10	2
+uf255	F255	10	2
+uf256	F256	10	2
+uf257	F257	10	2
+uf258	F258	10	2
+uf259	F259	10	2
+uf25a	F25A	10	1
+uf25b	F25B	10	1
+uf25d	F25D	11	1
+uf25e	F25E	11	1
+uf25f	F25F	11	1
+uf260	F260	11	1
+uf261	F261	11	2
+vc	F264	11	1
+k	F265	11	1
+kk	F266	11	2
+kkk	F267	11	1
+kv	F268	11	1
+kkv	F269	11	2
+kkkv	F26A	11	1
+uf26b	F26B	11	2
+uf26c	F26C	11	1
+uf270	F270	12	1
+uf271	F271	12	1
+uf272	F272	12	1
+uf273	F273	12	1
+uf274	F274	12	1
+uf275	F275	12	1
+uf276	F276	12	1
+uf277	F277	12	1
+uf278	F278	12	1
+uf279	F279	12	1
+uf27a	F27A	12	1
+uf27b	F27B	12	1
+uf27c	F27C	12	1
+uf27d	F27D	12	1
+uf27e	F27E	12	1
+uf2fe	F2FE	12	1
+uf2ff	F2FF	12	1
+uf300	F300	13	1
+uf301	F301	13	1
+uf302	F302	13	1
+uf303	F303	13	1
+uf304	F304	13	1
+uf305	F305	13	1
+uf306	F306	13	1
+uf307	F307	13	1
+uf308	F308	13	1
+uf309	F309	13	1
+uf30a	F30A	13	1
+uf30b	F30B	13	1
+uf30c	F30C	13	1
+uf30d	F30D	13	1
+uf30e	F30E	13	1
+uf30f	F30F	13	1
+uf310	F310	13	1
+uf311	F311	13	1
+uf312	F312	13	1
+uf313	F313	13	1
+uf314	F314	13	1
+uf315	F315	13	1
+uf316	F316	13	1
+uf317	F317	13	1
+uf318	F318	13	1
+uf319	F319	13	1
+uf31a	F31A	13	1
+uf31b	F31B	13	1
+uf31c	F31C	13	1
+uf31d	F31D	13	1
+uf31e	F31E	13	1
+uf31f	F31F	13	1
+uf320	F320	13	1
+uf321	F321	13	1
+uf322	F322	13	1
+uf323	F323	13	1
+uf324	F324	13	1
+uf325	F325	13	1
+uf326	F326	13	1
+uf327	F327	13	1
+uf329	F329	13	1
+uf32a	F32A	13	1
+uf32b	F32B	13	1
+uf32c	F32C	13	1
+uf32d	F32D	13	1
+uf32e	F32E	13	1
+uf32f	F32F	13	1
+uf330	F330	13	1
+uf331	F331	13	1
+uf332	F332	13	1
+uf333	F333	13	1
+uf334	F334	13	1
+uf335	F335	13	1
+uf336	F336	13	1
+uf337	F337	13	1
+uf338	F338	13	1
+uf339	F339	13	1
+uf33a	F33A	13	1
+uf33b	F33B	13	1
+uf33c	F33C	13	1
+uf33d	F33D	13	1
+uf33e	F33E	13	1
+uf33f	F33F	13	1
+uf340	F340	13	1
+uf341	F341	13	1
+redcode	1FC00	14	1
+buy	1FC1A	14	2
+sell	1FC1B	14	2
+rent	1FC1C	14	2
+trade	1FC1D	14	2
+u1fc1e	1FC1E	14	1
+u1fc1f	1FC1F	14	1
+u1fc20	1FC20	14	1
+u1fc21	1FC21	14	1
+cash	1FC22	14	1
+cashv	1FC23	14	2
+asc	1FC24	14	1
+btc	1FC25	14	1
+euro	1FC26	14	1
+info	1FC27	14	1
+u1fc28	1FC28	14	4
+u1fc29	1FC29	14	3
+u1fc2a	1FC2A	14	3
+u1fc2b	1FC2B	14	3
+u1fc2c	1FC2C	14	3
+u1fc2d	1FC2D	14	3
+u1fc2e	1FC2E	14	2
+u1fc2f	1FC2F	14	3
+u1fc30	1FC30	14	3
+u1fc31	1FC31	14	3
+u1fc32	1FC32	14	3
+u1fc33	1FC33	14	3
+yt	1FC34	14	2
+u1fc35	1FC35	14	2
+u1fc36	1FC36	14	3
+u1fc37	1FC37	14	3
+u1fc38	1FC38	14	3
+]==] end
+RHEMO = RHEMO or {}
+RHEMO.cats, RHEMO.byTok, RHEMO.maxTok, RHEMO.built = {}, {}, 3, false
+RHEMO.budget, RHEMO.lastT, RHEMO.live, RHEMO.hasCache, RHEMO.nCache = 0, 0, {}, {}, 0
+do
+    local ffi = require("ffi")
+    local CELL, RENDER_PX = 48, 42
+    local okCdef, cdefErr = pcall(ffi.cdef, [[
+    typedef struct { long x, y; } rhe_ftvec;
+    typedef struct { unsigned int rows, width; int pitch; unsigned char* buffer; unsigned short num_grays; unsigned char pixel_mode; unsigned char palette_mode; void* palette; } rhe_ftbitmap;
+    typedef struct { long width, height, horiBearingX, horiBearingY, horiAdvance, vertBearingX, vertBearingY, vertAdvance; } rhe_ftmetrics;
+    typedef struct { void* data; void* finalizer; } rhe_ftgeneric;
+    typedef struct rhe_ftslot {
+        void* library; void* face; struct rhe_ftslot* next; unsigned int glyph_index;
+        rhe_ftgeneric generic; rhe_ftmetrics metrics;
+        long linearHoriAdvance, linearVertAdvance; rhe_ftvec advance;
+        int format; rhe_ftbitmap bitmap; int bitmap_left, bitmap_top;
+    } rhe_ftslot;
+    typedef struct {
+        long num_faces, face_index, face_flags, style_flags, num_glyphs;
+        char* family_name; char* style_name;
+        int num_fixed_sizes; void* available_sizes;
+        int num_charmaps; void* charmaps;
+        rhe_ftgeneric generic;
+        long bbox_x0, bbox_y0, bbox_x1, bbox_y1;
+        unsigned short units_per_EM;
+        short ascender, descender, height, max_advance_width, max_advance_height, underline_position, underline_thickness;
+        rhe_ftslot* glyph;
+    } rhe_ftface;
+    int rhe_FT_Init(void** lib) __asm__("FT_Init_FreeType");
+    int rhe_FT_NewFace(void* lib, const char* path, long idx, rhe_ftface** face) __asm__("FT_New_Face");
+    int rhe_FT_NewMem(void* lib, const unsigned char* base, long size, long idx, rhe_ftface** face) __asm__("FT_New_Memory_Face");
+    int rhe_FT_Pix(rhe_ftface* face, unsigned int w, unsigned int h) __asm__("FT_Set_Pixel_Sizes");
+    unsigned int rhe_FT_Idx(rhe_ftface* face, unsigned long code) __asm__("FT_Get_Char_Index");
+    int rhe_FT_Load(rhe_ftface* face, unsigned int idx, int flags) __asm__("FT_Load_Glyph");
+    int rhe_FT_Pal(rhe_ftface* face, unsigned short idx, void** pal) __asm__("FT_Palette_Select");
+    int rhe_FT_Done(rhe_ftface* face) __asm__("FT_Done_Face");
+    unsigned long rhe_FT_First(rhe_ftface* face, unsigned int* gi) __asm__("FT_Get_First_Char");
+    unsigned long rhe_FT_Next(rhe_ftface* face, unsigned long ch, unsigned int* gi) __asm__("FT_Get_Next_Char");
+    ]])
+    local ft = { lib = nil, ctx = ffi.new("void*[1]"), emoji = nil, icons = nil, iconMem = nil, tried = false, ready = false, warn = "" }
+    local CAT_NAMES = {
+        "Эмоции и мордашки", "Персонажи и жесты", "Предметы и праздники", "Кухня и растения",
+        "Транспорт и города", "Сердечки и знаки", "Буквенные значки", "Arizona: меню и кнопки",
+        "Arizona: флаги и ленты", "Arizona: статусы и VIP", "Arizona: бейджи",
+        "Arizona: числа и метки", "Arizona: оружие", "Arizona: торговля и деньги",
+        "Arizona: большие значки", "Широкие баннеры",
+    }
+    RHEMO.CAT_POS = {}
+    for pos, ci in ipairs({14, 16, 10, 12, 11, 13, 15, 8, 9, 1, 6, 2, 3, 4, 5, 7}) do
+        RHEMO.CAT_POS[ci] = pos
+    end
+    RHEMO.CAT_GRP = {[1] = 2, [2] = 2, [3] = 2, [4] = 2, [5] = 2, [6] = 2, [7] = 2,
+        [8] = 3, [9] = 3, [10] = 3, [11] = 3, [12] = 3, [13] = 3, [14] = 3, [15] = 3, [16] = 4}
+    RHEMO.FILTERS = {
+        {u8("Все"), 1}, {u8("Обычные"), 2}, {u8("Arizona"), 3}, {u8("Баннеры"), 4},
+    }
+    RHEMO.flt = 1
+    function RHEMO.ensure()
+        if RHEMO.built then return end
+        RHEMO.built = true
+        if not RHEMO_DATA then RHEMO.err = "no emoji data (RHEMO_DATA block is missing)" return end
+        local catIndex, seen, idx = {}, {}, 0
+        for line in RHEMO_DATA():gmatch("[^\r\n]+") do
+            local nm, hx, ci, cl = line:match("^(.-)[\t ]+(%x+)[\t ]+(%d+)[\t ]+(%d+)$")
+            if nm and not seen[nm] then
+                seen[nm] = true
+                local wide = tonumber(cl) >= 3
+                if (ci == "9" or ci == "14") and wide then ci = "16" end
+                idx = idx + 1
+                local e = { idx = idx, name = nm, nameLower = nm:lower(), cp = tonumber(hx, 16), cells = tonumber(cl) }
+                local c = catIndex[ci]
+                if not c then
+                    local cn = tonumber(ci)
+                    c = { name = u8(CAT_NAMES[cn] or "?"), key = (cp1251Lower or string.lower)(CAT_NAMES[cn] or ""),
+                          ci = cn, grp = RHEMO.CAT_GRP[cn] or 3, items = {} }
+                    catIndex[ci] = c
+                    RHEMO.cats[#RHEMO.cats + 1] = c
+                end
+                c.items[#c.items + 1] = e
+                local tok = ":" .. nm .. ":"
+                RHEMO.byTok[tok] = e
+                if #tok > RHEMO.maxTok then RHEMO.maxTok = #tok end
+            end
+        end
+        table.sort(RHEMO.cats, function(a, b)
+            return (RHEMO.CAT_POS[a.ci] or 99) < (RHEMO.CAT_POS[b.ci] or 99)
+        end)
+    end
+    local function dataOff(z, ent)
+        z.f:seek("set", ent.lho)
+        local h = z.f:read(30)
+        if not h or #h < 30 or h:sub(1, 4) ~= "PK\3\4" then return nil end
+        local function r16(i) local a, b = h:byte(i, i + 1) return a + b * 256 end
+        return ent.lho + 30 + r16(27) + r16(29)
+    end
+    local function ttfHasColor(z, ent)
+        local off = dataOff(z, ent)
+        if not off then return false end
+        z.f:seek("set", off)
+        local h = z.f:read(12)
+        if not h or #h < 12 then return false end
+        local nt = h:byte(5) * 256 + h:byte(6)
+        if nt == 0 or nt > 64 then return false end
+        local dir = z.f:read(nt * 16)
+        if not dir or #dir < nt * 16 then return false end
+        local hasC, hasP = false, false
+        for i = 0, nt - 1 do
+            local tag = dir:sub(i * 16 + 1, i * 16 + 4)
+            if tag == "COLR" then hasC = true elseif tag == "CPAL" then hasP = true end
+        end
+        return hasC and hasP
+    end
+    local function setupFace(face)
+        ft.lib.rhe_FT_Pix(face, 0, RENDER_PX)
+        pcall(function() ft.lib.rhe_FT_Pal(face, 0, nil) end)
+    end
+    local function addAutoEmoji()
+        if not ft.icons or not ft.lib.rhe_FT_First then return end
+        local known, maxIdx = {}, 0
+        for _, c in ipairs(RHEMO.cats) do
+            for _, e in ipairs(c.items) do
+                known[e.cp] = true
+                if e.idx and e.idx > maxIdx then maxIdx = e.idx end
+            end
+        end
+        local gi = ffi.new("unsigned int[1]")
+        local cp = tonumber(ft.lib.rhe_FT_First(ft.icons, gi))
+        local list, guard = {}, 0
+        while gi[0] ~= 0 and guard < 30000 do
+            guard = guard + 1
+            if not known[cp] and ((cp >= 0xE000 and cp <= 0xF8FF) or (cp >= 0x1FC00 and cp <= 0x1FCFF)) then
+                list[#list + 1] = cp
+            end
+            cp = tonumber(ft.lib.rhe_FT_Next(ft.icons, cp, gi))
+        end
+        if #list == 0 then return end
+        table.sort(list)
+        local cat = { name = u8("Акции и соцсети"), key = (cp1251Lower or string.lower)("акции и соцсети"),
+                      ci = 99, grp = 3, items = {} }
+        for i = 1, math.min(#list, 500) do
+            local c = list[i]
+            local cells = 1
+            local okw, w = pcall(function()
+                local g = ft.lib.rhe_FT_Idx(ft.icons, c)
+                if ft.lib.rhe_FT_Load(ft.icons, g, 0) ~= 0 then return 0 end
+                return tonumber(ft.icons.glyph.metrics.width) / 64
+            end)
+            if okw and w and w > 0 then cells = math.max(1, math.min(4, math.ceil(w / 44))) end
+            maxIdx = maxIdx + 1
+            local nm = ("u%x"):format(c)
+            local e = { idx = maxIdx, name = nm, nameLower = nm, cp = c, cells = cells }
+            cat.items[#cat.items + 1] = e
+            local tok = ":" .. nm .. ":"
+            RHEMO.byTok[tok] = e
+            if #tok > RHEMO.maxTok then RHEMO.maxTok = #tok end
+        end
+        RHEMO.cats[#RHEMO.cats + 1] = cat
+    end
+    local function ftSetup()
+        if ft.tried then return ft.ready end
+        ft.tried = true
+        local warns = {}
+        if not okCdef and not tostring(cdefErr):find("redefine") then
+            RHEMO.err = "FreeType cdef: " .. tostring(cdefErr)
+            return false
+        end
+        local gd = getGameDirectory()
+        local ok, lib = pcall(ffi.load, gd .. "\\freetype.dll")
+        if not ok then ok, lib = pcall(ffi.load, "freetype") end
+        if not ok then RHEMO.err = "freetype.dll not found in the game folder" return false end
+        ft.lib = lib
+        local okI, rc = pcall(function() return lib.rhe_FT_Init(ft.ctx) end)
+        if not okI or rc ~= 0 then RHEMO.err = "FreeType init failed" return false end
+        local fp = ffi.new("rhe_ftface*[1]")
+        local winDir = os.getenv("WINDIR") or "C:\\Windows"
+        for _, p in ipairs({ gd .. "\\fontcustom\\seguiemj_1.45.ttf", winDir .. "\\Fonts\\seguiemj.ttf" }) do
+            if doesFileExist(p) and lib.rhe_FT_NewFace(ft.ctx[0], p, 0, fp) == 0 then
+                ft.emoji = fp[0]
+                setupFace(ft.emoji)
+                break
+            end
+        end
+        if not ft.emoji then warns[#warns + 1] = "Segoe UI Emoji font not found" end
+        local okZ, errZ = pcall(function()
+            local z = RHZ.zipOpen(gd .. "\\frontend.zip")
+            if not z then error("no frontend.zip", 0) end
+            local found
+            for _, ent in ipairs(z.list) do
+                if not found and ent.method == 0 and ent.csize > 20000 then
+                    local nm = ent.name:lower()
+                    if nm:sub(-4) == ".ttf" and ttfHasColor(z, ent) then
+                        local data = RHZ.zipRead(z, ent)
+                        if data then
+                            local mem = ffi.new("uint8_t[?]", #data)
+                            ffi.copy(mem, data, #data)
+                            if lib.rhe_FT_NewMem(ft.ctx[0], mem, #data, 0, fp) == 0 then
+                                local face = fp[0]
+                                if lib.rhe_FT_Idx(face, 0xF259) ~= 0 or lib.rhe_FT_Idx(face, 0x1FC08) ~= 0 then
+                                    ft.icons, ft.iconMem = face, mem
+                                    setupFace(face)
+                                    found = true
+                                else
+                                    lib.rhe_FT_Done(face)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            z.f:close()
+            if not found then error("icons font not found", 0) end
+        end)
+        if not okZ then warns[#warns + 1] = "Arizona icons unavailable: " .. tostring(errZ) end
+        ft.warn = table.concat(warns, "; ")
+        RHEMO.warn = ft.warn
+        ft.ready = (ft.emoji ~= nil) or (ft.icons ~= nil)
+        if not ft.ready then RHEMO.err = ft.warn end
+        pcall(addAutoEmoji)
+        RHEMO.hasCache, RHEMO.nCache = {}, 0
+        return ft.ready
+    end
+    local function ftGlyph(face, cp)
+        local lib = ft.lib
+        local gi = lib.rhe_FT_Idx(face, cp)
+        if gi == 0 then return nil end
+        if lib.rhe_FT_Load(face, gi, 0x100004) ~= 0 then return nil end
+        local bm = face.glyph.bitmap
+        local w, h = tonumber(bm.width), tonumber(bm.rows)
+        local mode = bm.pixel_mode
+        if w == 0 or h == 0 or bm.buffer == nil or (mode ~= 7 and mode ~= 2) then return nil end
+        local pitch = bm.pitch
+        local px = ffi.new("uint8_t[?]", w * h * 4)
+        for y = 0, h - 1 do
+            local src = bm.buffer + y * pitch
+            for x = 0, w - 1 do
+                local d = (y * w + x) * 4
+                if mode == 7 then
+                    local b, g, r, a = src[x * 4], src[x * 4 + 1], src[x * 4 + 2], src[x * 4 + 3]
+                    if a > 0 and a < 255 then
+                        b = math.min(255, math.floor(b * 255 / a + 0.5))
+                        g = math.min(255, math.floor(g * 255 / a + 0.5))
+                        r = math.min(255, math.floor(r * 255 / a + 0.5))
+                    end
+                    px[d], px[d + 1], px[d + 2], px[d + 3] = b, g, r, a
+                else
+                    px[d], px[d + 1], px[d + 2], px[d + 3] = 255, 255, 255, src[x]
+                end
+            end
+        end
+        return w, h, px
+    end
+    local function buildEmojiPixels(e)
+        local cw, ch = CELL * e.cells, CELL
+        local pua = (e.cp >= 0xE000 and e.cp <= 0xF8FF) or (e.cp >= 0x1FC00 and e.cp <= 0x1FCFF)
+        local order = {}
+        local first, second = ft.emoji, ft.icons
+        if pua then first, second = ft.icons, ft.emoji end
+        if first then order[#order + 1] = first end
+        if second then order[#order + 1] = second end
+        local gw, gh, gp
+        for _, face in ipairs(order) do
+            gw, gh, gp = ftGlyph(face, e.cp)
+            if gw then break end
+        end
+        if not gw then return nil end
+        local scale = 1
+        if gw > cw or gh > ch then scale = math.min(cw / gw, ch / gh) end
+        local dw = math.max(1, math.floor(gw * scale))
+        local dh = math.max(1, math.floor(gh * scale))
+        local ox, oy = math.floor((cw - dw) / 2), math.floor((ch - dh) / 2)
+        local out = ffi.new("uint8_t[?]", cw * ch * 4)
+        for y = 0, dh - 1 do
+            local sy = (scale == 1) and y or math.min(gh - 1, math.floor(y / scale))
+            for x = 0, dw - 1 do
+                local sx = (scale == 1) and x or math.min(gw - 1, math.floor(x / scale))
+                local s = (sy * gw + sx) * 4
+                local d = ((oy + y) * cw + ox + x) * 4
+                out[d], out[d + 1], out[d + 2], out[d + 3] = gp[s], gp[s + 1], gp[s + 2], gp[s + 3]
+            end
+        end
+        return cw, ch, out
+    end
+    function RHEMO.tex(e)
+        if e.tex then return e.tex end
+        if e.fail then return nil end
+        RHEMO.ensure()
+        local now = os.clock()
+        if now - RHEMO.lastT > 0.015 then RHEMO.lastT = now; RHEMO.budget = 2 end
+        if RHEMO.budget <= 0 then return nil end
+        local okS, rS = pcall(ftSetup)
+        if not okS then RHEMO.err = "FreeType: " .. tostring(rS) end
+        if not okS or not rS then e.fail = true return nil end
+        RHEMO.budget = RHEMO.budget - 1
+        local ok, w, h, px = pcall(buildEmojiPixels, e)
+        if not ok or not w then e.fail = true return nil end
+        local t, mode, why = RHZ.texFromBGRA(w, h, px, "e" .. e.idx)
+        if not t then
+            e.fail = true
+            RHEMO.nfail = (RHEMO.nfail or 0) + 1
+            if RHEMO.nfail <= 3 then print("[ArzFinanceHub] emoji " .. e.name .. " failed: " .. tostring(why)) end
+            return nil
+        end
+        e.tex, e.texMode = t, mode
+        RHEMO.live[#RHEMO.live + 1] = e
+        return t
+    end
+    function RHEMO.hasTok(s)
+        local c = RHEMO.hasCache[s]
+        if c ~= nil then return c end
+        local res = false
+        if s:find(":", 1, true) then
+            RHEMO.ensure()
+            local n = #s
+            for i = 1, n do
+                if s:byte(i) == 58 then
+                    for len = math.min(RHEMO.maxTok, n - i + 1), 3, -1 do
+                        if RHEMO.byTok[s:sub(i, i + len - 1)] then res = true break end
+                    end
+                    if res then break end
+                end
+            end
+        end
+        RHEMO.nCache = RHEMO.nCache + 1
+        if RHEMO.nCache > 400 then RHEMO.hasCache, RHEMO.nCache = {}, 0 end
+        RHEMO.hasCache[s] = res
+        return res
+    end
+        function RHEMO.layout(query, avail)
+        local size, pad, sp = 28, 3, 2
+        local nc = #RHEMO.cats
+        local lastN = nc > 0 and #RHEMO.cats[nc].items or 0
+        local flt = RHEMO.flt or 1
+        local L = RHEMO.lay
+        if L and L.q == query and L.avail == avail and L.nc == nc and L.lastN == lastN and L.flt == flt then return L end
+        local words = {}
+        for w in query:gmatch("%S+") do words[#words + 1] = w end
+        local w1 = words[1]
+        local heads, items = {}, {}
+        local cy = 0
+        local rowStep = size + pad * 2 + 2
+        for _, cat in ipairs(RHEMO.cats) do
+            if flt == 1 or cat.grp == flt then
+                local list = {}
+                for _, e in ipairs(cat.items) do
+                    local ok = true
+                    if #words > 0 then
+                        local hex = ("%x"):format(e.cp or 0)
+                        for _, w in ipairs(words) do
+                            if not (e.nameLower:find(w, 1, true) or hex:find(w, 1, true)
+                                or (cat.key and cat.key:find(w, 1, true))) then
+                                ok = false
+                                break
+                            end
+                        end
+                    end
+                    if ok then list[#list + 1] = e end
+                end
+                if #list > 1 then
+                    table.sort(list, function(a, b)
+                        if w1 then
+                            local pa = a.nameLower:sub(1, #w1) == w1
+                            local pb = b.nameLower:sub(1, #w1) == w1
+                            if pa ~= pb then return pa end
+                        end
+                        if a.cells ~= b.cells then return a.cells < b.cells end
+                        local ua = a.nameLower:match("^u%x+$") ~= nil
+                        local ub = b.nameLower:match("^u%x+$") ~= nil
+                        if ua ~= ub then return not ua end
+                        return a.idx < b.idx
+                    end)
+                end
+                if #list > 0 then
+                    heads[#heads + 1] = {y = cy, text = cat.name, n = #list}
+                    cy = cy + 24
+                    local x, rowY = 0, cy
+                    for _, e in ipairs(list) do
+                        local ew = size * e.cells + pad * 2
+                        if x > 0 then
+                            if x + sp + ew <= avail then
+                                x = x + sp
+                            else
+                                x = 0
+                                rowY = rowY + rowStep
+                            end
+                        end
+                        items[#items + 1] = {e = e, x = x, y = rowY, w = ew}
+                        x = x + ew
+                    end
+                    cy = rowY + rowStep + 8
+                end
+            end
+        end
+        L = {q = query, avail = avail, nc = nc, lastN = lastN, flt = flt, heads = heads, items = items, h = cy}
+        RHEMO.lay = L
+        return L
+    end
+    function RHEMO.grid(dl, query, w)
+        RHEMO.ensure()
+        local P = imgui.ImVec2
+        local size, pad = 28, 3
+        local avail = w - 22
+        local acc = RH_PK_ACC or 0xFF1AE591
+        local th = imgui.CalcTextSize("A").y
+        if RHEMO.err then
+            imgui.TextColored(imgui.ImVec4(1, 0.4, 0.4, 1), "Emoji: " .. tostring(RHEMO.err))
+        elseif RHEMO.warn and RHEMO.warn ~= "" then
+            imgui.TextDisabled(RHEMO.warn)
+        end
+        local bp = imgui.GetCursorScreenPos()
+        local fx, fy = bp.x, bp.y
+        local fGap, fH = 4, 22
+        local sumT = 0
+        for _, f in ipairs(RHEMO.FILTERS) do sumT = sumT + imgui.CalcTextSize(f[1]).x end
+        local fPad = math.floor((avail - sumT - fGap * (#RHEMO.FILTERS - 1)) / #RHEMO.FILTERS / 2)
+        fPad = math.max(5, math.min(10, fPad))
+        local fRows = 1
+        for _, f in ipairs(RHEMO.FILTERS) do
+            local bw = imgui.CalcTextSize(f[1]).x + fPad * 2
+            if fx > bp.x and fx + bw > bp.x + avail then
+                fx = bp.x
+                fy = fy + fH + 4
+                fRows = fRows + 1
+            end
+            imgui.SetCursorScreenPos(P(fx, fy))
+            local clicked = imgui.InvisibleButton("##emflt" .. f[2], P(bw, fH))
+            local hv = imgui.IsItemHovered()
+            local on = (RHEMO.flt or 1) == f[2]
+            dl:AddRectFilled(P(fx, fy), P(fx + bw, fy + fH),
+                on and rhAlpha(acc, 0.22) or rhAlpha(0xFFFFFFFF, hv and 0.09 or 0.04), 5)
+            if on then dl:AddRect(P(fx, fy), P(fx + bw, fy + fH), rhAlpha(acc, 0.6), 5, 15, 1.0) end
+            dl:AddText(P(fx + fPad, fy + (fH - th) / 2), on and acc or 0xFFB0B0B0, f[1])
+            if clicked then RHEMO.flt = f[2] end
+            fx = fx + bw + fGap
+        end
+        imgui.SetCursorScreenPos(P(bp.x, bp.y + (fH + 4) * fRows + 2))
+        imgui.Dummy(P(1, 1))
+        imgui.TextDisabled(RHEMO.hover or u8("Клик по смайлу — вставка в текст"))
+        RHEMO.hover = nil
+        local L = RHEMO.layout(query, avail)
+        if #L.items == 0 then
+            imgui.TextDisabled(u8("Совпадений нет"))
+            return
+        end
+        local wp, ws = imgui.GetWindowPos(), imgui.GetWindowSize()
+        local base = imgui.GetCursorScreenPos()
+        imgui.Dummy(P(avail, L.h))
+        local top, bot = wp.y - 40, wp.y + ws.y + 40
+        for _, h in ipairs(L.heads) do
+            local sy = base.y + h.y
+            if sy > top and sy < bot then
+                dl:AddRectFilled(P(base.x, sy + 2), P(base.x + 3, sy + th), acc, 1)
+                dl:AddText(P(base.x + 9, sy), 0xFFB8B8B8, h.text)
+                local ns = tostring(h.n)
+                dl:AddText(P(base.x + avail - imgui.CalcTextSize(ns).x, sy), 0xFF606060, ns)
+            end
+        end
+        local cell = size + pad * 2
+        for _, it in ipairs(L.items) do
+            local sy = base.y + it.y
+            if sy + cell > top and sy < bot then
+                local e = it.e
+                local sx = base.x + it.x
+                imgui.SetCursorScreenPos(P(sx, sy))
+                local clicked = imgui.Selectable("##em" .. e.idx, false, 0, P(it.w, cell))
+                if imgui.IsItemHovered() then RHEMO.hover = ":" .. e.name .. ":" end
+                local tex = RHEMO.tex(e)
+                if tex then
+                    pcall(dl.AddImage, dl, tex, P(sx + pad, sy + pad),
+                        P(sx + pad + size * e.cells, sy + pad + size), P(0, 0), P(1, 1), 0xFFFFFFFF)
+                end
+                if clicked then rhPickerInsert(":" .. e.name .. ":") end
+            end
+        end
+    end
+    function RHEMO.unload(quit)
+        if not quit then
+            for _, e in ipairs(RHEMO.live) do
+                if e.tex then RHZ.freeTex(e.tex, e.texMode); e.tex = nil end
+            end
+            pcall(function()
+                if ft.emoji then ft.lib.rhe_FT_Done(ft.emoji) end
+                if ft.icons then ft.lib.rhe_FT_Done(ft.icons) end
+            end)
+        end
+        RHEMO.live = {}
+    end
+end
+if RHZ.loadNames() then
+    scanSummary.itemsDBCount = #itemsDBList
+else
+    loadItemsDBFromDisk()
+    downloadItemsDB()
+end
 function saveItemMarketStats()
     local file = io.open(itemMarketStatsPath, "w")
     if not file then return end
     file:write('{\n  "logs": [\n')
     for i, log in ipairs(itemMarketLog) do
-        file:write('    {"time":' .. log.time .. ',"nick":"' .. log.nick .. '","amount":' .. log.amount .. ',"rentType":"' .. (log.rentType or "im") .. '"}')
+        local extra = ""
+        if (log.rentType == "set" or log.rentType == "guard") and log.setName then
+            extra = ',"setName":"' .. rhPct(log.setName) .. '","items":' .. (log.items or 0)
+        end
+        file:write('    {"time":' .. log.time .. ',"nick":"' .. log.nick .. '","amount":' .. log.amount .. ',"rentType":"' .. (log.rentType or "im") .. '"' .. extra .. '}')
         if i < #itemMarketLog then file:write(',\n') else file:write('\n') end
     end
     file:write('  ]\n}')
@@ -3116,6 +7565,9 @@ function loadItemMarketStats()
     
     local cleaned = content:gsub("%s+", "")
     
+    for time, nick, amount, rentType, sname, items in cleaned:gmatch('{"time":(%d+),"nick":"([^"]+)","amount":(%d+),"rentType":"([^"]+)","setName":"([^"]*)","items":(%d+)}') do
+        table.insert(itemMarketLog, {time = tonumber(time), nick = nick, amount = tonumber(amount), rentType = rentType, setName = rhUnPct(sname), items = tonumber(items)})
+    end
     for time, nick, amount, rentType in cleaned:gmatch('{"time":(%d+),"nick":"([^"]+)","amount":(%d+),"rentType":"([^"]+)"}') do
         table.insert(itemMarketLog, {time = tonumber(time), nick = nick, amount = tonumber(amount), rentType = rentType})
     end
@@ -3398,6 +7850,350 @@ function loadIncassStats()
     local data = decodeJson(content)
     if data then incassLog = data end
 end
+-- ====== РЕМОНТНИК ДОРОГ (RHROAD) ======
+RHROAD = RHROAD or { on = false, act = -100, seen = -100000, accV = 0, accAt = -100, lastSave = 0, lastPay = -100, dirty = false, pending = {}, ignore = {} }
+RHROAD_ACTIONS = {
+    ["подбор мусора"] = true, ["работа ручным катком"] = true,
+    ["разровнять асфальт"] = true, ["выгрузить мусор"] = true,
+}
+RH_TAINIK_AT = RH_TAINIK_AT or -100
+RH_BONUS_MISS = RH_BONUS_MISS or {}
+roadOvCache = nil
+RH_ROAD_MENU = nil
+
+function saveRoadStats()
+    local ok, err = pcall(function()
+        local file = io.open(roadStatsPath, "w")
+        if not file then return end
+        file:write(encodeJson(roadLog))
+        file:close()
+    end)
+    if not ok then
+        print("ArzFinanceHub: error saving road_stats.json - " .. tostring(err))
+    end
+end
+
+function rhRoadFlush(force)
+    if RHROAD.dirty and (force or os.clock() - RHROAD.lastSave > 3) then
+        RHROAD.dirty = false
+        RHROAD.lastSave = os.clock()
+        saveRoadStats()
+    end
+end
+
+function addRoadLog(money)
+    table.insert(roadLog, 1, {time = os.time(), money = money})
+    if #roadLog > 10000 then roadLog[#roadLog] = nil end
+    RHROAD.dirty = true
+    roadOvCache = nil
+    RH_ROAD_MENU = nil
+    homeDashCache = nil
+    rhRoadFlush(false)
+end
+
+function loadRoadStats()
+    local f = io.open(roadStatsPath, "r")
+    if not f then return end
+    local content = f:read("*all")
+    f:close()
+    local data = decodeJson(content)
+    if data then roadLog = data end
+    roadOvCache = nil
+    RH_ROAD_MENU = nil
+end
+
+function rhRoadOn()
+    return RHROAD.on and (os.clock() - (RHROAD.seen or -100000) < 3600)
+end
+
+function rhRoadMark()
+    RHROAD.on, RHROAD.act, RHROAD.seen = true, os.clock(), os.clock()
+end
+
+function rhRoadLower(s)
+    s = tostring(s or ""):lower()
+    s = s:gsub("[\192-\223]", function(c) return string.char(c:byte() + 32) end)
+    s = s:gsub("\168", "\184")
+    return s
+end
+
+function rhRoadActionName(raw)
+    if not raw or raw == "" then return false end
+    local ok, s = pcall(function() return u8:decode(raw) end)
+    if not ok or type(s) ~= "string" then return false end
+    local l = rhRoadLower(s)
+    if RHROAD_ACTIONS[l] == true then return true end
+    return l:find("мусор", 1, true) ~= nil or l:find("катк", 1, true) ~= nil or l:find("асфальт", 1, true) ~= nil
+end
+
+function rhLootSum(e)
+    local v = 0
+    if e and e.loot then
+        for _, it in ipairs(e.loot) do v = v + (it.cost or 0) end
+    end
+    return v
+end
+
+function rhRoadIgnored(d)
+    local ig = RHROAD.ignore
+    if not ig then return false end
+    local now = os.clock()
+    for i = #ig, 1, -1 do
+        if now - ig[i].at > 6 then
+            table.remove(ig, i)
+        elseif ig[i].v == d then
+            return true
+        end
+    end
+    return false
+end
+
+function rhIgnoreCash(money)
+    if not money or money <= 0 then return end
+    RHROAD.ignore = RHROAD.ignore or {}
+    table.insert(RHROAD.ignore, {v = money, at = os.clock()})
+    for _, pe in ipairs(RHROAD.pending or {}) do
+        if not pe.cancel and pe.v == money and os.clock() - pe.at < 4 then
+            pe.cancel = true
+            break
+        end
+    end
+    local e = roadLog[1]
+    if e and e.money == money and os.time() - (e.time or 0) <= 5 and not e.loot then
+        table.remove(roadLog, 1)
+        RHROAD.dirty = true
+        roadOvCache = nil
+        RH_ROAD_MENU = nil
+        homeDashCache = nil
+        rhRoadFlush(true)
+    end
+end
+
+function rhRoadChat(text)
+    if not text then return end
+    local clean = (text:gsub("{%x%x%x%x%x%x}", ""))
+    local item = clean:match("Вы получили%s+(.-)%s+от хар%-ки надетого аксессуара")
+    if item then
+        if item:find("%$") or item:find("CASH", 1, true) then
+            RHROAD.accV = tonumber((item:gsub("%D", ""))) or 0
+            RHROAD.accAt = os.clock()
+        end
+        return
+    end
+    if clean:find("Вы сняли со счета", 1, true) and not extractChatSenderNick(text) then
+        local got = tonumber(((clean:match("Получено на руки[^%d]*([%d%.]+)") or ""):gsub("%D", "")))
+        local took = tonumber(((clean:match("Вы сняли со счета[^%d]*([%d%.]+)") or ""):gsub("%D", "")))
+        if got then rhIgnoreCash(got) end
+        if took and took ~= got then rhIgnoreCash(took) end
+        return
+    end
+    if clean:find("Вы начали работу ремонтника дорог", 1, true) then
+        RHROAD.on, RHROAD.seen = true, os.clock()
+    elseif clean:find("Ремонт дорожного происшествия успешно завершен", 1, true) then
+        RHROAD.on, RHROAD.seen = true, os.clock()
+    elseif clean:find("закончили работу ремонтника", 1, true) or clean:find("завершили работу ремонтника", 1, true) then
+        RHROAD.on = false
+        rhRoadFlush(true)
+    end
+end
+
+function rhRoadStage(text)
+    if text:find("event.clicker.", 1, true) then
+        if rhRoadOn() then RHROAD.act, RHROAD.seen = os.clock(), os.clock() end
+        return
+    end
+    if text:find("actionProgressBar.initializeActionName", 1, true) then
+        local name = text:match("initializeActionName',%s*`%[\"([^\"]*)\"%]")
+        if rhRoadActionName(name)
+           or text:find(u8("мусор"), 1, true) or text:find(u8("катк"), 1, true)
+           or text:find(u8("асфальт"), 1, true) then
+            rhRoadMark()
+        end
+        return
+    end
+    if text:find("updateActionProgressBarVisible", 1, true) then
+        if rhRoadOn() and os.clock() - (RHROAD.act or -100) < 30 then RHROAD.act = os.clock() end
+        return
+    end
+    if text:find("interactionSidebar", 1, true) then
+        local t = text:match('"title":%s*"([^"]*)"')
+        if rhRoadActionName(t) then rhRoadMark() end
+        return
+    end
+    if text:find("event.findGame.initialize", 1, true) and text:find("roadRepair", 1, true) then
+        rhRoadMark()
+        return
+    end
+    if text:find("mountain.testDrive.addVehicles", 1, true)
+       and (text:find(u8("Отбойный молоток"), 1, true) or text:find(u8("Мешок с новым асфальтом"), 1, true)) then
+        RHROAD.on, RHROAD.seen = true, os.clock()
+    end
+end
+
+function rhRoadMoney(text)
+    if not text:find("addMoney", 1, true) then return end
+    local d = tonumber(text:match("addMoney'%s*,%s*`%[(%-?%d+)%]"))
+    if not d or d <= 0 or d >= 5000000 then return end
+    if not settings.roadEnabled then return end
+    if RH_DATA_SERVER == "Vice City" then return end
+    if not rhRoadOn() then return end
+    if paydayActive or (paydayCheckTime and os.time() - paydayCheckTime <= 5) then return end
+    if os.clock() - (RHROAD.act or -100) > 600 then return end
+    if RH_BIZ and os.clock() - (RH_BIZ.at or -100) < 4 and d == RH_BIZ.v then return end
+    if rhRoadIgnored(d) then return end
+    if d == RHROAD.accV and os.clock() - (RHROAD.accAt or -100) < 4 then return end
+    RHROAD.lastPay = os.clock()
+    RHROAD.act = os.clock()
+    RHROAD.seen = os.clock()
+    RHROAD.pending = RHROAD.pending or {}
+    local pe = {v = d, at = os.clock()}
+    table.insert(RHROAD.pending, pe)
+    lua_thread.create(function()
+        wait(900)
+        for i, x in ipairs(RHROAD.pending) do
+            if x == pe then table.remove(RHROAD.pending, i) break end
+        end
+        if pe.cancel or rhRoadIgnored(d) then return end
+        if paydayActive or (paydayCheckTime and os.time() - paydayCheckTime <= 5) then return end
+        if RH_BIZ and os.clock() - (RH_BIZ.at or -100) < 4 and d == RH_BIZ.v then return end
+        addRoadLog(d)
+        if GT and GT.addRoadIncome then pcall(GT.addRoadIncome, d) end
+        if AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast(u8("Ремонт дорог"), "+" .. formatNumber(d) .. "$", 0xFF4A6BFF)
+        end
+        if settings.chatNotifyEnabled then
+            sampAddChatMessage(SCRIPT_PREFIX .. " Ремонт дорог: +" .. formatNumber(d) .. "$", SCRIPT_COLOR)
+        end
+    end)
+end
+
+function rhRoadCef(text)
+    rhRoadFlush(false)
+    pcall(rhRoadStage, text)
+    pcall(rhRoadMoney, text)
+end
+
+function rhRoadOut(text)
+    if rhRoadOn() then RHROAD.act, RHROAD.seen = os.clock(), os.clock() end
+end
+
+function rhRoadCaseNear()
+    if not settings.roadEnabled or RH_DATA_SERVER == "Vice City" then return false end
+    if not rhRoadOn() then return false end
+    local now = os.clock()
+    return (now - (RHROAD.lastPay or -100) < 3) or (now - (RHROAD.act or -100) < 4)
+end
+
+function rhAddInvestCase(itemId, kind, why)
+    if kind and ALL_CASES[itemId] then
+        table.insert(RH_BONUS_MISS, 1, {time = os.time(), name = ALL_CASES[itemId], kind = kind, why = why})
+        if #RH_BONUS_MISS > 30 then RH_BONUS_MISS[#RH_BONUS_MISS] = nil end
+    end
+    local caseName = ALL_CASES[itemId]
+    if not caseName then return end
+    if not investmentConfig[itemId] then
+        investmentConfig[itemId] = { name = caseName, cost = getCasePrice(itemId), count = 0 }
+    end
+    investmentConfig[itemId].count = investmentConfig[itemId].count + 1
+    table.insert(investmentLog, 1, {time = os.time(), itemId = itemId, name = caseName})
+    if #investmentLog > 10000 then investmentLog[#investmentLog] = nil end
+    saveInvestmentStats()
+    saveInvestmentConfig()
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Выпал ларец: " .. caseName .. " (всего: " .. investmentConfig[itemId].count .. " шт.)", SCRIPT_COLOR)
+    end
+end
+
+function rhRoadCaseAttach(itemId)
+    local e = roadLog[1]
+    if not e or os.time() - (e.time or 0) > 60 then return false end
+    local caseName = ALL_CASES[itemId] or "Ларец"
+    local price = getCasePrice(itemId) or 0
+    e.loot = e.loot or {}
+    table.insert(e.loot, {id = itemId, name = caseName, cost = price})
+    RHROAD.dirty = true
+    roadOvCache = nil
+    RH_ROAD_MENU = nil
+    homeDashCache = nil
+    rhRoadFlush(true)
+    if price > 0 and GT and GT.addRoadIncome then pcall(GT.addRoadIncome, price, caseName) end
+    if AFH_UI and AFH_UI.pushToast then
+        AFH_UI.pushToast(u8("Ларец (дороги)"), u8(caseName) .. (price > 0 and (" (~" .. formatNumber(price) .. "$)") or ""), 0xFF4A6BFF)
+    end
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Ремонт дорог: ларец " .. caseName .. (price > 0 and (" (~" .. formatNumber(price) .. "$)") or ""), SCRIPT_COLOR)
+    end
+    return true
+end
+
+function rhRoadCaseNote(itemId, inv)
+    if not ALL_CASES[itemId] then return false end
+    local isRoad = rhRoadCaseNear()
+    if not isRoad then return false end
+    local at = os.clock()
+    lua_thread.create(function()
+        wait(7000)
+        if math.abs(at - (RH_TAINIK_AT or -100)) < 5 then
+            rhAddInvestCase(itemId, "road", "tainik")
+        elseif isRoad then
+            if not rhRoadCaseAttach(itemId) then
+                rhAddInvestCase(itemId, "road", "noaction")
+            end
+        end
+    end)
+    return true
+end
+
+function rhBonusItems(kind)
+    JB.bonusItemsCache = JB.bonusItemsCache or {}
+    local cc = JB.bonusItemsCache[kind]
+    if kind ~= "road" then return {} end
+    if cc and os.clock() - cc.t < 1 then return cc.list end
+    local list = {}
+    for _, e in ipairs(roadLog or {}) do
+        for _, it in ipairs(e.loot or {}) do
+            list[#list + 1] = {time = e.time or 0, money = it.cost or 0, itemId = it.id, name = it.name or "?", amount = 1}
+        end
+    end
+    table.sort(list, function(a, b) return a.time > b.time end)
+    JB.bonusItemsCache[kind] = {t = os.clock(), list = list}
+    return list
+end
+
+function rhRoadMenuTotals(c)
+    local now = os.clock()
+    local rc = RH_ROAD_MENU
+    if not rc or now - rc.t >= 1.0 then
+        local today = getGameDate()
+        local mskWday = tonumber(os.date("!%w", getMoscowTime())) or 1
+        if mskWday == 0 then mskWday = 7 end
+        local wk = {}
+        for i = 0, mskWday - 1 do wk[getGameDate(os.time() - i * 86400)] = true end
+        rc = {t = now, today = 0, week = 0, all = 0}
+        for _, e in ipairs(roadLog or {}) do
+            local v = rhLootSum(e)
+            if v > 0 then
+                rc.all = rc.all + v
+                local dt = getGameDate(e.time)
+                if dt == today then rc.today = rc.today + v end
+                if wk[dt] then rc.week = rc.week + v end
+            end
+        end
+        RH_ROAD_MENU = rc
+    end
+    local function add(src, extra)
+        local t = {}
+        for k, v in pairs(src or {}) do t[k] = v end
+        t.total = (t.total or 0) + extra
+        return t
+    end
+    return {
+        today = add(c.today, rc.today),
+        week = add(c.week, rc.week),
+        all = add(c.all, rc.all),
+    }
+end
+
 function saveStockStats()
     local ok, err = pcall(function()
         local file = io.open(stockStatsPath, "w")
@@ -3938,8 +8734,10 @@ function saveConfig()
 	file:write("oilOverlayEnabled=" .. (settings.oilOverlayEnabled and "1" or "0") .. "\n")
 	file:write("taxiOverlayEnabled=" .. (settings.taxiOverlayEnabled and "1" or "0") .. "\n")
 	file:write("incassOverlayEnabled=" .. (settings.incassOverlayEnabled and "1" or "0") .. "\n")
+	file:write("roadOverlayEnabled=" .. (settings.roadOverlayEnabled and "1" or "0") .. "\n")
 	file:write("taxiEnabled=" .. (settings.taxiEnabled and "1" or "0") .. "\n")
 	file:write("incassEnabled=" .. (settings.incassEnabled and "1" or "0") .. "\n")
+	file:write("roadEnabled=" .. (settings.roadEnabled and "1" or "0") .. "\n")
 	file:write("oilEnabled=" .. (settings.oilEnabled and "1" or "0") .. "\n")
     file:write("sawmillEnabled=" .. (settings.sawmillEnabled and "1" or "0") .. "\n")
 	file:write("useCustomTheme=" .. (useCustomTheme and "1" or "0") .. "\n")
@@ -4021,8 +8819,10 @@ function loadConfig()
                     elseif k == "oilOverlayEnabled" then settings.oilOverlayEnabled = (v == "1")
                     elseif k == "taxiOverlayEnabled" then settings.taxiOverlayEnabled = (v == "1")
                     elseif k == "incassOverlayEnabled" then settings.incassOverlayEnabled = (v == "1")
+                    elseif k == "roadOverlayEnabled" then settings.roadOverlayEnabled = (v == "1")
                     elseif k == "taxiEnabled" then settings.taxiEnabled = (v == "1")
                     elseif k == "incassEnabled" then settings.incassEnabled = (v == "1")
+                    elseif k == "roadEnabled" then settings.roadEnabled = (v == "1")
                     elseif k == "oilEnabled" then settings.oilEnabled = (v == "1")
                     elseif k == "sawmillEnabled" then settings.sawmillEnabled = (v == "1") 
                     elseif k == "mineSpawnTimerEnabled" then settings.mineSpawnTimerEnabled = (v == "1")
@@ -4255,6 +9055,32 @@ end
         sampAddChatMessage("{00FF00}"..config.prefix.." {FFFFFF}Режим работы изменен на: " .. config.name, -1) 
     end
 end
+
+function onSendPacket(id, bs)
+    if id == 220 then
+        local origPos = raknetBitStreamGetReadOffset(bs)
+        local ok, text = pcall(function()
+            raknetBitStreamIgnoreBits(bs, 8)
+            if raknetBitStreamReadInt8(bs) ~= 18 then return nil end
+            local len = raknetBitStreamReadInt16(bs)
+            if not len or len <= 0 or len > 4096 then return nil end
+            local left = math.floor(raknetBitStreamGetNumberOfUnreadBits(bs) / 8)
+            if len > left then return nil end
+            return raknetBitStreamReadString(bs, len)
+        end)
+        raknetBitStreamSetReadOffset(bs, origPos)
+        if ok and type(text) == "string" then
+            if text:find("findGame.finish", 1, true) then
+                pcall(rhRoadOut, text)
+            end
+            if text:find("rhItemInfo", 1, true) then
+                local okI, mineI = pcall(rhInfoOnEmit, text)
+                if okI and mineI then return false end
+            end
+        end
+    end
+end
+
 -- === ПЕРЕХВАТ ПАКЕТОВ ===
 function onReceivePacket(id, bs)
     if GT and GT.onReceivePacket then GT.onReceivePacket(id, bs) end
@@ -4271,6 +9097,10 @@ function onReceivePacket(id, bs)
                         and raknetBitStreamDecodeString(bs, length + encoded)
                         or raknetBitStreamReadString(bs, length)
                     if text then pcall(rhNftOnCef, text) end
+                    if text then pcall(rhRoadCef, text) end
+                    if text then pcall(rhRentCef, text) end
+                    if text then pcall(rhInvOnCef, text) end
+                    if text then pcall(rhGuardCef, text) end
                     if text and text:find("event.inventory.playerInventory") then
                         -- Пропускаем обработку на 3 секунды после сканирования
                         if os.time() < ignoreInventoryUntil then
@@ -4860,6 +9690,7 @@ function rhApplyServerPaths(server)
     oilStatsPath = configDir .. "oil_stats" .. suf .. ".json"
     taxiStatsPath = configDir .. "taxi_stats" .. suf .. ".json"
     incassStatsPath = configDir .. "incass_stats" .. suf .. ".json"
+    roadStatsPath = configDir .. "road_stats" .. suf .. ".json"
     stockStatsPath = configDir .. "stock_stats" .. suf .. ".json"
     itemMarketStatsPath = configDir .. "itemmarket_stats" .. suf .. ".json"
     investmentStatsPath = configDir .. "investment_stats" .. suf .. ".json"
@@ -4909,7 +9740,7 @@ function rhCheckServerSwitch()
 
     pcall(saveStats); pcall(saveGoalsProgress); pcall(saveInventoryBase)
     pcall(savePaydayStats); pcall(saveOilStats); pcall(saveTaxiStats)
-    pcall(saveIncassStats); pcall(saveStockStats); pcall(saveItemMarketStats)
+    pcall(saveIncassStats); pcall(saveRoadStats); pcall(saveStockStats); pcall(saveItemMarketStats)
     pcall(saveInvestmentStats); pcall(saveCryptoStats); pcall(saveShardStats)
     pcall(nftCloseSession); pcall(nftSave)
 
@@ -4918,11 +9749,11 @@ function rhCheckServerSwitch()
     RH_DATA_SERVER = real
     RH_REAL_NICK = nil; RH_NICK_TRIES = 0; RH_NICK_LAST_ASK = 0
     rhApplyServerPaths(real)
-    paydayLog = {}; oilLog = {}; taxiLog = {}; incassLog = {}; stockLog = {}
+    paydayLog = {}; oilLog = {}; taxiLog = {}; incassLog = {}; roadLog = {}; stockLog = {}
     investmentLog = {}; cryptoLog = {}; shardLog = {}
     nftData = nil; nftSession = nil; nftStatsCache = nil
     pcall(loadPaydayStats); pcall(loadOilStats); pcall(loadTaxiStats)
-    pcall(loadIncassStats); pcall(loadStockStats); pcall(loadItemMarketStats)
+    pcall(loadIncassStats); pcall(loadRoadStats); pcall(loadStockStats); pcall(loadItemMarketStats)
     pcall(loadInvestmentStats); pcall(loadCryptoStats); pcall(loadShardStats)
     if (old == "Vice City") ~= (real == "Vice City") then pcall(loadGlobalPrices) end
 
@@ -5077,6 +9908,8 @@ function initSyncCheckboxes()
     cb_taxi_overlay.v = settings.taxiOverlayEnabled
     cb_incass_overlay.v = settings.incassOverlayEnabled
     cb_incass.v = settings.incassEnabled
+    cb_road_overlay.v = settings.roadOverlayEnabled
+    cb_road.v = (settings.roadEnabled ~= false)
     goal_vol_slider.v = settings.goalSoundVolume
     cb_mineSpawnTimer.v = settings.mineSpawnTimerEnabled
     cb_overlayStyle.v = (settings.overlayStyle or 1) - 1
@@ -5276,6 +10109,11 @@ function processTgQueueIfNeeded(lastTgQueueProcess)
     end
     return lastTgQueueProcess
 end
+function rhIsAdCancelDialog(title, text)
+    local function norm(s) return autoInviteLower((tostring(s or ""):gsub("{%x%x%x%x%x%x}", ""))) end
+    return norm(title):find("отмена публикации", 1, true) ~= nil
+        or norm(text):find("отменить публикацию этого объявления", 1, true) ~= nil
+end
 function sendAutoAdMessage(ad)
     local text
     local nextInterval = ad.intervalBuf.v > 0 and ad.intervalBuf.v or 300
@@ -5297,6 +10135,15 @@ function sendAutoAdMessage(ad)
         text = u8:decode(ad.textBuf.v)
     end
     if text == "" then return nextInterval end
+    if text:find(":slot%d+_%d+:") then
+        local fixed, why = rhInvResolve(text)
+        if not fixed then
+            ad.active = false
+            sampAddChatMessage(SCRIPT_PREFIX .. "Автопиар остановлен: " .. why, SCRIPT_COLOR)
+            return nextInterval
+        end
+        text = fixed
+    end
     local cmd = AUTO_AD_CHATS[ad.chatIdx + 1] or "/vr"
     if cmd == "/vr" then
         autoAdVrDialogState.pending = true
@@ -5307,6 +10154,11 @@ function sendAutoAdMessage(ad)
         autoAdAdDialogState.pendingTime = os.time()
         autoAdAdDialogState.radioIdx = ad.adRadioIdx or 0
         autoAdAdDialogState.vip = ad.adVip or false
+        autoAdAdDialogState.biz = ad.adBiz or false
+        autoAdAdDialogState.cmdText = cmd .. " " .. text
+        autoAdAdDialogState.retries = 0
+        ad.awaitCmd = cmd .. " " .. text
+        ad.resendAt = ad.adResendEnabled and (os.time() + math.max(5, ad.adResendSecBuf and ad.adResendSecBuf.v or 35)) or nil
     end
     sampProcessChatInput(cmd .. " " .. text)
     return nextInterval
@@ -5323,17 +10175,44 @@ function toggleAutoAd(ad)
     end
     saveAutoAdConfig()
 end
+function rhAdResend(ad)
+    local cmdText = ad.awaitCmd
+    if not cmdText then ad.resendAt = nil return end
+    autoAdAdDialogState.pending = true
+    autoAdAdDialogState.pendingTime = os.time()
+    autoAdAdDialogState.radioIdx = ad.adRadioIdx or 0
+    autoAdAdDialogState.vip = ad.adVip or false
+    autoAdAdDialogState.biz = ad.adBiz or false
+    autoAdAdDialogState.cmdText = cmdText
+    autoAdAdDialogState.retries = 0
+    ad.resendAt = os.time() + math.max(5, ad.adResendSecBuf and ad.adResendSecBuf.v or 35)
+    sampProcessChatInput(cmdText)
+end
 function processAutoAd()
+    pcall(rhInvTick)
     if sampIsChatInputActive() then return end
+    if autoAdAdDialogState.pending and os.time() - autoAdAdDialogState.pendingTime > 10 then
+        autoAdAdDialogState.pending = false
+    end
     if autoAdVrDialogState.pending or autoAdAdDialogState.pending then return end
     local now = os.time()
     local changed = false
     for _, ad in ipairs(autoAdConfig.ads) do
+        local isAd = AUTO_AD_CHATS[ad.chatIdx + 1] == "/ad"
+        if ad.resendAt and not (ad.active and ad.adResendEnabled and isAd) then ad.resendAt = nil end
+        if ad.active and ad.resendAt and now >= ad.resendAt then
+            rhAdResend(ad)
+            return
+        end
         if ad.active and ad.nextSend and now >= ad.nextSend then
-            local interval = sendAutoAdMessage(ad)
-            ad.lastSend = now
-            ad.nextSend = now + interval
-            changed = true
+            if ad.resendAt then
+                ad.nextSend = now + 2
+            else
+                local interval = sendAutoAdMessage(ad)
+                ad.lastSend = now
+                ad.nextSend = now + interval
+                changed = true
+            end
         end
     end
     if changed then saveAutoAdConfig() end
@@ -5445,8 +10324,9 @@ if not achievementUpdateTime or os.time() - achievementUpdateTime >= 60 then
         end
         processTimer()
         processAutoAd()
+        pcall(rhHandTick)
         updateWindowAnim()
-        local needRender = mainWin.v or isWindowAnimating() or (GT and GT.isHudEnabled and GT.isHudEnabled()) or (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) or (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) or settings.farmOverlayEnabled or settings.mineOverlayEnabled or settings.sawmillOverlayEnabled or settings.oilOverlayEnabled or settings.taxiOverlayEnabled or settings.incassOverlayEnabled or (#achievementNotifications > 0) or (#devNotifications > 0) or (#devImportantQueue > 0) or devImportantCurrent or notifHistoryPopupOpen
+        local needRender = mainWin.v or isWindowAnimating() or (GT and GT.isHudEnabled and GT.isHudEnabled()) or (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) or (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) or settings.farmOverlayEnabled or settings.mineOverlayEnabled or settings.sawmillOverlayEnabled or settings.oilOverlayEnabled or settings.taxiOverlayEnabled or settings.incassOverlayEnabled or settings.roadOverlayEnabled or (#achievementNotifications > 0) or (#devNotifications > 0) or (#devImportantQueue > 0) or devImportantCurrent or notifHistoryPopupOpen
         if imgui.Process ~= needRender then imgui.Process = needRender end
     end
 end
@@ -5997,17 +10877,270 @@ AFH_LAVKA = (function()
     return M
 end)()
 
+RH_RENT = RH_RENT or {recent = {}}
+function rhRentCef(text)
+    if not text:find("addMoney", 1, true) then return end
+    local d = tonumber(text:match("addMoney'%s*,%s*`%[(%-?%d+)%]"))
+    if not d or d <= 0 then return end
+    local r = RH_RENT.recent
+    r[#r + 1] = {v = d, at = os.clock()}
+    while #r > 20 do table.remove(r, 1) end
+end
+function rhRentNet(listed, cb)
+    local function find()
+        local r = RH_RENT.recent
+        for i = #r, 1, -1 do
+            local e = r[i]
+            if not e.used and os.clock() - e.at <= 3 and e.v <= listed and e.v >= listed * 0.5 then
+                return e
+            end
+        end
+        return nil
+    end
+    local e = find()
+    if e then
+        e.used = true
+        pcall(rhIgnoreCash, e.v)
+        cb(e.v)
+        return
+    end
+    lua_thread.create(function()
+        local t0 = os.clock()
+        while os.clock() - t0 < 1.5 do
+            wait(100)
+            e = find()
+            if e then break end
+        end
+        if e then
+            e.used = true
+            pcall(rhIgnoreCash, e.v)
+            cb(e.v)
+        else
+            print("ArzFinanceHub: addMoney для аренды не найден, беру сумму из чата: " .. listed)
+            cb(listed)
+        end
+    end)
+end
+RH_HAND = RH_HAND or {nick = nil, t = 0}
+
+function rhHandDialogWrongItem(t, job)
+    local tk = rhGuardNorm(t)
+    local jk = rhGuardNorm(job.name or "")
+    if jk ~= "" and tk:find(jk, 1, true) then return nil end
+    local seen = {}
+    for _, e in pairs(RH_INV.items) do
+        if e.item ~= job.item and not seen[e.item] then
+            seen[e.item] = true
+            local nm = rhItemName(e.item)
+            local nk = rhGuardNorm(nm)
+            if #nk >= 8 and tk:find(nk, 1, true) then return nm end
+        end
+    end
+    return nil
+end
+
+function rhHandHeal()
+    lua_thread.create(function()
+        wait(1500)
+        if rhHandBusy() or RH_SET.active or scanState.active or (RH_INV and RH_INV.sync) then return end
+        if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() or sampIsDialogActive() then return end
+        sampSendChat("/invent")
+        wait(2000)
+        if not rhHandBusy() then rhHandCloseInventory() end
+    end)
+end
+
+function rhHandCheckRented(cleanText)
+    local job = RH_HR.job
+    if not job or RH_HR.success ~= true then return end
+    local got = cleanText:match("Вы успешно сдали предмет%s+(.-)%s+в аренду на")
+    if not got then return end
+    local gk = rhGuardNorm(got)
+    local ids, same = {}, false
+    for sid, name in pairs(itemsDB) do
+        if rhGuardNorm(name) == gk then
+            local id = tonumber(sid)
+            ids[#ids + 1] = id
+            if id == job.item then same = true end
+        end
+    end
+    if same or #ids == 0 then return end
+    local m = job.marked
+    local cur = m and RH_INV.items[m.slot]
+    if cur then cur.text, cur.time = m.text, m.time end
+    local slots = {}
+    for slot, e in pairs(RH_INV.items) do
+        for _, id in ipairs(ids) do
+            if e.item == id and not rhRentUntil(e) then slots[#slots + 1] = slot; break end
+        end
+    end
+    table.sort(slots)
+    if slots[1] then
+        local e = RH_INV.items[slots[1]]
+        e.text, e.time = "P:", os.time() + job.hours * 3600
+    end
+    RH_INV.ver = RH_INV.ver + 1
+    RH_HR.success, RH_HR.resync = false, true
+    RH_HR.why = "Сдался другой предмет: «" .. got .. "» вместо «" .. job.name .. "». Сдача остановлена."
+end
+function rhHandOnMsg(cleanText)
+    if (cleanText:find("[Аренда]", 1, true) or cleanText:find("[АРЕНДА]", 1, true))
+        and cleanText:find("по аренде предмета было успешно принято игроком", 1, true) then
+        local nick = rhRentNick(cleanText, "игроком") or cleanText:match("Игроком%s+([%w_]+)%[")
+        if nick then RH_HAND.nick, RH_HAND.t = nick, os.time() end
+        return true
+    end
+    if not cleanText:find("Вы успешно сдали предмет", 1, true) then return false end
+    pcall(rhHandCheckRented, cleanText)
+    local chunk = cleanText:match("в аренду на%s+%d+%s+%S+%s+за%s+(.-)%s*%(Комиссия") or cleanText:match("в аренду на%s+%d+%s+%S+%s+за%s+(.-)$")
+    if not chunk then return true end
+    local amount = tonumber((chunk:gsub("%D", ""))) or 0
+    if amount <= 0 then return true end
+    pcall(rhIgnoreCash, amount)
+    local nick = (RH_HAND.nick and os.time() - (RH_HAND.t or 0) <= 60) and RH_HAND.nick or "?"
+    RH_HAND.nick = nil
+    local SS = RH_SET
+    if SS and (SS.active or SS.flushing) and SS.preset then
+        SS.sum = (SS.sum or 0) + amount
+        SS.cnt = (SS.cnt or 0) + 1
+        if nick ~= "?" then SS.nick = nick end
+        return true
+    end
+    table.insert(itemMarketLog, 1, {time = os.time(), nick = nick, amount = amount, rentType = "hand"})
+    if #itemMarketLog > 10000 then itemMarketLog[#itemMarketLog] = nil end
+    saveItemMarketStats()
+    itemMarketTodayIncome = itemMarketTodayIncome + amount
+    if tgConfig.itemMarketEnabled then
+        pcall(function()
+            local mskTimestamp = os.time() + 10800
+            local mskDate = os.date("!*t", mskTimestamp)
+            local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
+            local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
+            local msg = "&#129309; <b>Аренда с рук</b>\n\n" ..
+                        "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
+                        "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
+                        "&#128338; Время: " .. timeStr .. " (МСК)\n" ..
+                        "&#128197; Дата: " .. dateStr .. "\n\n" ..
+                        "&#128200; Общий заработок за сегодня: <b>" .. formatNumber(itemMarketTodayIncome) .. "$</b>"
+            queueTelegramMessage(msg)
+        end)
+    end
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда с рук от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+    end
+    return true
+end
+function rhCarOnMsg(cleanText)
+    if not (cleanText:find("Вы передали", 1, true) and cleanText:find("в аренду игроку", 1, true)) then return false end
+    local nick = rhRentNick(cleanText, "в аренду игроку")
+    local chunk = cleanText:match("в аренду игроку%s+.-%s+на%s+.-%s+за%s+(.-)%s*%(в час")
+        or cleanText:match("в аренду игроку%s+.-%s+на%s+.-%s+за%s+(.-)$")
+    if not nick or not chunk then return true end
+    local listed = tonumber((chunk:gsub("%D", ""))) or 0
+    if listed <= 0 then return true end
+    rhRentNet(listed, function(amount) rhCarSave(nick, amount) end)
+    return true
+end
+function rhCarSave(nick, amount)
+    table.insert(itemMarketLog, 1, {time = os.time(), nick = nick, amount = amount, rentType = "car"})
+    if #itemMarketLog > 10000 then itemMarketLog[#itemMarketLog] = nil end
+    saveItemMarketStats()
+    itemMarketTodayIncome = itemMarketTodayIncome + amount
+    if tgConfig.itemMarketEnabled then
+        pcall(function()
+            local mskTimestamp = os.time() + 10800
+            local mskDate = os.date("!*t", mskTimestamp)
+            local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
+            local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
+            local msg = "&#128663; <b>Аренда авто</b>\n\n" ..
+                        "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
+                        "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
+                        "&#128338; Время: " .. timeStr .. " (МСК)\n" ..
+                        "&#128197; Дата: " .. dateStr .. "\n\n" ..
+                        "&#128200; Общий заработок за сегодня: <b>" .. formatNumber(itemMarketTodayIncome) .. "$</b>"
+            queueTelegramMessage(msg)
+        end)
+    end
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда авто от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+    end
+    return true
+end
+RH_GUARD = RH_GUARD or {nick = nil, t = 0}
+function rhRentNick(s, kw)
+    local tok = s:match(kw .. "%s+(%S+)")
+    if not tok then return nil end
+    return tok:match("^(.-)%[%d+%]%W*$") or tok:match("^([%w_]+)%[")
+end
+function rhGuardOnMsg(cleanText)
+    if cleanText:find("Предложение по аренде охранника было успешно принято игроком", 1, true) then
+        local nick = rhRentNick(cleanText, "игроком") or cleanText:match("Игроком%s+([%w_]+)%[") or cleanText:match("игроком%s+([%w_]+)%[")
+        if nick then RH_GUARD.nick, RH_GUARD.t = nick, os.time() end
+        RH_GUARD.jobName = RH_GR.job and RH_GR.job.name or nil
+        return true
+    end
+    if not cleanText:find("Вы успешно сдали охранника", 1, true) then return false end
+    local chunk = cleanText:match("в аренду на%s+%d+%s+%S+%s+за%s+(.-)%s*%([Кк]омиссия") or cleanText:match("в аренду на%s+%d+%s+%S+%s+за%s+(.-)$")
+    if not chunk then return true end
+    local listed = tonumber((chunk:gsub("%D", ""))) or 0
+    if listed <= 0 then return true end
+    local nick = (RH_GUARD.nick and os.time() - (RH_GUARD.t or 0) <= 60) and RH_GUARD.nick or "?"
+    local gname = cleanText:match("Вы успешно сдали охранника%s+(.-)%s+в аренду на")
+    if gname then gname = gname:gsub("%s*%(ур%.?%s*%d+%)%s*$", "") end
+    if not gname or gname == "" then
+        gname = (os.time() - (RH_GUARD.t or 0) <= 60) and RH_GUARD.jobName or nil
+    end
+    RH_GUARD.nick, RH_GUARD.jobName = nil, nil
+    rhRentNet(listed, function(amount) rhGuardSave(nick, amount, gname) end)
+    return true
+end
+function rhGuardSave(nick, amount, name)
+    table.insert(itemMarketLog, 1, {time = os.time(), nick = nick, amount = amount, rentType = "guard", setName = name, items = 1})
+    if #itemMarketLog > 10000 then itemMarketLog[#itemMarketLog] = nil end
+    saveItemMarketStats()
+    itemMarketTodayIncome = itemMarketTodayIncome + amount
+    if tgConfig.itemMarketEnabled then
+        pcall(function()
+            local mskTimestamp = os.time() + 10800
+            local mskDate = os.date("!*t", mskTimestamp)
+            local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
+            local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
+            local msg = "&#128170; <b>Аренда охранника" .. (name and (" «" .. name .. "»") or "") .. "</b>\n\n" ..
+                        "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
+                        "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
+                        "&#128338; Время: " .. timeStr .. " (МСК)\n" ..
+                        "&#128197; Дата: " .. dateStr .. "\n\n" ..
+                        "&#128200; Общий заработок за сегодня: <b>" .. formatNumber(itemMarketTodayIncome) .. "$</b>"
+            queueTelegramMessage(msg)
+        end)
+    end
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда охранника от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+    end
+    return true
+end
 function hook.onServerMessage(color, text)
+    if rhHandOnServer then pcall(rhHandOnServer, text) end
+    if rhGuardOnServer then pcall(rhGuardOnServer, text) end
     if GT and GT.onServerMessage then GT.onServerMessage(color, text) end
     if AFH_LAVKA and AFH_LAVKA.onServerMessage then AFH_LAVKA.onServerMessage(text) end
     if rhNickOnMessage(text) then return false end
     if isChatMessageFiltered(text) then return false end
     local ok, err = pcall(function()
         if not text then return end
-        -- Сброс КД /vr после успешной отправки объявления в /ad (СМИ)
-        local _, myPlayerIdForAdCd = sampGetPlayerIdByCharHandle(PLAYER_PED)
-        local myNickForAdCd = sampGetPlayerNickname(myPlayerIdForAdCd) or ""
-        if myNickForAdCd ~= "" and text:find(myNickForAdCd .. " [" .. tostring(myPlayerIdForAdCd) .. "]", 1, true) and text:find("Тел: :call", 1, true) then
+        -- Сброс КД /vr и отмены повтора /ad после публикации объявления в СМИ
+        local adCdHit = false
+        if text:find("Тел: :call", 1, true) then
+            local _, myPlayerIdForAdCd = sampGetPlayerIdByCharHandle(PLAYER_PED)
+            local myNickForAdCd = sampGetPlayerNickname(myPlayerIdForAdCd) or ""
+            adCdHit = myNickForAdCd ~= "" and text:find(myNickForAdCd .. " [" .. tostring(myPlayerIdForAdCd) .. "]", 1, true) ~= nil
+        end
+        if adCdHit then
+            for _, adEntry in ipairs(autoAdConfig.ads) do
+                if AUTO_AD_CHATS[adEntry.chatIdx + 1] == "/ad" then adEntry.resendAt = nil end
+            end
+        end
+        if adCdHit and not autoAdConfig.noVrReset then
             for _, adEntry in ipairs(autoAdConfig.ads) do
                 if AUTO_AD_CHATS[adEntry.chatIdx + 1] == "/vr" then
                     adEntry.nextSend = os.time()
@@ -6015,6 +11148,12 @@ function hook.onServerMessage(color, text)
             end
         end
         local cleanText = text:gsub("{%x%x%x%x%x%x}", "")
+        if cleanText:find("Вы открыли", 1, true) and cleanText:find("Тайник", 1, true) then RH_TAINIK_AT = os.clock() end
+        if not extractChatSenderNick(text) then
+            pcall(rhRoadChat, text)
+            if rhHandOnMsg and rhHandOnMsg((text:gsub("{......}", ""))) then return end
+            if rhGuardOnMsg and rhGuardOnMsg((text:gsub("{......}", ""))) then return end
+        end
 local azVip = cleanText:match("Вы получили (%d+) AZ")
 if azVip and not cleanText:find("донат") and not extractChatSenderNick(text) then
             local vipLabel = cleanText:match("^%[([^%]]+)%]")
@@ -6558,6 +11697,8 @@ end
             if investItemId and ALL_CASES[investItemId] then
                 if os.time() < ignoreCaseDropUntil then
                     ignoreCaseDropUntil = 0
+                elseif rhRoadCaseNote(investItemId, true) then
+                    -- Передано в отложенную привязку к ремонту дорог
                 else
                     local caseName = ALL_CASES[investItemId]
                     if not investmentConfig[investItemId] then
@@ -6647,7 +11788,7 @@ end
                     break
                 end
             end
-            if foundInvId then
+            if foundInvId and not rhRoadCaseNote(foundInvId, false) then
                 local caseName = ALL_CASES[foundInvId]
                 if not investmentConfig[foundInvId] then
                     investmentConfig[foundInvId] = { name = caseName, cost = getCasePrice(foundInvId), count = 0 }
@@ -6987,6 +12128,9 @@ end
 function hook.onShowDialog(id, style, title, button1, button2, text)
     if GT and GT.onShowDialog then GT.onShowDialog(id, style, title, button1, button2, text) end
     local ok, err = pcall(function()
+        if rhGuardOnDialog and rhGuardOnDialog(id, title, text) then return true end
+        if rhHandOnDialog and rhHandOnDialog(id, title, text) then return true end
+        if RH_INV and RH_INV.sync and rhInvSyncDialog(id, title, button1, button2, text) then return true end
         if id == 0 and text and text:find("Удача!") and (button1 == "Понял" or button2 == "Понял") then
             sampSendDialogResponse(id, 1, 0, -1)
             return true
@@ -7108,8 +12252,52 @@ function hook.onShowDialog(id, style, title, button1, button2, text)
                 return true
             elseif title and title:find("тип объявления") then
                 local typeIdx = autoAdAdDialogState.vip and 1 or 0
+                if autoAdAdDialogState.biz then
+                    local bizIdx = nil
+                    local skipHeader = (style == 5)
+                    local lineIdx = 0
+                    for line in ((text or "") .. "\n"):gmatch("(.-)\r?\n") do
+                        if skipHeader then
+                            skipHeader = false
+                        else
+                            local low = autoInviteLower((line:gsub("{%x%x%x%x%x%x}", "")))
+                            if low:find("реклама бизнеса", 1, true) then
+                                bizIdx = lineIdx
+                                break
+                            end
+                            lineIdx = lineIdx + 1
+                        end
+                    end
+                    if bizIdx then
+                        typeIdx = bizIdx
+                    else
+                        autoAdAdDialogState.pending = false
+                        sampSendDialogResponse(id, 0, 0, "")
+                        sampAddChatMessage(SCRIPT_PREFIX .. "Рекламу бизнеса выбрать нельзя: в окне нет такой строки (вы не маркетолог?). Объявление не отправлено.", SCRIPT_COLOR)
+                        return true
+                    end
+                end
                 autoAdAdDialogState.pendingTime = os.time()
                 sampSendDialogResponse(id, 1, typeIdx, "")
+                return true
+            elseif rhIsAdCancelDialog(title, text) then
+                local retries = autoAdAdDialogState.retries or 0
+                local cmdText = autoAdAdDialogState.cmdText
+                if cmdText and retries < 2 then
+                    autoAdAdDialogState.retries = retries + 1
+                    autoAdAdDialogState.pendingTime = os.time()
+                    sampSendDialogResponse(id, 1, 65535, "")
+                    lua_thread.create(function()
+                        wait(1200)
+                        if autoAdAdDialogState.pending then
+                            autoAdAdDialogState.pendingTime = os.time()
+                            sampProcessChatInput(cmdText)
+                        end
+                    end)
+                else
+                    autoAdAdDialogState.pending = false
+                    sampSendDialogResponse(id, 0, 65535, "")
+                end
                 return true
             elseif title and title:find("Подача объявления") and title:find("Подтверждение") then
                 autoAdAdDialogState.pending = false
@@ -9041,8 +14229,14 @@ function drawNftTab()
         if fullName == "" then fullName = "Предмет #" .. tostring(r.id) end
         local ac = imgui.ImVec2(tx + 30, midY)
         drawList:AddCircleFilled(ac, 14, NFT_AVATAR_COLORS[(r.id % 6) + 1])
-        local letter = u8(fullName:sub(1, 1))
-        drawList:AddText(imgui.ImVec2(ac.x - imgui.CalcTextSize(letter).x / 2, ac.y - 7), 0xFFFFFFFF, letter)
+        local _okN, _drN = false, false
+        if r.id and RHICON and RHICON.draw then
+            _okN, _drN = pcall(RHICON.draw, drawList, r.id, ac.x - 11, ac.y - 11, 22)
+        end
+        if not (_okN and _drN == true) then
+            local letter = u8(fullName:sub(1, 1))
+            drawList:AddText(imgui.ImVec2(ac.x - imgui.CalcTextSize(letter).x / 2, ac.y - 7), 0xFFFFFFFF, letter)
+        end
         local nm, shown, guard = fullName, fullName, 0
         while imgui.CalcTextSize(u8(shown)).x > nameMaxW and #nm > 3 and guard < 60 do
             nm = nm:sub(1, #nm - 1)
@@ -9415,6 +14609,7 @@ function drawJobsHubTab()
         {title = u8("Нефтевышки"), desc = u8("Доход и статистика с нефтевышек"), icon = fa.ICON_FIRE, accent = 0xFFFA8BA7, tab = 12},
         {title = u8("Такси"), desc = u8("Доход и статистика с работы на такси"), icon = fa.ICON_TAXI, accent = 0xFF15CCFA, tab = 21},
         {title = u8("Инкассатор"), desc = u8("Доход с банкоматов и акции"), icon = fa.ICON_MONEY, accent = 0xFFF8BD38, tab = 23, isIncass = true},
+        {title = u8("Ремонт дорог"), desc = u8("Доход за ремонт и выпавшие ларцы"), icon = fa.ICON_WRENCH, accent = 0xFF4A6BFF, tab = 32},
         {title = u8("Бонусы к работам"), desc = u8("Справочник и калькулятор бонусов (18 работ)"), icon = fa.ICON_STAR, accent = 0xFF38BDF8, tab = 31},
     })
 end
@@ -10304,6 +15499,10 @@ end
 function RI.cat(kind, e)
     if kind == "rent" then
         if e.rentType == "room" then return "room", u8("Дом"), 0xFFF8BD38 end
+        if e.rentType == "hand" then return "hand", u8("С рук"), 0xFF33DD77 end
+        if e.rentType == "car" then return "car", u8("Авто"), 0xFFB672F4 end
+        if e.rentType == "guard" then return "guard", u8("Охранник"), 0xFFFA8BA7 end
+        if e.rentType == "set" then return "set", u8("Сет"), 0xFFF2C94C end
         return "im", u8("Item Market"), 0xFF28AAFF
     end
     if kind == "crypto" then
@@ -10677,8 +15876,19 @@ function RI.list(dl, c, x, y, w, ACC, bg, brd, K)
         local _, cl, ccol = RI.cat(K.kind, e)
         if K.kind == "rent" then
             ctext(1, ry, rowH, e.nick or "", C.text)
+            if e.rentType == "set" and e.setName then
+                cl = rhFitText(u8("Сет «" .. e.setName .. "»"), colW[2] - 24)
+            elseif e.rentType == "guard" and e.setName then
+                cl = rhFitText(u8("Охранник «" .. e.setName .. "»"), colW[2] - 24)
+            end
             local pw = imgui.CalcTextSize(cl).x + 20
             rhPill(dl, colX[2] + (colW[2] - pw) / 2, ry + (rowH - 22) / 2, cl, ccol)
+            if hv and (e.rentType == "set" or e.rentType == "guard") and e.setName and PD.hov(colX[2], ry, colW[2], rowH) then
+                rhTipBegin()
+                imgui.Text(u8((e.rentType == "guard" and "Получено с охранника «" or "Получено с сета «") .. e.setName .. "»"))
+                if e.rentType == "set" then imgui.TextColored(PD.vec4(C.mute), u8("Предметов сдано: " .. (e.items or 0))) end
+                rhTipEnd()
+            end
         elseif K.kind == "case" then
             ctext(1, ry, rowH, cl, C.text, ccol)
         elseif K.kind == "crypto" then
@@ -10787,7 +15997,2250 @@ function RI.draw(kind)
     PD.sel, PD.calY, PD.calM = s0, y0, m0
     if not ok then error(err, 0) end
 end
-function drawRentTab() RI.draw("rent") end
+RH_HR = RH_HR or {st = "idle", status = "", ok = nil, drawnAt = -100, nearAt = -100, near = {}}
+
+RH_SET = RH_SET or {active = false}
+RH_SET_DELAY = 10
+
+function rhSetBegin(list, pid, hours, price, preset)
+    if RH_SET.active or rhHandBusy() then return end
+    RH_SET = {active = true, queue = list, idx = 0, done = 0, pid = pid, hours = hours, price = price,
+        nextAt = os.clock(), stopping = false, preset = preset}
+end
+
+function rhSetSave(nick, amount, name, cnt)
+    table.insert(itemMarketLog, 1, {time = os.time(), nick = nick, amount = amount, rentType = "set", setName = name, items = cnt})
+    if #itemMarketLog > 10000 then itemMarketLog[#itemMarketLog] = nil end
+    saveItemMarketStats()
+    itemMarketTodayIncome = itemMarketTodayIncome + amount
+    if tgConfig.itemMarketEnabled then
+        pcall(function()
+            local mskTimestamp = os.time() + 10800
+            local mskDate = os.date("!*t", mskTimestamp)
+            local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
+            local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
+            local msg = "&#129309; <b>Аренда сета «" .. name .. "»</b>\n\n" ..
+                        "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
+                        "&#128230; Предметов сдано: <b>" .. cnt .. "</b>\n" ..
+                        "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
+                        "&#128338; Время: " .. timeStr .. " (МСК)\n" ..
+                        "&#128197; Дата: " .. dateStr .. "\n\n" ..
+                        "&#128200; Общий заработок за сегодня: <b>" .. formatNumber(itemMarketTodayIncome) .. "$</b>"
+            queueTelegramMessage(msg)
+        end)
+    end
+    if settings.chatNotifyEnabled then
+        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда сета «" .. name .. "» от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+    end
+end
+
+function rhSetFlush(S)
+    S.flushing = false
+    if (S.sum or 0) <= 0 then return end
+    local sum, cnt = S.sum, S.cnt or 0
+    S.sum, S.cnt = 0, 0
+    pcall(rhSetSave, S.nick or "?", sum, (S.preset and S.preset.name) or "?", cnt)
+end
+
+function rhSetEnd()
+    local S = RH_SET
+    if not S.active then return end
+    S.active, S.nextAt, S.stopReq = false, nil, nil
+    S.flushing = true
+    lua_thread.create(function()
+        wait(2500)
+        pcall(rhSetFlush, S)
+    end)
+    local total = #S.queue
+    if S.done >= total then
+        rhHandSay("Сет сдан полностью: " .. S.done .. " из " .. total .. ".", true)
+    else
+        rhHandSay("Сдача сета остановлена: сдано " .. S.done .. " из " .. total .. ".", false)
+    end
+end
+
+function rhSetJobDone(ok)
+    local S = RH_SET
+    if not S.active then return end
+    if ok == true then
+        S.done = S.done + 1
+        if S.preset then rhSetMarkCd(S.preset, tonumber(S.hours) or 1) end
+    end
+    if ok == true and not S.stopping and S.idx < #S.queue then
+        S.nextAt = os.clock() + RH_SET_DELAY
+        RH_HR.status, RH_HR.ok, RH_HR.statusAt = "Сдано " .. S.done .. " из " .. #S.queue .. ". Следующий предмет через " .. RH_SET_DELAY .. " сек...", nil, os.clock()
+        return
+    end
+    rhSetEnd()
+end
+
+function rhSetStartNext()
+    local S = RH_SET
+    S.idx = S.idx + 1
+    local q = S.queue[S.idx]
+    rhHandStart(q.item, q.slot, q.name, S.pid, S.hours, S.price)
+    if not rhHandBusy() then
+        local why = RH_HR.status
+        rhSetEnd()
+        RH_HR.status, RH_HR.ok, RH_HR.statusAt = why, false, os.clock()
+    end
+end
+
+function rhSetTick(now)
+    local S = RH_SET
+    if not S.active then return end
+    local ok, err = pcall(function()
+        if S.stopReq then
+            S.stopReq, S.stopping, S.nextAt = nil, true, nil
+            if RH_HR.st == "offer" then
+                RH_HR.cancelWait = true
+            elseif rhHandBusy() then
+                rhHandAbort("Сдача сета остановлена.")
+            else
+                rhSetEnd()
+            end
+            return
+        end
+        if S.nextAt and now >= S.nextAt and not rhHandBusy() then
+            S.nextAt = nil
+            rhSetStartNext()
+        end
+    end)
+    if not ok then
+        print("ArzFinanceHub: rhSetTick error: " .. tostring(err))
+        S.active = false
+    end
+end
+
+function rhHandBusy() return RH_HR.st ~= "idle" or (RH_GR ~= nil and RH_GR.st ~= "idle") end
+
+RH_GDATA = RH_GDATA or {list = {}, byId = {}, rev = 0, at = nil, pmin = nil, pmax = nil}
+RH_GR = RH_GR or {st = "idle"}
+RH_GR_TAB = 28
+RH_GRENT = RH_GRENT or {}
+RH_GRTRIED = RH_GRTRIED or {}
+RH_GR_TIMEOUT = {
+    menu = "Меню охранника не открылось. Попробуй ещё раз.",
+    hide = "Меню охранника не открылось. Попробуй ещё раз.",
+    target = "Окно аренды охранника не открылось. Попробуй ещё раз.",
+    hours = "Окно срока аренды не открылось. Попробуй ещё раз.",
+    price = "Окно цены не открылось. Попробуй ещё раз.",
+    confirm = "Окно подтверждения не открылось. Попробуй ещё раз.",
+    infowait = "Информация об охраннике не пришла. Попробуй ещё раз.",
+    result = "Отправка предложения не подтвердилась. Проверь чат: охранник не отмечен как сданный.",
+}
+
+function rhGuardStatus(text)
+    RH_HR.status, RH_HR.ok, RH_HR.statusAt = text, nil, os.clock()
+end
+
+function rhGuardApplyList(arr)
+    local G = RH_GDATA
+    local read = {}
+    for _, s in ipairs(arr) do
+        local id = type(s) == "table" and tonumber(s.id)
+        if id then
+            read[#read + 1] = {
+                id = id, slot = tonumber(s.slot) or 0, name = tostring(s.name or ""),
+                level = tonumber(s.level), satiety = tonumber(s.satiety),
+                spawned = tonumber(s.spawned) == 1, rent = tonumber(s.rent) or 0,
+                rentText = tostring(s.rentText or ""),
+            }
+            if (tonumber(s.rent) or 0) == 0 then RH_GRENT[id] = nil; RH_GRTRIED[id] = nil end
+        end
+    end
+    if #G.list == 0 or #arr == 0 or #arr > 1 then
+        G.list, G.byId = {}, {}
+        for _, g in ipairs(read) do
+            G.list[#G.list + 1] = g
+            G.byId[g.id] = g
+        end
+    else
+        for _, g in ipairs(read) do
+            local old = G.byId[g.id]
+            if old then
+                g.slot = old.slot
+                for k, v in pairs(g) do
+                    if not (k == "name" and v == "") then old[k] = v end
+                end
+            else
+                G.list[#G.list + 1] = g
+                G.byId[g.id] = g
+            end
+        end
+    end
+    table.sort(G.list, function(a, b)
+        if a.slot ~= b.slot then return a.slot < b.slot end
+        return a.id < b.id
+    end)
+    G.at = os.time()
+end
+
+function rhGuardRentDialog(id, title, text)
+    local S = RH_GR
+    local job = S.job
+    if S.st ~= "rentwait" or not job then return false end
+    local clean = rhGuardClean(text)
+    local f = io.open(configDir .. "guard_rent_debug.txt", "a")
+    if f then f:write(os.date("%H:%M:%S") .. " DIALOG id=" .. tostring(id) .. " title=" .. tostring(title) .. "\n" .. tostring(text) .. "\n---\n"); f:close() end
+    S.reply = {id = id, button = 1, list = 0, input = "", at = os.clock() + 0.2}
+    local hh, mm, dd, mo, yy = clean:match("(%d%d?):(%d%d)%s+(%d%d?)%.(%d%d?)%.(%d%d%d%d)")
+    if hh then
+        local ts = os.time({year = tonumber(yy), month = tonumber(mo), day = tonumber(dd), hour = tonumber(hh), min = tonumber(mm), sec = 0})
+        if ts then
+            local off = os.time() - os.time(os.date("!*t"))
+            RH_GRENT[job.gid] = ts + off - 10800
+            S.st, S.at = "rentclose", os.clock() + 0.6
+        end
+    end
+    return true
+end
+
+function rhGuardRentParse(text)
+    local S = RH_GR
+    local job = S.job
+    if S.st ~= "rentwait" or not job or not job.rentinfo then return false end
+    if text:find("playerInventory", 1, true) then return false end
+    local f = io.open(configDir .. "guard_rent_debug.txt", "a")
+    if f then f:write(os.date("%H:%M:%S") .. " [" .. #text .. "] " .. text:sub(1, 1500) .. "\n"); f:close() end
+    local hh, mm, dd, mo, yy = text:match("(%d%d?):(%d%d)%s+(%d%d?)%.(%d%d?)%.(%d%d%d%d)")
+    if not hh then return false end
+    local ts = os.time({year = tonumber(yy), month = tonumber(mo), day = tonumber(dd), hour = tonumber(hh), min = tonumber(mm), sec = 0})
+    if not ts then return false end
+    local off = os.time() - os.time(os.date("!*t"))
+    RH_GRENT[job.gid] = ts + off - 10800
+    S.st, S.at = "rentclose", os.clock() + 0.5
+    return true
+end
+
+function rhGuardCef(text)
+    if RH_GR.st == "rentwait" and rhGuardRentParse(text) then return end
+    if not text:find("event.inventory.playerInventory", 1, true) then return end
+    if not text:find("securities", 1, true) then return end
+    local payload = text:match("playerInventory'%s*,%s*`(.*)`")
+    if not payload then return end
+    local ok, d = pcall(decodeJson, payload)
+    if not ok or type(d) ~= "table" then return end
+    if d.data then d = {d} end
+    local got = false
+    for _, wrap in ipairs(d) do
+        local data = type(wrap) == "table" and wrap.data
+        if type(data) == "table" and type(data.securities) == "table" then
+            rhGuardApplyList(data.securities)
+            got = true
+        end
+    end
+    if got then RH_GDATA.rev = RH_GDATA.rev + 1 end
+end
+
+function rhGuardClean(s)
+    s = tostring(s or "")
+    s = s:gsub("{%x%x%x%x%x%x}", "")
+    s = s:gsub("\r", "")
+    s = s:gsub("^%s*ID:%s*%d+%s*|%s*", "")
+    return s
+end
+
+function rhGuardTrim(s)
+    s = s:gsub("^%s+", "")
+    s = s:gsub("%s+$", "")
+    return s
+end
+
+function rhGuardMenuRow(clean, pattern)
+    local i = 0
+    for line in (clean .. "\n"):gmatch("(.-)\n") do
+        if line:find(pattern, 1, true) then
+            return i, rhGuardTrim(line)
+        end
+        i = i + 1
+    end
+    return nil
+end
+
+function rhGuardLimits(clean)
+    local a, b = clean:match("не менее%s*(.-)%s*и не более%s*(.-)%s*%.?\n")
+    if not a then a, b = clean:match("не менее%s*(.-)%s*и не более%s*(.-)%s*%.?$") end
+    local function amt(s)
+        local d = s and s:match("(%d[%d%.]*)")
+        return d and tonumber((d:gsub("%.", ""))) or nil
+    end
+    local lo, hi = amt(a), amt(b)
+    if lo and hi and lo <= hi then return lo, hi end
+    return nil
+end
+
+function rhGuardBegin(job)
+    if rhHandBusy() then return false end
+    local function no(text) rhHandSay(text, false) return false end
+    if scanState.active or (RH_INV and RH_INV.sync) then return no("Подожди: идёт сканирование инвентаря.") end
+    if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() then return no("Сначала зайди в игру.") end
+    if sampIsDialogActive() then return no("Закрой открытый диалог и повтори.") end
+    RH_GR.job, RH_GR.reply, RH_GR.closeAt, RH_GR.retried, RH_GR.nick = job, nil, nil, nil, nil
+    RH_GR.st, RH_GR.at = "open", os.clock() + 0.5
+    rhHandCloseInventory()
+    return true
+end
+
+function rhGuardRefresh()
+    RH_GRTRIED = {}
+    if rhGuardBegin({refresh = true}) then
+        rhGuardStatus("Загружаю охранников...")
+    end
+end
+
+function rhGuardStart(gid, pid, hours, price)
+    if rhHandBusy() then return end
+    local function no(text) rhHandSay(text, false) end
+    local g = gid and RH_GDATA.byId[gid]
+    if not g then return no("Выбери охранника слева.") end
+    if (g.rent or 0) ~= 0 then return no(g.name .. " сейчас в аренде, сдать его нельзя.") end
+    if not pid or pid < 0 or pid > 999 or not sampIsPlayerConnected(pid) then return no("Нет игрока с таким ID.") end
+    local _, myId = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    if pid == myId then return no("Нельзя сдать охранника самому себе.") end
+    if not hours or hours < 1 or hours > 720 or hours ~= math.floor(hours) then return no("Срок должен быть от 1 до 720 часов.") end
+    if not price or price < 1 then return no("Укажи цену за час.") end
+    price = math.floor(price)
+    local nick = sampGetPlayerNickname(pid)
+    local job = {gid = gid, name = g.name, pid = pid, nick = nick, hours = hours, price = price}
+    if rhGuardBegin(job) then
+        rhGuardStatus("Сдаю охранника «" .. g.name .. "» игроку " .. nick .. "[" .. pid .. "]...")
+    end
+end
+
+function rhGuardOpenMenu()
+    local S = RH_GR
+    S.st, S.at, S.sentAt = (S.job.hiding and "hide" or "menu"), os.clock(), os.clock()
+    rhSendCefEvent(string.format('clickOnMenu|{"id": %d}', S.job.gid))
+end
+
+function rhGuardFinish(text, ok)
+    RH_GR.st, RH_GR.job, RH_GR.reply, RH_GR.closeAt = "idle", nil, nil, nil
+    rhHandSay(text, ok)
+end
+
+function rhGuardAbort(text)
+    local S = RH_GR
+    if S.st == "idle" or S.st == "cancel" then return end
+    S.st, S.till, S.why, S.closeAt = "cancel", os.clock() + 1.5, text, nil
+end
+
+function rhGuardDone()
+    local S = RH_GR
+    local job = S.job
+    if not job then return end
+    local g = RH_GDATA.byId[job.gid]
+    if g then g.rent, g.rentText = 1, "Арендован" end
+    RH_GRENT[job.gid] = os.time() + (tonumber(job.hours) or 0) * 3600
+    rhGuardFinish("Игрок " .. tostring(S.nick or job.nick) .. " принял аренду! «" .. job.name .. "» сдан на " .. job.hours .. " ч.", true)
+end
+
+function rhGuardTick()
+    local S = RH_GR
+    if S.st == "idle" then
+        pcall(rhGuardInfoPump)
+        return
+    end
+    local ok, err = pcall(function()
+        local now, st, job = os.clock(), S.st, S.job
+        if sampGetGamestate() ~= 3 then return rhGuardFinish("Сдача прервана: нет связи с сервером.", false) end
+        local r = S.reply
+        if r and now >= r.at then
+            S.reply, S.sentAt = nil, now
+            sampSendDialogResponse(r.id, r.button, r.list, r.input)
+            return
+        end
+        if S.closeAt and now >= S.closeAt then
+            S.closeAt = nil
+            rhHandCloseInventory()
+        end
+        if S.cancelWait then
+            S.cancelWait = nil
+            if st == "await" then
+                return rhGuardFinish("Ожидание остановлено. Предложение игроку уже отправлено.", nil)
+            end
+        end
+        if st == "open" then
+            if now >= S.at then
+                sampSendChat("/invent")
+                S.st, S.at = "settle", now + 1.5
+            end
+        elseif st == "settle" then
+            if now >= S.at then
+                S.rev0 = RH_GDATA.rev
+                rhSendCefEvent("requestShowingInventory|" .. RH_GR_TAB)
+                S.st, S.at = "tab", now
+            end
+        elseif st == "tab" then
+            if RH_GDATA.rev ~= S.rev0 then
+                if job.refresh then
+                    rhHandCloseInventory()
+                    return rhGuardFinish("Охранники обновлены: " .. #RH_GDATA.list .. ".", true)
+                end
+                local g = RH_GDATA.byId[job.gid]
+                if not g then return rhGuardAbort("Этого охранника больше нет в инвентаре. Обнови список.") end
+                if job.rentinfo then
+                    if (g.rent or 0) == 0 then
+                        rhHandCloseInventory()
+                        return rhGuardInfoFinish()
+                    end
+                    S.st, S.at = "rentwait", now
+                    rhSendCefEvent(string.format('clickOnMenu|{"id": %d}', job.gid))
+                    return
+                end
+                if (g.rent or 0) ~= 0 then return rhGuardAbort(g.name .. " сейчас в аренде, сдать его нельзя.") end
+                job.name = g.name
+                job.hiding = (not job.info) and g.spawned == true
+                rhGuardOpenMenu()
+            elseif not S.retried and now - S.at >= 2.5 then
+                S.retried, S.at = true, now
+                rhSendCefEvent("requestShowingInventory|" .. RH_GR_TAB)
+            elseif now - S.at >= 4 then
+                rhGuardAbort("Список охранников не пришёл. Попробуй ещё раз.")
+            end
+        elseif st == "hidewait" then
+            local g = RH_GDATA.byId[job.gid]
+            if g and not g.spawned and RH_GDATA.rev ~= S.revHide then
+                job.hiding = false
+                rhGuardOpenMenu()
+            elseif now - S.at >= 4 then
+                rhGuardAbort("Охранник не спрятался. Спрячь его в меню охранника и попробуй снова.")
+            end
+        elseif st == "infoclose" then
+            if now >= S.at then
+                rhHandCloseInventory()
+                rhGuardInfoFinish(not job.auto and "Информация об охраннике загружена." or nil)
+            end
+        elseif st == "rentwait" then
+            if now - S.at >= 4 then
+                rhHandCloseInventory()
+                rhGuardInfoFinish(not job.auto and "Срок аренды не получен, смотри config\\guard_rent_debug.txt" or nil)
+            end
+        elseif st == "rentclose" then
+            if now >= S.at then
+                rhHandCloseInventory()
+                rhGuardInfoFinish(not job.auto and "Срок аренды обновлён." or nil)
+            end
+        elseif RH_GR_TIMEOUT[st] then
+            if now - S.at >= 5 then rhGuardAbort(RH_GR_TIMEOUT[st]) end
+        elseif st == "await" then
+            if now - S.at >= 61 then
+                rhGuardFinish(tostring(S.nick or job.nick) .. " не принял предложение за 60 секунд или отказался. Охранник не сдан, его можно сдать снова.", false)
+            end
+        elseif st == "accepted" then
+            if now - S.at >= 3 then rhGuardDone() end
+        elseif st == "cancel" then
+            if now >= S.till then
+                rhHandCloseInventory()
+                rhGuardFinish(S.why, false)
+            end
+        end
+    end)
+    if not ok then
+        print("ArzFinanceHub: rhGuardTick error: " .. tostring(err))
+        S.st, S.job, S.reply = "idle", nil, nil
+        RH_HR.status, RH_HR.ok, RH_HR.statusAt = "Ошибка сдачи охранника, подробности в moonloader.log", false, os.clock()
+    end
+end
+
+function rhGuardOnDialog(id, title, text)
+    local S = RH_GR
+    local st, job = S.st, S.job
+    if st == "idle" or not job or job.refresh then return false end
+    if job.rentinfo then return rhGuardRentDialog(id, title, text) end
+    if st == "infowait" then return rhGuardInfoDialog(id, title, text) end
+    local clean = rhGuardClean(text)
+    local ct = rhGuardTrim(rhGuardClean(title))
+    local isRent = ct:find("Аренда охранника", 1, true) ~= nil
+    local hasRent = clean:find("Сдать охранника в аренду", 1, true) ~= nil
+    local hasHide = clean:find("Спрятать", 1, true) ~= nil
+    local isMenu = not isRent and (hasRent or (hasHide and ct == job.name))
+    local function reply(button, list, input)
+        S.reply = {id = id, button = button, list = list or 0, input = input or "", at = os.clock() + 0.2}
+    end
+    local function back(why)
+        reply(0)
+        rhGuardAbort(why)
+        return true
+    end
+    if st == "cancel" then
+        if isRent or isMenu then reply(0) return true end
+        return false
+    end
+    if st == "result" or st == "await" or st == "accepted" or st == "hidewait" then return false end
+    if not isRent and not isMenu then
+        if st == "menu" or st == "hide" or st == "target" or st == "hours" or st == "price" or st == "confirm" then
+            rhGuardAbort("Сдача остановлена: открылось окно «" .. ct .. "». Проверь, что в нём написано.")
+        end
+        return false
+    end
+    local now = os.clock()
+    if isMenu then
+        if job.info then
+            local infoRow, infoLine = rhGuardMenuRow(clean, "Информация об охраннике")
+            if not infoRow then return back("В меню охранника нет пункта «Информация об охраннике».") end
+            S.st, S.at = "infowait", now
+            reply(1, infoRow, infoLine)
+            return true
+        end
+        if st ~= "menu" and st ~= "hide" then return back("Окна аренды открылись не по порядку.") end
+        local hideRow, hideLine = rhGuardMenuRow(clean, "Спрятать")
+        local rentRow, rentLine = rhGuardMenuRow(clean, "Сдать охранника в аренду")
+        if st == "hide" or (hideRow and not rentRow) then
+            if not hideRow then
+                return back("Охранник призван, а пункта «Спрятать» в его меню нет. Спрячь его вручную и попробуй снова.")
+            end
+            rhGuardStatus("Охранник призван: прячу его, иначе сервер не даст его сдать...")
+            S.st, S.at, S.revHide = "hidewait", now, RH_GDATA.rev
+            reply(1, hideRow, hideLine)
+            return true
+        end
+        if not rentRow then
+            return back("В меню охранника нет пункта «Сдать охранника в аренду». Сдай его вручную.")
+        end
+        S.st, S.at = "target", now
+        reply(1, rentRow, rentLine)
+        return true
+    end
+    if st == "target" then
+        if not clean:find("Введите ID игрока", 1, true) then
+            return back("Охранник не сдан: открылось незнакомое окно аренды.")
+        end
+        S.st, S.at = "hours", now
+        reply(1, 0, tostring(job.pid))
+        return true
+    elseif st == "hours" then
+        if clean:find("кол-во часов", 1, true) then
+            local a, b = clean:match("от%s*(%d+)%s*до%s*(%d+)")
+            a, b = tonumber(a), tonumber(b)
+            if a and b and a <= b and (job.hours < a or job.hours > b) then
+                return back("Охранник не сдан: срок должен быть от " .. a .. " до " .. b .. " часов.")
+            end
+            S.st, S.at = "price", now
+            reply(1, 0, tostring(job.hours))
+            return true
+        elseif clean:find("Введите ID игрока", 1, true) then
+            return back("Охранник не сдан: сервер не принял игрока с ID " .. job.pid .. ". Проверь, что он в игре и стоит рядом.")
+        end
+        return back("Охранник не сдан: открылось незнакомое окно аренды.")
+    elseif st == "price" then
+        if not clean:find("сумму за 1 час аренды охранника", 1, true) then
+            return back("Охранник не сдан: сервер не принял срок аренды.")
+        end
+        local lo, hi = rhGuardLimits(clean)
+        if lo then RH_GDATA.pmin, RH_GDATA.pmax = lo, hi end
+        if lo and (job.price < lo or job.price > hi) then
+            return back("Охранник не сдан: цена за час должна быть от " .. formatNumber(lo) .. " до " .. formatNumber(hi) .. ".")
+        end
+        S.st, S.at = "confirm", now
+        reply(1, 0, tostring(job.price))
+        return true
+    elseif st == "confirm" then
+        if not clean:find("действительно хотите предложить", 1, true) then
+            return back("Охранник не сдан: сервер не принял цену за час.")
+        end
+        local nick, pid
+        local seg = clean:match("предложить%s+([^\n]*)")
+        if seg then
+            local pos = 1
+            while true do
+                local s, e, num = seg:find("%[(%d+)%]", pos)
+                if not s then break end
+                local before = seg:sub(1, s - 1)
+                if before ~= "" and not before:match("^%[%d+%]$") then
+                    if not pid or tonumber(num) == job.pid then nick, pid = before, num end
+                    if tonumber(num) == job.pid then break end
+                end
+                pos = e + 1
+            end
+        end
+        if nick then nick = rhGuardTrim((nick:gsub("^%[%d+%]%s*", ""))) end
+        local hours = tonumber(clean:match("срок аренды:%s*(%d+)"))
+        local totalText = clean:match("стоимость аренды:%s*([^\n]*)")
+        local digits = totalText and totalText:match("(%d[%d%.]*)")
+        local total = digits and tonumber((digits:gsub("%.", ""))) or nil
+        local problem
+        if not nick then
+            problem = "окно подтверждения не удалось прочитать"
+        elseif tonumber(pid) ~= job.pid then
+            problem = "в окне другой игрок (" .. nick .. "[" .. tostring(pid) .. "])"
+        elseif hours and hours ~= job.hours then
+            problem = "в окне другой срок (" .. hours .. " ч)"
+        elseif total and total ~= job.hours * job.price then
+            problem = "в окне другая сумма (" .. formatNumber(total) .. "$)"
+        end
+        if problem then
+            return back("Охранник не сдан: " .. problem .. ". Предложение не отправлено.")
+        end
+        S.nick = nick
+        S.st, S.at = "result", now
+        reply(1, 0, "")
+        return true
+    end
+    return back("Охранник не сдан: окна аренды открылись не по порядку.")
+end
+
+function rhGuardOnServer(text)
+    local S = RH_GR
+    local st, job = S.st, S.job
+    if st == "idle" or st == "cancel" or not job or job.refresh then return end
+    local t = text:gsub("{%x%x%x%x%x%x}", "")
+    t = t:gsub("%s+", " ")
+    t = rhGuardTrim(t)
+    if t:sub(1, 1) ~= "[" then return end
+    local now = os.clock()
+    if st == "result" then
+        local nick = t:match("Вы успешно отправили предложение игроку%s+%[%d+%]([%w_]+)") or t:match("Вы успешно отправили предложение игроку ([%w_]+)")
+        if nick then
+            S.nick = nick
+            S.st, S.at, S.closeAt = "await", now, now + 0.8
+            rhGuardStatus("Предложение отправлено, жду ответа игрока (60 сек).")
+            return
+        end
+    end
+    if t:find("^%[Ошибка%]") and st ~= "await" and st ~= "accepted" then
+        local raw = t:gsub("^%[Ошибка%]%s*", "")
+        local known
+        if t:find("необходимо его спрятать", 1, true) then
+            known = "охранник призван. Спрячь его в меню охранника и попробуй снова."
+        elseif t:find("нет 10 единиц любой еды", 1, true) then
+            known = "в инвентаре охранника должно быть не меньше 10 единиц еды и ничего, кроме еды. Положи ему еду, забери остальное и попробуй снова."
+        end
+        local recent = S.sentAt and now - S.sentAt <= 2.5
+        if known or recent then
+            rhGuardAbort("Охранник не сдан: " .. (known or raw))
+        end
+        return
+    end
+    if st == "await" then
+        local who = t:match("Предложение по аренде охранника было успешно принято игроком%s+%[%d+%]([%w_]+)") or t:match("Предложение по аренде охранника было успешно принято игроком ([%w_]+)")
+        if who and (not S.nick or who == S.nick) then
+            S.nick = who
+            S.st, S.at = "accepted", now
+        end
+    elseif st == "accepted" then
+        if t:find("Вы успешно сдали охранника", 1, true) then rhGuardDone() end
+    end
+end
+
+RH_GAUTOINFO = true
+RH_GI = RH_GI or {cache = {}, tried = {}, want = 0, nextAt = 0, loaded = false}
+RH_GI.file = configDir .. "guard_info.json"
+RH_GI.dbg = configDir .. "guard_info_debug.txt"
+
+function rhGuardInfoSave()
+    local out = {}
+    for id, v in pairs(RH_GI.cache) do
+        local lines = {}
+        for _, ln in ipairs(v.lines) do
+            local runs = {}
+            for _, r in ipairs(ln) do runs[#runs + 1] = {t = r.t, c = string.format("%08X", r.c)} end
+            lines[#lines + 1] = runs
+        end
+        out[tostring(id)] = {lines = lines, item = v.item, at = v.at}
+    end
+    local f = io.open(RH_GI.file, "w")
+    if f then f:write(encodeJson({who = rhInvWho(), guards = out})); f:close() end
+end
+
+function rhGuardInfoLoad()
+    if RH_GI.loaded then return end
+    local who = rhInvWho()
+    if not who then return end
+    RH_GI.loaded = true
+    local f = io.open(RH_GI.file, "r")
+    if not f then return end
+    local s = f:read("*a")
+    f:close()
+    local ok, d = pcall(decodeJson, s)
+    if not ok or type(d) ~= "table" or d.who ~= who or type(d.guards) ~= "table" then return end
+    for k, v in pairs(d.guards) do
+        local id = tonumber(k)
+        if id and type(v) == "table" and type(v.lines) == "table" then
+            local lines = {}
+            for _, ln in ipairs(v.lines) do
+                local runs = {}
+                for _, r in ipairs(ln) do
+                    runs[#runs + 1] = {t = tostring(r.t), c = tonumber(tostring(r.c), 16) or 0xFFE6E6E6}
+                end
+                lines[#lines + 1] = runs
+            end
+            RH_GI.cache[id] = {lines = lines, item = tonumber(v.item), at = tonumber(v.at) or 0}
+        end
+    end
+end
+
+function rhGuardNorm(s)
+    s = tostring(s or "")
+    s = s:gsub("{%x%x%x%x%x%x}", "")
+    s = s:gsub(":u%x+:", "")
+    s = s:gsub("[\171\187\"'`]", " ")
+    s = s:gsub("%s+", " ")
+    s = s:gsub("^ ", "")
+    s = s:gsub(" $", "")
+    return cp1251Lower(s)
+end
+
+function rhGuardOrigin(clean)
+    local lines = {}
+    for ln in (clean .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = ln end
+    for i, ln in ipairs(lines) do
+        if cp1251Lower(ln):find("происхожд", 1, true) then
+            local v = ln:match(":%s*(.-)%s*$")
+            if not v or v == "" then v = lines[i + 1] or "" end
+            v = rhGuardTrim(v)
+            if v ~= "" then return v end
+        end
+    end
+    return nil
+end
+
+function rhGuardFindItem(origin)
+    local key = rhGuardNorm(origin)
+    if key == "" then return nil end
+    local exact, best, bestLen
+    for sid, name in pairs(itemsDB) do
+        local id = tonumber(sid)
+        local nk = rhGuardNorm(name)
+        if nk == key then
+            if not exact or id < exact then exact = id end
+        elseif #nk >= 4 and key:find(nk, 1, true) then
+            if not bestLen or #nk > bestLen or (#nk == bestLen and id < best) then best, bestLen = id, #nk end
+        end
+    end
+    return exact or best
+end
+
+function rhGuardInfoFinish(text)
+    RH_GR.st, RH_GR.job, RH_GR.reply, RH_GR.closeAt = "idle", nil, nil, nil
+    if text then RH_HR.status, RH_HR.ok, RH_HR.statusAt = text, true, os.clock() end
+end
+
+function rhGuardInfoDialog(id, title, text)
+    local S = RH_GR
+    local job = S.job
+    local now = os.clock()
+    local clean = rhGuardClean(text)
+    clean = clean:gsub(":u%x+:", "")
+    local f = io.open(RH_GI.dbg, "w")
+    if f then
+        f:write("title: " .. tostring(title) .. "\n---\n" .. tostring(text) .. "\n---\n")
+        f:close()
+    end
+    if clean:find("Сдать охранника в аренду", 1, true) then
+        S.reply = {id = id, button = 0, list = 0, input = "", at = now + 0.2}
+        rhGuardAbort("Информация об охраннике не открылась отдельным окном (смотри config\\guard_info_debug.txt).")
+        return true
+    end
+    local body = (text or ""):gsub("\r", "")
+    local lines = {}
+    for line in (body .. "\n"):gmatch("(.-)\n") do
+        local plain = line:gsub("{%x%x%x%x%x%x}", "")
+        line = line:gsub("\t", " "):gsub(":u%x+:", ""):gsub(":%l+:", "")
+        if plain:match("%S") then
+            if not line:match("^%s*{%x%x%x%x%x%x}") then line = "{E6E6E6}" .. line end
+            lines[#lines + 1] = line
+        end
+    end
+    local parsed = rhInfoParse(u8(table.concat(lines, "\n")))
+    local origin = rhGuardOrigin(clean)
+    local item = origin and rhGuardFindItem(origin) or nil
+    local f2 = io.open(RH_GI.dbg, "a")
+    if f2 then
+        f2:write("origin: " .. tostring(origin) .. "\nitem: " .. tostring(item) .. "\n")
+        f2:close()
+    end
+    RH_GI.cache[job.gid] = {lines = parsed, item = item, at = os.time()}
+    pcall(rhGuardInfoSave)
+    S.reply = {id = id, button = 0, list = 0, input = "", at = now + 0.2}
+    S.st, S.at = "infoclose", now + 0.6
+    return true
+end
+
+function rhGuardShowRent(gid, auto)
+    if rhHandBusy() or RH_SET.active then return false end
+    local g = RH_GDATA.byId[gid]
+    if not g or (g.rent or 0) == 0 then return false end
+    if rhGuardBegin({rentinfo = true, gid = gid, name = g.name, auto = auto}) then
+        if not auto then rhGuardStatus("Узнаю срок аренды охранника «" .. g.name .. "»...") end
+        return true
+    end
+    return false
+end
+
+function rhGuardShowInfo(gid, auto)
+    if rhHandBusy() or RH_SET.active then return false end
+    local g = RH_GDATA.byId[gid]
+    if not g or (g.rent or 0) ~= 0 then return false end
+    if rhGuardBegin({info = true, gid = gid, name = g.name, auto = auto}) then
+        if not auto then rhGuardStatus("Загружаю информацию об охраннике «" .. g.name .. "»...") end
+        return true
+    end
+    return false
+end
+
+function rhGuardInfoPump()
+    if not RH_GAUTOINFO then return end
+    local now = os.clock()
+    if now - RH_GI.want > 1 or now < RH_GI.nextAt then return end
+    if rhHandBusy() or RH_SET.active or scanState.active or (RH_INV and RH_INV.sync) then return end
+    if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() or sampIsDialogActive() then return end
+    for _, g in ipairs(RH_GDATA.list) do
+        if (g.rent or 0) == 0 and not RH_GI.cache[g.id] and not RH_GI.tried[g.id] then
+            RH_GI.tried[g.id] = true
+            RH_GI.nextAt = now + 1
+            rhGuardShowInfo(g.id, true)
+            return
+        elseif (g.rent or 0) ~= 0 and not RH_GRENT[g.id] and not RH_GRTRIED[g.id] then
+            RH_GRTRIED[g.id] = true
+            RH_GI.nextAt = now + 1
+            rhGuardShowRent(g.id, true)
+            return
+        end
+    end
+end
+
+function rhGuardInfoTip(g)
+    local C = PD.C
+    local inf = RH_GI.cache[g.id]
+    local job = RH_GR.job
+    local loading = RH_GR.st ~= "idle" and job and job.info and job.gid == g.id
+    rhTipBegin()
+    imgui.Text(u8((g.name ~= "" and g.name or ("Охранник #" .. g.id)) .. (g.level and (" (ур. " .. g.level .. ")") or "")))
+    local ru = RH_GRENT[g.id]
+    if ru and (g.rent or 0) ~= 0 then
+        imgui.TextColored(C.mute, u8("Освободится " .. os.date("%d.%m в %H:%M", ru) .. " (" .. rhRentLeft(ru) .. ")"))
+    end
+    if inf and #inf.lines > 0 then
+        imgui.Separator()
+        for _, line in ipairs(inf.lines) do
+            for j, run in ipairs(line) do
+                if j > 1 then imgui.SameLine() end
+                imgui.TextColored(run.c, run.t)
+            end
+        end
+    end
+    imgui.Separator()
+    if loading then
+        imgui.TextColored(C.mute, u8("Загружаю информацию..."))
+    else
+        imgui.TextColored(C.mute, u8((g.rent or 0) ~= 0 and "Alt + ПКМ: обновить срок аренды" or (inf and "Alt + ПКМ: обновить информацию" or "Alt + ПКМ: показать информацию")))
+    end
+    rhTipEnd()
+end
+
+function rhGuardListDraw(cdl, rowW, ACC, U, locked)
+    local P, C = imgui.ImVec2, PD.C
+    local G = RH_GDATA
+    pcall(rhGuardInfoLoad)
+    RH_GI.want = os.clock()
+    if #G.list == 0 then
+        cdl:AddText(imgui.GetCursorScreenPos(), C.mute, u8(G.at and "Охранников нет" or "Список не загружен, нажми «Обновить»"))
+        return
+    end
+    for _, g in ipairs(G.list) do
+        local p = imgui.GetCursorScreenPos()
+        local rented = (g.rent or 0) ~= 0
+        if imgui.InvisibleButton("##hr_g" .. g.id, P(rowW, 36)) and not locked and not rented then
+            U.gsel = g.id
+        end
+        local hov = imgui.IsItemHovered()
+        local on = U.gsel == g.id
+        if (on or hov) and not rented then
+            cdl:AddRectFilled(p, P(p.x + rowW, p.y + 36), rhAlpha(ACC, on and 0.20 or 0.08), 8)
+        end
+        local right = p.x + rowW - 10
+        local function pill(label, col)
+            label = u8(label)
+            local pw = imgui.CalcTextSize(label).x + 14
+            right = right - pw
+            cdl:AddRectFilled(P(right, p.y + 8), P(right + pw, p.y + 28), rhAlpha(col, 0.18), 6)
+            cdl:AddText(P(right + 7, p.y + 11), col, label)
+            right = right - 6
+        end
+        if rented then
+            local ru = RH_GRENT[g.id]
+            if ru and ru > os.time() then
+                pill("в аренде " .. rhRentLeft(ru), 0xFF3D8AFF)
+            else
+                pill(g.rentText == "Арендован" and "в аренде" or "арендован", 0xFF3D8AFF)
+            end
+        elseif g.spawned then
+            pill("призван", ACC)
+        end
+        local label = (g.name ~= "" and g.name or ("Охранник #" .. g.id)) .. (g.level and (" (ур. " .. g.level .. ")") or "")
+        local gi = RH_GI.cache[g.id]
+        cdl:AddRectFilled(P(p.x + 4, p.y + 4), P(p.x + 32, p.y + 32), rhAlpha(0xFFFFFFFF, 0.05), 7)
+        local drawn = false
+        if gi and gi.item then
+            local okd, dr = pcall(RHICON.draw, cdl, gi.item, p.x + 6, p.y + 6, 24, rented and 0x88FFFFFF or 0xFFFFFFFF)
+            drawn = okd and dr
+        end
+        if not drawn then cdl:AddText(P(p.x + 12, p.y + 10), C.mute, (rawget(fa, "ICON_SHIELD") or fa.ICON_STAR)) end
+        if hov then
+            rhGuardInfoTip(g)
+            if imgui.IsMouseClicked(1) and isKeyDown(0x12) and not locked then
+                if rented then rhGuardShowRent(g.id) else rhGuardShowInfo(g.id) end
+            end
+        end
+        cdl:AddText(P(p.x + 42, p.y + 11), rented and 0xFF9A9A9A or 0xFFE0E0E0, rhFitText(u8(label), right - p.x - 50))
+    end
+end
+
+function rhScanWatchdog()
+    if not scanState.active then
+        scanState.since = nil
+        return
+    end
+    scanState.since = scanState.since or os.clock()
+    if os.clock() - scanState.since < 30 then return end
+    local stuckAt = tostring(scanState.statusText)
+    scanState.active, scanState.scanning, scanState.waitForInventory = false, false, false
+    scanState.isTalonScan, scanState.isStockScan = false, false
+    scanState.since, scanState.statusText = nil, "Ошибка: таймаут"
+    scanSlots = {}
+    sampAddChatMessage(SCRIPT_PREFIX .. "Сканирование зависло и сброшено. Этап: " .. stuckAt, SCRIPT_COLOR)
+end
+
+function rhHandSay(text, ok)
+    RH_HR.status, RH_HR.ok, RH_HR.statusAt = text, ok, os.clock()
+    sampAddChatMessage(SCRIPT_PREFIX .. text, SCRIPT_COLOR)
+end
+
+function rhHandEval(code)
+    local bs = raknetNewBitStream()
+    raknetBitStreamWriteInt8(bs, 17)
+    raknetBitStreamWriteInt32(bs, 0)
+    raknetBitStreamWriteInt16(bs, #code)
+    raknetBitStreamWriteInt8(bs, 0)
+    raknetBitStreamWriteString(bs, code)
+    raknetEmulPacketReceiveBitStream(220, bs)
+    raknetDeleteBitStream(bs)
+end
+
+function rhHandCloseInventory()
+    local name = "inventoryClose"
+    local bs = raknetNewBitStream()
+    raknetBitStreamWriteInt8(bs, 220)
+    raknetBitStreamWriteInt8(bs, 18)
+    raknetBitStreamWriteInt16(bs, #name)
+    raknetBitStreamWriteString(bs, name)
+    raknetBitStreamWriteInt32(bs, 0)
+    raknetSendBitStreamEx(bs, 1, 9, 0)
+    raknetDeleteBitStream(bs)
+end
+
+function rhHandClick(itemId, index)
+    rhHandEval(string.format([[(() => {
+        const seq = (window.__rhHandSeq || 0) + 1;
+        window.__rhHandSeq = seq;
+        const img = document.querySelectorAll('img[alt="ID:%d"]')[%d];
+        const item = img && img.closest('.inventory-item');
+        if (!item) return;
+        item.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2}));
+        let n = 0;
+        const timer = setInterval(() => {
+            if (window.__rhHandSeq !== seq || ++n > 60) { clearInterval(timer); return; }
+            for (const label of document.querySelectorAll('.inventory-button--context .inventory-button__text')) {
+                if ((label.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase().includes('СДАТЬ В АРЕНДУ')) {
+                    (label.closest('.inventory-button') || label).click();
+                    clearInterval(timer);
+                    return;
+                }
+            }
+        }, 20);
+    })();]], itemId, index))
+end
+
+RH_INFO = RH_INFO or {cache = {}, pending = nil}
+RH_INFO.file = configDir .. "item_info.json"
+RH_INFO.loaded = RH_INFO.loaded or false
+
+function rhInfoSave()
+    local out = {}
+    for key, v in pairs(RH_INFO.cache) do
+        local lines = {}
+        for _, ln in ipairs(v.lines) do
+            local runs = {}
+            for _, r in ipairs(ln) do runs[#runs + 1] = {t = r.t, c = string.format("%08X", r.c)} end
+            lines[#lines + 1] = runs
+        end
+        out[tostring(key)] = {lines = lines, at = v.at}
+    end
+    local f = io.open(RH_INFO.file, "w")
+    if f then f:write(encodeJson({who = rhInvWho(), items = out})); f:close() end
+end
+
+function rhInfoLoad()
+    if RH_INFO.loaded then return end
+    local who = rhInvWho()
+    if not who then return end
+    RH_INFO.loaded = true
+    local f = io.open(RH_INFO.file, "r")
+    if not f then return end
+    local s = f:read("*a")
+    f:close()
+    local ok, d = pcall(decodeJson, s)
+    if not ok or type(d) ~= "table" or d.who ~= who or type(d.items) ~= "table" then return end
+    local now = os.time()
+    for k, v in pairs(d.items) do
+        local at = type(v) == "table" and tonumber(v.at) or 0
+        if type(v) == "table" and type(v.lines) == "table" and now - at <= 30 * 86400 then
+            local key = k:match("^%d+$") and tonumber(k) or k
+            if RH_INFO.cache[key] == nil then
+                local lines = {}
+                for _, ln in ipairs(v.lines) do
+                    local runs = {}
+                    for _, r in ipairs(ln) do
+                        runs[#runs + 1] = {t = tostring(r.t), c = tonumber(tostring(r.c), 16) or 0xFFE6E6E6}
+                    end
+                    lines[#lines + 1] = runs
+                end
+                RH_INFO.cache[key] = {lines = lines, at = at, old = true}
+            end
+        end
+    end
+end
+
+function rhInfoParse(dec)
+    local lines = {}
+    for line in (dec .. "\n"):gmatch("(.-)\n") do
+        local runs = {}
+        for hex, t in line:gmatch("{(%x%x%x%x%x%x)}([^{]*)") do
+            t = t:gsub("^%s+", ""):gsub("%s+$", "")
+            if t ~= "" then
+                local r, g, b = tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16)
+                if r + g + b < 180 then r, g, b = 230, 230, 230 end
+                runs[#runs + 1] = {t = t, c = 0xFF000000 + b * 65536 + g * 256 + r}
+            end
+        end
+        if #runs > 0 then lines[#lines + 1] = runs end
+    end
+    return lines
+end
+
+function rhInfoOnEmit(text)
+    local id = RH_INFO.pending
+    if not id then return true end
+    local enc = text:match("rhItemInfo[^%w%%]*([%w%%%-_%.!~%*'%(%)]*)") or ""
+    local dec = enc:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+    local lines = rhInfoParse(dec)
+    if #lines > 0 then
+        RH_INFO.cache[id] = {lines = lines, at = os.time()}
+        RH_INFO.pending = nil
+    end
+    return true
+end
+
+RH_INFO_DBG = configDir .. "info_debug.txt"
+function rhInfoDbgWrite(s)
+    local f = io.open(RH_INFO_DBG, "a")
+    if f then f:write(s, "\n"); f:close() end
+end
+function rhInfoDbgStart(itemId)
+    local f = io.open(RH_INFO_DBG, "w")
+    if f then
+        f:write("=== info debug " .. os.date("%d.%m.%Y %H:%M:%S") .. " item=" .. tostring(itemId) .. "\n")
+        f:close()
+    end
+    for slot, e in pairs(RH_INV.items) do
+        if e.item == itemId then
+            rhInfoDbgWrite("slot " .. slot .. " amount=" .. tostring(e.amount) .. " text=" .. tostring(e.text) .. " time=" .. tostring(e.time))
+            for k, v in pairs(RH_INV.raw or {}) do
+                if k:find(":" .. slot .. "$") then rhInfoDbgWrite("RAW " .. k .. " = " .. v) end
+            end
+        end
+    end
+end
+function rhInfoDbgIn(text)
+    if not RH_INFO.pending then return end
+    rhInfoDbgWrite("IN  [" .. #text .. "] " .. text:sub(1, 6000))
+end
+function rhInfoDbgOut(text)
+    rhInfoDbgWrite("OUT [" .. #text .. "] " .. text:sub(1, 2000))
+end
+
+function rhSendCefEvent(str)
+    local bs = raknetNewBitStream()
+    raknetBitStreamWriteInt8(bs, 220)
+    raknetBitStreamWriteInt8(bs, 18)
+    raknetBitStreamWriteInt16(bs, #str)
+    raknetBitStreamWriteString(bs, str)
+    raknetBitStreamWriteInt32(bs, 0)
+    raknetSendBitStreamEx(bs, 1, 9, 0)
+    raknetDeleteBitStream(bs)
+end
+
+function rhInfoOnDialog(id, title, text)
+    local want = RH_INFO.pending
+    if not want or not RH_INFO.sent then return false end
+    pcall(rhInfoDbgWrite, "DIALOG id=" .. tostring(id) .. " title=" .. tostring(title) .. " text=" .. tostring(text))
+    local tl = cp1251Lower(title or "")
+    if not (tl:find("информаци", 1, true) or tl:find("предмет", 1, true)) then return false end
+    local body = (text or ""):gsub("\r", "")
+    local lines = {}
+    for line in (body .. "\n"):gmatch("(.-)\n") do
+        local plain = line:gsub("{%x%x%x%x%x%x}", "")
+        line = line:gsub("\t", " "):gsub(":u%x+:", ""):gsub(":%l+:", "")
+        if plain:match("%S")
+            and not plain:find("Подробнее о системе", 1, true)
+            and not plain:find("вы можете узнать в", 1, true) then
+            if not line:match("^%s*{%x%x%x%x%x%x}") then line = "{E6E6E6}" .. line end
+            lines[#lines + 1] = line
+        end
+    end
+    local parsed = rhInfoParse(u8(table.concat(lines, "\n")))
+    if #parsed == 0 then return false end
+    RH_INFO.cache[want] = {lines = parsed, at = os.time()}
+    pcall(rhInfoSave)
+    RH_INFO.pending = nil
+    lua_thread.create(function()
+        local t0 = os.clock()
+        while not sampIsDialogActive() and os.clock() - t0 < 1 do wait(0) end
+        sampCloseCurrentDialogWithButton(0)
+    end)
+    return false
+end
+
+function rhInfoKey(itemId, slot)
+    if slot then return slot .. ":" .. itemId end
+    return itemId
+end
+
+function rhHandShowInfo(itemId, wantSlot)
+    local function no(text) rhHandSay(text, false) end
+    if RH_INFO.pending or rhHandBusy() or RH_SET.active then return end
+    if scanState.active or (RH_INV and RH_INV.sync) then return no("Подожди: идёт сканирование инвентаря.") end
+    if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() then return no("Сначала зайди в игру.") end
+    if sampIsDialogActive() then return no("Закрой открытый диалог и повтори.") end
+    local slot
+    local we = wantSlot and RH_INV.items[wantSlot]
+    if we and we.item == itemId then
+        slot = wantSlot
+    elseif not wantSlot then
+        for s, e in pairs(RH_INV.items) do
+            if e.item == itemId and (not slot or s < slot) then slot = s end
+        end
+    end
+    if not slot then return no("Предмета «" .. rhItemName(itemId) .. "» нет в инвентаре, нажми «Обновить».") end
+    local key = rhInfoKey(itemId, wantSlot)
+    RH_INFO.pending, RH_INFO.sent = key, false
+    pcall(rhInfoDbgStart, itemId)
+    lua_thread.create(function()
+        sampSendChat("/invent")
+        wait(1500)
+        RH_INFO.sent = true
+        rhSendCefEvent(string.format('rightClickOnBlock|{"slot": %d, "type": 1}', slot))
+        wait(300)
+        rhSendCefEvent(string.format('clickOnButton|{"type": 1,"slot": %d, "action": 16}', slot))
+        local t0 = os.clock()
+        while RH_INFO.pending == key and os.clock() - t0 < 6 do wait(100) end
+        if RH_INFO.pending == key then
+            RH_INFO.pending = nil
+            rhHandSay("Не удалось получить информацию о предмете (подробности в config\\info_debug.txt).", false)
+        end
+        wait(300)
+        rhHandCloseInventory()
+    end)
+end
+
+function rhHandShowInfoOld(itemId)
+    local function no(text) rhHandSay(text, false) end
+    if RH_INFO.pending or rhHandBusy() or RH_SET.active then return end
+    if scanState.active or (RH_INV and RH_INV.sync) then return no("Подожди: идёт сканирование инвентаря.") end
+    if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() then return no("Сначала зайди в игру.") end
+    if sampIsDialogActive() then return no("Закрой открытый диалог и повтори.") end
+    local has = false
+    for _, e in pairs(RH_INV.items) do
+        if e.item == itemId then has = true; break end
+    end
+    if not has then return no("Предмета «" .. rhItemName(itemId) .. "» нет в инвентаре, нажми «Обновить».") end
+    RH_INFO.pending = itemId
+    pcall(rhInfoDbgStart, itemId)
+    lua_thread.create(function()
+        sampSendChat("/invent")
+        wait(1500)
+        rhHandEval(string.format([=[(() => {
+            const T = 'ИНФОРМАЦИЯ О ПРЕДМЕТЕ';
+            const seq = (window.__rhHandSeq || 0) + 1;
+            window.__rhHandSeq = seq;
+            const img = document.querySelectorAll('img[alt="ID:%d"]')[0];
+            const item = img && img.closest('.inventory-item');
+            if (!item) return;
+            item.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2}));
+            let n = 0, stage = 0, seenAt = 0;
+            const timer = setInterval(() => {
+                if (window.__rhHandSeq !== seq || ++n > 120) { clearInterval(timer); return; }
+                if (stage === 0) {
+                    for (const label of document.querySelectorAll('.inventory-button--context .inventory-button__text')) {
+                        if ((label.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase().includes('ИНФОРМАЦИЯ')) {
+                            (label.closest('.inventory-button') || label).click();
+                            stage = 1;
+                            return;
+                        }
+                    }
+                    return;
+                }
+                let title = null;
+                const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                let nd;
+                while ((nd = tw.nextNode())) {
+                    if ((nd.nodeValue || '').toUpperCase().includes(T)) { title = nd.parentElement; break; }
+                }
+                if (!title) return;
+                if (!seenAt) { seenAt = n; return; }
+                if (n - seenAt < 4) return;
+                clearInterval(timer);
+                let box = title;
+                const tl = (title.innerText || '').trim().length;
+                while (box.parentElement && box.parentElement !== document.body && (box.innerText || '').trim().length <= tl + 3) box = box.parentElement;
+                if ((box.innerText || '').length > 2500) return;
+                const lines = [];
+                let cur = null, lastTop = -1e9, x;
+                const w2 = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+                while ((x = w2.nextNode())) {
+                    const s = (x.nodeValue || '').replace(/[\u{10000}-\u{10FFFF}\u2190-\u2BFF\uFE0F]/gu, '').replace(/\s+/g, ' ');
+                    const u = s.trim().toUpperCase();
+                    if (!u || u === T || u === 'ПЕРЕНОСЫ' || u === 'ВЫХОД' || u === 'ЗАКРЫТЬ' || u === 'ESC') continue;
+                    const p = x.parentElement;
+                    if (!p) continue;
+                    const bt = p.closest('button, [class*="button"]');
+                    if (bt && bt !== box && box.contains(bt)) continue;
+                    const rg = document.createRange();
+                    rg.selectNodeContents(x);
+                    const top = rg.getBoundingClientRect().top;
+                    const m = (getComputedStyle(p).color || '').match(/\d+/g) || [230, 230, 230];
+                    const hex = [0, 1, 2].map(k => ('0' + (+m[k]).toString(16)).slice(-2)).join('');
+                    if (!cur || Math.abs(top - lastTop) > 5) { cur = []; lines.push(cur); }
+                    lastTop = top;
+                    const last = cur[cur.length - 1];
+                    if (last && last.h === hex) last.t += s; else cur.push({h: hex, t: s});
+                }
+                const out = lines.map(l => l.map(r => '{' + r.h + '}' + r.t).join('')).join('\n');
+                try { cef.emit('rhItemInfo', encodeURIComponent(out)); } catch (e) {}
+            }, 50);
+        })();]=], itemId))
+        local t0 = os.clock()
+        while RH_INFO.pending == itemId and os.clock() - t0 < 7 do wait(100) end
+        if RH_INFO.pending == itemId then
+            RH_INFO.pending = nil
+            rhHandSay("Не удалось получить информацию о предмете. Окно игры осталось открытым в инвентаре.", false)
+        else
+            wait(300)
+            rhHandCloseInventory()
+        end
+    end)
+end
+
+function rhItemInfoTip(itemId, extra, slot)
+    local C = PD.C
+    pcall(rhInfoLoad)
+    local key = rhInfoKey(itemId, slot)
+    local inf = RH_INFO.cache[key]
+    rhTipBegin()
+    imgui.Text(u8(rhItemName(itemId)))
+    if inf then
+        imgui.Separator()
+        for _, line in ipairs(inf.lines) do
+            for j, run in ipairs(line) do
+                if j > 1 then imgui.SameLine() end
+                imgui.TextColored(run.c, run.t)
+            end
+        end
+    end
+    imgui.Separator()
+    if RH_INFO.pending == key then
+        imgui.TextColored(C.mute, u8("Загружаю информацию..."))
+    else
+        if inf and inf.old then
+            imgui.TextColored(0xFF3D8AFF, u8("Сохранено ранее, могло устареть"))
+        end
+        imgui.TextColored(C.mute, u8(inf and "Alt + ПКМ: обновить информацию" or "Alt + ПКМ: показать информацию"))
+    end
+    if extra then imgui.TextColored(C.mute, u8(extra)) end
+    rhTipEnd()
+end
+
+function rhHandFinish(text, ok)
+    RH_HR.st, RH_HR.job, RH_HR.reply = "idle", nil, nil
+    if RH_HR.resync then
+        RH_HR.resync = nil
+        pcall(rhHandHeal)
+    end
+    rhHandSay(text, ok)
+    if RH_SET.active then rhSetJobDone(ok) end
+end
+
+function rhHandAbort(text)
+    if RH_HR.st == "idle" or RH_HR.st == "cancel" then return end
+    RH_HR.st, RH_HR.till, RH_HR.why = "cancel", os.clock() + 1.5, text
+    if RH_HR.reply then RH_HR.reply.button = 0 end
+end
+
+function rhHandStart(itemId, slot, name, pid, hours, price)
+    if rhHandBusy() then return end
+    local function no(text) rhHandSay(text, false) end
+    if scanState.active or (RH_INV and RH_INV.sync) then return no("Подожди: идёт сканирование инвентаря.") end
+    if sampGetGamestate() ~= 3 or not sampIsLocalPlayerSpawned() then return no("Сначала зайди в игру.") end
+    if sampIsDialogActive() then return no("Закрой открытый диалог и повтори.") end
+    if not itemId then return no("Выбери предмет слева.") end
+    if not pid or pid < 0 or pid > 999 or not sampIsPlayerConnected(pid) then return no("Нет игрока с таким ID.") end
+    local _, myId = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    if pid == myId then return no("Нельзя сдать предмет самому себе.") end
+    if not hours or hours < 1 or hours > 720 then return no("Срок должен быть от 1 до 720 часов.") end
+    if not price or price < 1 or (not rhIsVice() and price < 50000) then return no("Цена за час: минимум 50000.") end
+    local copies = {}
+    for s, e in pairs(RH_INV.items) do
+        if e.item == itemId then copies[#copies + 1] = s end
+    end
+    table.sort(copies)
+    if #copies == 0 then return no("Предмета нет в инвентаре, нажми «Обновить».") end
+    local rank = 0
+    for i, s in ipairs(copies) do
+        if s == slot then rank = i - 1 end
+    end
+    local free, rented, soonest = {}, {}, nil
+    for i, s in ipairs(copies) do
+        local untilTs = rhRentUntil(RH_INV.items[s])
+        if untilTs then
+            rented[#rented + 1] = i - 1
+            soonest = soonest and math.min(soonest, untilTs) or untilTs
+        elseif i - 1 == rank then
+            table.insert(free, 1, i - 1)
+        else
+            free[#free + 1] = i - 1
+        end
+    end
+    if #free == 0 then
+        return no("Все копии «" .. name .. "» уже в аренде, ближайшая освободится " .. os.date("%d.%m в %H:%M", soonest) .. ".")
+    end
+    local order = {}
+    for _, i in ipairs(free) do order[#order + 1] = i end
+    for _, i in ipairs(rented) do order[#order + 1] = i end
+    for i = #copies, #copies + 1 do order[#order + 1] = i end
+    RH_HR.success = nil
+    RH_HR.job = {item = itemId, name = name, pid = pid, nick = sampGetPlayerNickname(pid),
+        hours = hours, price = price, order = order, copies = copies, try = 1, sent = {}, reopened = false}
+    RH_HR.reply = nil
+    RH_HR.st, RH_HR.at = "open", os.clock() + 1.5
+    rhHandSay("Сдаю «" .. name .. "» игроку " .. RH_HR.job.nick .. "[" .. pid .. "]...", nil)
+    sampSendChat("/invent")
+end
+
+function rhHandNextCopy()
+    local job = RH_HR.job
+    job.try = job.try + 1
+    if not job.order[job.try] then
+        return rhHandAbort("Не нашёл свободный предмет: он уже в аренде, не сдаётся или не открылся инвентарь.")
+    end
+    RH_HR.st, RH_HR.at = "open", os.clock() + 0.2
+end
+
+function rhHandTick()
+    pcall(rhGuardTick)
+    if RH_HR.st == "idle" and not RH_HR.request and not RH_SET.active and os.clock() - RH_HR.drawnAt > 1 then return end
+    local ok, err = pcall(function()
+        local now = os.clock()
+        rhSetTick(now)
+        local req = RH_HR.request
+        if req then
+            RH_HR.request = nil
+            rhHandStart(req[1], req[2], req[3], req[4], req[5], req[6])
+        end
+        if RH_HR.cancelWait then
+            RH_HR.cancelWait = nil
+            if RH_HR.st == "offer" then
+                return rhHandFinish("Ожидание остановлено. Предложение игроку уже отправлено.", nil)
+            end
+        end
+        if now - RH_HR.drawnAt <= 1 and now - RH_HR.nearAt >= 0.5 then
+            RH_HR.nearAt = now
+            local list = {}
+            local mx, my, mz = getCharCoordinates(PLAYER_PED)
+            for _, ped in ipairs(getAllChars()) do
+                if ped ~= PLAYER_PED and doesCharExist(ped) then
+                    local found, id = sampGetPlayerIdByCharHandle(ped)
+                    if found and not sampIsPlayerNpc(id) then
+                        local x, y, z = getCharCoordinates(ped)
+                        local d = getDistanceBetweenCoords3d(mx, my, mz, x, y, z)
+                        if d <= 20 then list[#list + 1] = {id = id, nick = sampGetPlayerNickname(id), dist = d} end
+                    end
+                end
+            end
+            table.sort(list, function(a, b) return a.dist < b.dist end)
+            RH_HR.near = list
+        end
+        local st, job = RH_HR.st, RH_HR.job
+        if st == "idle" then return end
+        if sampGetGamestate() ~= 3 then return rhHandFinish("Сдача прервана: нет связи с сервером.", false) end
+
+        local r = RH_HR.reply
+        if r and now >= r.at then
+            RH_HR.reply = nil
+            sampSendDialogResponse(r.id, r.button, 0, r.input)
+            if r.role == "CONFIRM" and st == "chain" then
+                RH_HR.st, RH_HR.till, RH_HR.closeAt = "offer", now + 65, now + 0.8
+                rhHandSay("Предложение отправлено, жду ответа игрока (60 сек).", nil)
+            end
+            return
+        end
+
+        if st == "open" and now >= RH_HR.at then
+            RH_HR.st, RH_HR.till = "wait", now + 2.0
+            rhHandClick(job.item, job.order[job.try])
+        elseif st == "wait" and now >= RH_HR.till then
+            if not job.reopened then
+                job.reopened = true
+                sampSendChat("/invent")
+                RH_HR.st, RH_HR.at = "open", now + 1.5
+            else
+                rhHandNextCopy()
+            end
+        elseif st == "next" and now >= RH_HR.at then
+            rhHandNextCopy()
+        elseif st == "chain" and now >= RH_HR.till then
+            rhHandAbort("Следующее окно аренды не открылось. Предложение не отправлено.")
+        elseif st == "offer" then
+            if RH_HR.closeAt and now >= RH_HR.closeAt then
+                RH_HR.closeAt = nil
+                rhHandCloseInventory()
+            elseif now >= RH_HR.till then
+                rhHandFinish("Игрок " .. job.nick .. " не принял предложение.", false)
+            end
+        elseif st == "cancel" and now >= RH_HR.till then
+            rhHandCloseInventory()
+            local success = RH_HR.success == true
+            RH_HR.success = nil
+            rhHandFinish(RH_HR.why, success)
+        end
+    end)
+    if not ok then
+        print("ArzFinanceHub: rhHandTick error: " .. tostring(err))
+        RH_HR.st, RH_HR.job, RH_HR.reply = "idle", nil, nil
+        RH_HR.status, RH_HR.ok, RH_HR.statusAt = "Ошибка сдачи, подробности в moonloader.log", false, os.clock()
+    end
+end
+
+function rhHandOnDialog(id, title, text)
+    local st, job = RH_HR.st, RH_HR.job
+    if st ~= "wait" and st ~= "chain" and st ~= "cancel" then return false end
+    local t = (text or ""):gsub("{%x%x%x%x%x%x}", "")
+    local head = (title or ""):gsub("{%x%x%x%x%x%x}", "")
+    local role
+    if head:find("Информация об аренде", 1, true) then role = "INFO"
+    elseif t:find("Стоимость не может быть меньше", 1, true) then role = "PRICE"
+    elseif t:find("На сколько минут", 1, true) then role = "MINUTES"
+    elseif t:find("На сколько час", 1, true) then role = "HOURS"
+    elseif t:find("сдать в аренду предмет", 1, true) and t:find("ID игрока", 1, true) then role = "TARGET"
+    elseif st ~= "wait" and head:find("Аренда предметов", 1, true) and (st == "cancel" or job.sent.PRICE) then role = "CONFIRM"
+    end
+    if not role then return false end
+
+    local function reply(button, input)
+        RH_HR.reply = {id = id, button = button, input = input or "", at = os.clock() + 0.2, role = role}
+    end
+    local function stop(why)
+        reply(0)
+        rhHandAbort(why)
+        return true
+    end
+
+    if st == "cancel" then reply(0) return true end
+    if role == "INFO" then
+        if st ~= "wait" then return false end
+        reply(1)
+        RH_HR.st, RH_HR.at = "next", os.clock() + 0.3
+        return true
+    end
+    if st == "wait" and role ~= "TARGET" then return false end
+    if role == "TARGET" and st == "wait" and rhHandDialogWrongItem(t, job) then
+        reply(0)
+        RH_HR.st, RH_HR.at = "next", os.clock() + 0.5
+        return true
+    end
+    if role == "CONFIRM" then
+        local wrong = rhHandDialogWrongItem(t, job)
+        if wrong then
+            return stop("В окне аренды другой предмет: «" .. wrong .. "» вместо «" .. job.name .. "». Предложение не отправлено.")
+        end
+    end
+    if role == "MINUTES" then return stop("Этот предмет сдаётся по минутам, пока не поддерживается.") end
+    if job.sent[role] then return stop("Сервер не принял введённые данные (" .. role .. "). Предложение не отправлено.") end
+
+    if role == "TARGET" then
+        reply(1, tostring(job.pid))
+    elseif role == "HOURS" then
+        if not job.sent.TARGET then return stop("Окна аренды открылись не по порядку.") end
+        reply(1, tostring(job.hours))
+    elseif role == "PRICE" then
+        if not (job.sent.TARGET and job.sent.HOURS) or t:find("1 минут", 1, true) then
+            return stop("Окна аренды открылись не по порядку.")
+        end
+        local lo, hi = t:match("Стоимость не может быть меньше%s*[^%d\n]*([%d%.]+).-и не более%s*[^%d\n]*([%d%.]+)")
+        lo = lo and tonumber((lo:gsub("%D", "")))
+        hi = hi and tonumber((hi:gsub("%D", "")))
+        if lo and hi and (job.price < lo or job.price > hi) then
+            return stop("Цена за час должна быть от " .. lo .. " до " .. hi .. ".")
+        end
+        reply(1, tostring(job.price))
+    elseif role == "CONFIRM" then
+        reply(1)
+    end
+    job.sent[role] = true
+    RH_HR.st, RH_HR.till = "chain", os.clock() + 10
+    return true
+end
+
+RH_HAND_ERRORS = {
+    {"активное действие на передачу предмета", "Сначала заверши текущую передачу предмета."},
+    {"Игрок должен быть рядом с вами", "Игрок должен стоять рядом с тобой."},
+    {"Игрок не авторизован", "Игрок ещё не вошёл в аккаунт."},
+    {"Игрок отключил возможность предлагать", "Игрок запретил присылать ему предложения."},
+    {"не в сети", "Игрок не в сети."},
+    {"арендует лавку", "Игрок арендует лавку, ему нельзя сдать предмет."},
+    {"/accepttrade", "Ограничение на торговлю: подтверди аккаунт (/accepttrade)."},
+}
+
+function rhHandOnServer(text)
+    pcall(rhGuardOnServer, text)
+    local st, job = RH_HR.st, RH_HR.job
+    if st == "idle" or st == "cancel" or not job then return end
+    local t = text:gsub("{%x%x%x%x%x%x}", "")
+    if (t:find("^%s*%[Аренда%]") or t:find("^%s*%[АРЕНДА%]"))
+        and t:find("по аренде предмета было успешно принято игроком", 1, true) then
+        local pid = tonumber(t:match("игроком%s+[%w_]+%[(%d+)%]"))
+        if (st == "offer" or st == "chain") and (not pid or pid == job.pid) then
+            RH_HR.st, RH_HR.till = "cancel", os.clock() + 0.9
+            RH_HR.why = "Игрок " .. job.nick .. " принял аренду!"
+            RH_HR.reply, RH_HR.success = nil, true
+            local s = job.copies and job.copies[(job.order[job.try] or -1) + 1]
+            local e = s and RH_INV.items[s]
+            if e and e.item == job.item then
+                job.marked = {slot = s, text = e.text, time = e.time}
+                e.text, e.time = "P:", os.time() + job.hours * 3600
+                RH_INV.ver = RH_INV.ver + 1
+            end
+        end
+        return
+    end
+    if not (t:find("^%s*%[Ошибка%]") or t:find("^%s*Наблюдается попытка взлома")) then return end
+    for _, e in ipairs(RH_HAND_ERRORS) do
+        if t:find(e[1], 1, true) then
+            rhHandAbort("Сдача отменена. " .. e[2])
+            return
+        end
+    end
+end
+
+RH_PRESETS = RH_PRESETS or {list = {}}
+RH_PRESETS.file = configDir .. "ResHelper_set_presets.json"
+
+function rhPresetsLoad()
+    RH_PRESETS.list = {}
+    local f = io.open(RH_PRESETS.file, "r")
+    if not f then return end
+    local content = f:read("*a")
+    f:close()
+    local ok, data = pcall(decodeJson, content)
+    if ok and type(data) == "table" and type(data.list) == "table" then
+        for _, p in ipairs(data.list) do
+            if type(p) == "table" and type(p.items) == "table" and #p.items > 0 then
+                RH_PRESETS.list[#RH_PRESETS.list + 1] = p
+            end
+        end
+    end
+end
+pcall(rhPresetsLoad)
+
+function rhPresetsSave()
+    local f = io.open(RH_PRESETS.file, "w")
+    if f then
+        f:write(encodeJson({list = RH_PRESETS.list}))
+        f:close()
+    end
+end
+
+local_sets_marker = nil
+
+function rhSetMarkCd(p, hours)
+    local who = rhInvWho()
+    if not who then return end
+    p.cd = p.cd or {}
+    p.cd[who] = os.time() + hours * 3600
+    rhPresetsSave()
+end
+
+function rhSetCdUntil(p)
+    local who = p and p.cd and rhInvWho()
+    local t = who and p.cd[who]
+    if t and t > os.time() then return t end
+    return nil
+end
+
+function rhSortedSlots()
+    local slots = {}
+    for s in pairs(RH_INV.items) do slots[#slots + 1] = s end
+    table.sort(slots)
+    return slots
+end
+
+function rhSetEditorOpen(U, idx)
+    local p = idx and RH_PRESETS.list[idx]
+    U.edit = {idx = idx}
+    U.multi = {}
+    U.pname.v = p and u8(p.name or "") or ""
+    U.search.v = ""
+    if not p then return end
+    U.hours.v = tostring(p.hours or 1)
+    U.price.v = (p.price and p.price > 0) and string.format("%d", p.price) or ""
+    local used, slots = {}, rhSortedSlots()
+    for _, id in ipairs(p.items) do
+        local found
+        for _, s in ipairs(slots) do
+            if not used[s] and RH_INV.items[s].item == id then found = s; break end
+        end
+        if found then used[found] = true end
+        U.multi[#U.multi + 1] = {slot = found, item = id}
+    end
+end
+
+function rhSetEditorSave(U)
+    if #U.multi == 0 then return rhHandSay("Отметь слева хотя бы один предмет.", false) end
+    local idx = U.edit.idx
+    local name = u8:decode(U.pname.v):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then name = "Сет " .. (idx or #RH_PRESETS.list + 1) end
+    for i, other in ipairs(RH_PRESETS.list) do
+        if i ~= idx and other.name == name then
+            return rhHandSay("Сет с таким названием уже есть.", false)
+        end
+    end
+    local hours, price = tonumber(U.hours.v), tonumber(U.price.v)
+    if not hours or hours < 1 or hours > 720 then return rhHandSay("Срок должен быть от 1 до 720 часов.", false) end
+    if not price or price < 1 or (not rhIsVice() and price < 50000) then
+        return rhHandSay("Укажи цену за час (минимум 50000).", false)
+    end
+    local items = {}
+    for _, m in ipairs(U.multi) do items[#items + 1] = m.item end
+    local p = (idx and RH_PRESETS.list[idx]) or {}
+    p.name, p.items, p.hours, p.price = name, items, math.floor(hours), math.floor(price)
+    if not idx then
+        RH_PRESETS.list[#RH_PRESETS.list + 1] = p
+        idx = #RH_PRESETS.list
+    end
+    rhPresetsSave()
+    U.preset, U.edit = idx, nil
+    rhHandSay("Сет «" .. name .. "» сохранён: " .. #items .. " шт.", true)
+end
+
+function rhPresetQueue(p)
+    local slots = rhSortedSlots()
+    local used, list, missing = {}, {}, {}
+    for _, id in ipairs(p.items) do
+        local found
+        for _, s in ipairs(slots) do
+            local e = RH_INV.items[s]
+            if not used[s] and e.item == id and not rhRentUntil(e) then found = s; break end
+        end
+        if found then
+            used[found] = true
+            list[#list + 1] = {slot = found, item = id, name = rhItemName(id)}
+        else
+            missing[#missing + 1] = rhItemName(id)
+        end
+    end
+    return list, missing
+end
+
+function rhPresetSend(U, hours, price)
+    local p = RH_PRESETS.list[U.preset or 0]
+    if not p then return rhHandSay("Выбери сет слева.", false) end
+    local cd = rhSetCdUntil(p)
+    if cd then return rhHandSay("Сет на КД ещё " .. rhRentLeft(cd) .. ".", false) end
+    local list, missing = rhPresetQueue(p)
+    if #missing > 0 then
+        return rhHandSay("Не хватает предметов (нет в инвентаре или уже в аренде): " .. table.concat(missing, ", "), false)
+    end
+    rhSetBegin(list, tonumber(U.pid.v), hours, price, p)
+end
+
+function rhSetListDraw(cdl, rowW, ACC, U)
+    local P, C = imgui.ImVec2, PD.C
+    local pl = RH_PRESETS.list
+    if #pl == 0 then
+        local p0 = imgui.GetCursorScreenPos()
+        cdl:AddText(P(p0.x + 6, p0.y + 4), C.mute, u8("Сетов пока нет"))
+        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, u8("Нажми «Новый сет», чтобы собрать первый"))
+        return
+    end
+    local busy = rhHandBusy() or RH_SET.active
+    local delIdx, editIdx
+    for i, p in ipairs(pl) do
+        local pp = imgui.GetCursorScreenPos()
+        local bw = rowW - 72
+        if imgui.InvisibleButton("##hr_set" .. i, P(bw, 52)) and not busy then
+            U.preset = i
+            U.hours.v = tostring(p.hours or 1)
+            U.price.v = (p.price and p.price > 0) and string.format("%d", p.price) or ""
+        end
+        local hov = imgui.IsItemHovered()
+        local on = U.preset == i
+        cdl:AddRectFilled(pp, P(pp.x + bw, pp.y + 52), on and rhAlpha(ACC, 0.18) or rhAlpha(0xFFFFFFFF, hov and 0.07 or 0.03), 10)
+        if on then cdl:AddRect(pp, P(pp.x + bw, pp.y + 52), rhAlpha(ACC, 0.6), 10, 15, 1.0) end
+
+        local cd = rhSetCdUntil(p)
+        local right = cd and u8("КД " .. rhRentLeft(cd)) or u8("готов")
+        local rcol = cd and 0xFF3D8AFF or C.green
+        local rtw = imgui.CalcTextSize(right).x
+        cdl:AddText(P(pp.x + bw - rtw - 10, pp.y + 7), rcol, right)
+        cdl:AddText(P(pp.x + 10, pp.y + 7), 0xFFE0E0E0, rhFitText(u8(p.name or "Сет"), bw - rtw - 30))
+        for k = 1, math.min(#p.items, 8) do
+            pcall(RHICON.draw, cdl, p.items[k], pp.x + 10 + (k - 1) * 22, pp.y + 28, 18, 0xFFFFFFFF)
+        end
+        if #p.items > 8 then cdl:AddText(P(pp.x + 10 + 8 * 22, pp.y + 29), C.mute, "+" .. (#p.items - 8)) end
+        if hov and cd then rhTip(u8("Можно сдать " .. os.date("%d.%m в %H:%M", cd))) end
+
+        imgui.SetCursorScreenPos(P(pp.x + bw + 6, pp.y + 11))
+        if imgui.InvisibleButton("##hr_setedit" .. i, P(30, 30)) and not busy then editIdx = i end
+        cdl:AddText(P(pp.x + bw + 14, pp.y + 19), imgui.IsItemHovered() and ACC or C.dim, fa.ICON_PENCIL_SQUARE_O)
+        imgui.SetCursorScreenPos(P(pp.x + bw + 38, pp.y + 11))
+        if imgui.InvisibleButton("##hr_setdel" .. i, P(30, 30)) and not busy then delIdx = i end
+        cdl:AddText(P(pp.x + bw + 46, pp.y + 19), imgui.IsItemHovered() and 0xFF5A5AF0 or C.dim, fa.ICON_TRASH)
+
+        imgui.SetCursorScreenPos(P(pp.x, pp.y + 56))
+        imgui.Dummy(P(rowW, 2))
+    end
+    if editIdx then rhSetEditorOpen(U, editIdx) end
+    if delIdx then
+        table.remove(pl, delIdx)
+        if U.preset == delIdx then U.preset = nil
+        elseif U.preset and U.preset > delIdx then U.preset = U.preset - 1 end
+        rhPresetsSave()
+    end
+end
+
+function rhSetBoxDraw(dl, ix, y, iw, bg, brd, ACC, U)
+    local P, C = imgui.ImVec2, PD.C
+    local pr = not U.edit and RH_PRESETS.list[U.preset or 0] or nil
+    local items = {}
+    if U.edit then
+        for _, m in ipairs(U.multi) do items[#items + 1] = m.item end
+    elseif pr then
+        items = pr.items
+    end
+    rhCardBox(dl, ix, y + 56, iw, 40, bg, #items > 0 and rhAlpha(ACC, 0.5) or brd, 10)
+    if #items == 0 then
+        dl:AddText(P(ix + 12, y + 69), C.mute, u8(U.edit and "Отметь предметы слева" or "Сет не выбран - выбери слева"))
+        return
+    end
+    local shown = math.min(#items, 6)
+    local removeIdx
+    for i = 1, shown do
+        local bx = ix + 8 + (i - 1) * 30
+        pcall(RHICON.draw, dl, items[i], bx, y + 64, 24, 0xFFFFFFFF)
+        imgui.SetCursorScreenPos(P(bx, y + 64))
+        local clicked = imgui.InvisibleButton("##hr_box" .. i, P(24, 24))
+        if imgui.IsItemHovered() then
+            rhItemInfoTip(items[i], U.edit and "Нажми, чтобы убрать из сета" or nil)
+            if imgui.IsMouseClicked(1) and isKeyDown(0x12) then rhHandShowInfo(items[i]) end
+        end
+        if clicked and U.edit then removeIdx = i end
+    end
+    local t = u8(#items .. " шт.")
+    dl:AddText(P(ix + iw - imgui.CalcTextSize(t).x - 12, y + 69), 0xFFFFFFFF, t)
+    if removeIdx then table.remove(U.multi, removeIdx) end
+end
+function rhPresetSaveCurrent(U)
+    if #U.multi == 0 then
+        return rhHandSay("Сначала во вкладке «Сеты» отметь предметы для пресета.", false)
+    end
+    local name = u8:decode(U.pname.v):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then name = "Пресет " .. (#RH_PRESETS.list + 1) end
+    local hours, price = tonumber(U.hours.v), tonumber(U.price.v)
+    local items = {}
+    for _, m in ipairs(U.multi) do items[#items + 1] = m.item end
+    local p = {name = name, items = items, hours = hours and math.floor(hours) or 1, price = price and math.floor(price) or 0}
+    local found
+    for i, old in ipairs(RH_PRESETS.list) do
+        if old.name == name then found = i; break end
+    end
+    if found then RH_PRESETS.list[found] = p else RH_PRESETS.list[#RH_PRESETS.list + 1] = p end
+    rhPresetsSave()
+    U.pname.v = ""
+    rhHandSay("Пресет «" .. name .. "» сохранён: " .. #items .. " шт.", true)
+end
+
+function rhPresetQueue(p)
+    local slots = {}
+    for s in pairs(RH_INV.items) do slots[#slots + 1] = s end
+    table.sort(slots)
+    local used, list, missing = {}, {}, {}
+    for _, id in ipairs(p.items) do
+        local found
+        for _, s in ipairs(slots) do
+            local e = RH_INV.items[s]
+            if not used[s] and e.item == id and not rhRentUntil(e) then found = s; break end
+        end
+        if found then
+            used[found] = true
+            list[#list + 1] = {slot = found, item = id, name = rhItemName(id)}
+        else
+            missing[#missing + 1] = rhItemName(id)
+        end
+    end
+    return list, missing
+end
+
+function rhPresetSend(U, hours, price)
+    local p = RH_PRESETS.list[U.preset or 0]
+    if not p then
+        rhHandSay("Выбери сет слева.", false)
+        return true
+    end
+    local cd = rhSetCdUntil(p)
+    if cd then
+        rhHandSay("Сет на КД ещё " .. rhRentLeft(cd) .. ".", false)
+        return true
+    end
+    local list, missing = rhPresetQueue(p)
+    if #missing > 0 then
+        rhHandSay("Не хватает предметов (нет в инвентаре или уже в аренде): " .. table.concat(missing, ", "), false)
+        return true
+    end
+    rhSetBegin(list, tonumber(U.pid.v), hours, price, p)
+    return true
+end
+
+function rhPresetDrawList(cdl, rowW, ACC, U)
+    local P, C = imgui.ImVec2, PD.C
+    local pl = RH_PRESETS.list
+    if #pl == 0 then
+        local p0 = imgui.GetCursorScreenPos()
+        cdl:AddText(P(p0.x + 6, p0.y + 4), C.mute, u8("Пресетов пока нет"))
+        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, rhFitText(u8("Во вкладке «Сеты» выбери предметы, часы и цену,"), rowW - 12))
+        cdl:AddText(P(p0.x + 6, p0.y + 42), C.dim, rhFitText(u8("затем здесь введи название и нажми «Сохранить»."), rowW - 12))
+        return
+    end
+    local busy = rhHandBusy() or RH_SET.active
+    local delIdx
+    for i, p in ipairs(pl) do
+        local pp = imgui.GetCursorScreenPos()
+        local bw = rowW - 44
+        if imgui.InvisibleButton("##hr_pr" .. i, P(bw, 48)) and not busy then
+            U.preset = i
+            U.hours.v = tostring(p.hours or 1)
+            U.price.v = (p.price and p.price > 0) and string.format("%d", p.price) or ""
+        end
+        local hov = imgui.IsItemHovered()
+        local on = U.preset == i
+        if on or hov then cdl:AddRectFilled(pp, P(pp.x + bw, pp.y + 48), rhAlpha(ACC, on and 0.20 or 0.08), 8) end
+        local cond = u8(formatNumber(p.price or 0) .. "$/ч x " .. (p.hours or 1) .. " ч")
+        local cw = imgui.CalcTextSize(cond).x
+        cdl:AddText(P(pp.x + bw - cw - 8, pp.y + 6), C.mute, cond)
+        cdl:AddText(P(pp.x + 10, pp.y + 6), 0xFFE0E0E0, rhFitText(u8(p.name or "Пресет"), bw - cw - 30))
+        for k = 1, math.min(#p.items, 9) do
+            pcall(RHICON.draw, cdl, p.items[k], pp.x + 10 + (k - 1) * 22, pp.y + 25, 18, 0xFFFFFFFF)
+        end
+        if #p.items > 9 then
+            cdl:AddText(P(pp.x + 10 + 9 * 22, pp.y + 27), C.mute, "+" .. (#p.items - 9))
+        end
+        imgui.SetCursorScreenPos(P(pp.x + rowW - 36, pp.y + 9))
+        if imgui.InvisibleButton("##hr_prdel" .. i, P(30, 30)) and not busy then delIdx = i end
+        local dh = imgui.IsItemHovered()
+        cdl:AddText(P(pp.x + rowW - 28, pp.y + 17), dh and 0xFF5A5AF0 or C.dim, fa.ICON_TRASH)
+        imgui.SetCursorScreenPos(P(pp.x, pp.y + 52))
+        imgui.Dummy(P(rowW, 4))
+    end
+    if delIdx then
+        table.remove(pl, delIdx)
+        if U.preset == delIdx then U.preset = nil
+        elseif U.preset and U.preset > delIdx then U.preset = U.preset - 1 end
+        rhPresetsSave()
+    end
+end
+
+function rhPresetDrawBox(dl, ix, y, iw, bg, brd, ACC, U)
+    local P, C = imgui.ImVec2, PD.C
+    local pr = RH_PRESETS.list[U.preset or 0]
+    rhCardBox(dl, ix, y + 56, iw, 40, bg, pr and rhAlpha(ACC, 0.5) or brd, 10)
+    if pr then
+        local shown = math.min(#pr.items, 5)
+        for i = 1, shown do
+            pcall(RHICON.draw, dl, pr.items[i], ix + 8 + (i - 1) * 30, y + 64, 24, 0xFFFFFFFF)
+        end
+        local t = rhFitText(u8(string.format("%s: %d шт.", pr.name or "Пресет", #pr.items)), iw - shown * 30 - 28)
+        dl:AddText(P(ix + iw - imgui.CalcTextSize(t).x - 12, y + 69), 0xFFFFFFFF, t)
+    else
+        dl:AddText(P(ix + 12, y + 69), C.mute, u8("Пресет не выбран - выбери слева"))
+    end
+end
+
+function rhHandUI()
+    local U = RH_HR.ui
+    if not U then
+        U = {search = imgui.ImBuffer(64), pid = imgui.ImBuffer(4), hours = imgui.ImBuffer(4), price = imgui.ImBuffer(10)}
+        U.hours.v = "1"
+        RH_HR.ui = U
+    end
+    return U
+end
+
+function rhHandInput(dl, id, x, y, w, buf, hint, digits, errCol)
+    local P = imgui.ImVec2
+    imgui.SetCursorScreenPos(P(x, y))
+    binderPushInput()
+    imgui.PushItemWidth(w)
+    imgui.InputText(id, buf, digits and imgui.InputTextFlags.CharsDecimal or 0)
+    local active = imgui.IsItemActive()
+    if errCol then
+        local a = imgui.GetItemRectMin()
+        local okM, b = pcall(imgui.GetItemRectMax)
+        if not okM or not b then b = P(a.x + w, a.y + 30) end
+        dl:AddRect(a, b, errCol, 8, 15, 1.5)
+    end
+    imgui.PopItemWidth()
+    binderPopInput()
+    if buf.v == "" and not active then dl:AddText(P(x + 10, y + 6), PD.C.dim, hint) end
+end
+
+function rhRentSync(U, mode, editing)
+    U.total = U.total or imgui.ImBuffer(14)
+    local pr = RH_PRESETS.list[U.preset or 0]
+    local cnt = 1
+    if mode == 1 then
+        if RH_SET.active then cnt = #RH_SET.queue
+        elseif editing then cnt = #U.multi
+        else cnt = pr and #pr.items or 0 end
+    end
+    if cnt < 1 then cnt = 1 end
+    local hours = tonumber(U.hours.v)
+    if U.price.v ~= U.prevPrice then
+        U.lastEdit = "price"
+    elseif U.total.v ~= U.prevTotal then
+        U.lastEdit = "total"
+    end
+    if hours and hours > 0 then
+        local mult = hours * cnt
+        if U.lastEdit == "total" then
+            local t = tonumber(U.total.v)
+            U.price.v = (t and t > 0) and string.format("%d", math.ceil(t / mult)) or ""
+        else
+            local p = tonumber(U.price.v)
+            U.total.v = (p and p > 0) and string.format("%d", math.floor(p * mult)) or ""
+        end
+    end
+    U.prevPrice, U.prevTotal = U.price.v, U.total.v
+end
+
+function rhHandDraw()
+    local P = imgui.ImVec2
+    local U, C = rhHandUI(), PD.C
+    U.multi = U.multi or {}
+    U.pname = U.pname or imgui.ImBuffer(64)
+    local bg, brd, iconCol = homeCardColors()
+    local ACC = useCustomTheme and iconCol or 0xFF1AE591
+    RH_HR.drawnAt = os.clock()
+    RH_HR.mode = RH_HR.mode or 0
+    local mode = RH_HR.mode
+    local locked = rhHandBusy() or RH_SET.active
+    local editing = mode == 1 and U.edit ~= nil
+    local dl = imgui.GetWindowDrawList()
+    local cur = imgui.GetCursorScreenPos()
+    local x, y = cur.x, cur.y + 2
+    local w = imgui.GetWindowWidth() - 25
+    local lw = math.floor(w * 0.53)
+    local rx, rw = x + lw + 10, w - lw - 10
+    local h, termsH = 484, 344
+
+    rhCardBox(dl, x, y, lw, h, bg, brd, 14)
+    rhIconBadge(dl, x + 30, y + 30, 14, (rawget(fa, "ICON_ARCHIVE") or fa.ICON_BRIEFCASE), ACC, bg, 0)
+    local query = cp1251Lower(u8:decode(U.search.v))
+    local rows = rhInvRows(query)
+    local title, sub = "Инвентарь", RH_INV.full and ("Найдено предметов: " .. #rows) or "Нет данных, нажми «Обновить»"
+    if mode == 1 and editing then
+        title, sub = U.edit.idx and "Изменение сета" or "Новый сет", "Выбрано предметов: " .. #U.multi
+    elseif mode == 1 then
+        title, sub = "Мои сеты", "Сохранено: " .. #RH_PRESETS.list
+    elseif mode == 2 then
+        title, sub = "Охранники", RH_GDATA.at and ("Найдено охранников: " .. #RH_GDATA.list) or "Нет данных, нажми «Обновить»"
+    end
+    dl:AddText(P(x + 56, y + 15), 0xFFFFFFFF, u8(title))
+    dl:AddText(P(x + 56, y + 33), C.mute, u8(sub))
+    if mode == 2 and WK.button(dl, "##hr_gupd", x + lw - 112, y + 16, 100, 28, u8("Обновить"), fa.ICON_REFRESH, ACC, false, locked) then
+        rhGuardRefresh()
+    end
+    if mode ~= 2 and WK.button(dl, "##hr_upd", x + lw - 112, y + 16, 100, 28, u8("Обновить"), fa.ICON_REFRESH, ACC, false,
+        RH_INV.sync ~= nil or locked) then
+        rhInvSyncStart()
+    end
+
+    local tabs = {
+        {text = u8("Аксессуар"), col = ACC},
+        {text = u8("Сеты"), col = ACC},
+        {text = u8("Охранники"), col = ACC},
+    }
+    local picked = RH2.segment(dl, "hr_modes", x + 12, y + 56, lw - 24, 32, tabs, mode + 1)
+    if picked and not locked then RH_HR.mode = picked - 1 end
+
+    local listTop, listBottom = y + 134, y + h - 8
+    if mode == 0 then
+        rhHandInput(dl, "##hr_search", x + 12, y + 96, lw - 24, U.search, u8("Поиск по инвентарю"))
+    elseif editing then
+        rhHandInput(dl, "##hr_pname", x + 12, y + 96, lw - 24, U.pname, u8("Название сета"))
+        rhHandInput(dl, "##hr_search", x + 12, y + 130, lw - 24, U.search, u8("Поиск по инвентарю"))
+        listTop, listBottom = y + 166, y + h - 52
+    elseif mode == 1 then
+        if WK.button(dl, "##hr_newset", x + 12, y + 96, lw - 24, 30, u8("Новый сет"), fa.ICON_PLUS, ACC, true, locked) then
+            rhSetEditorOpen(U, nil)
+        end
+    else
+        listTop = y + 100
+    end
+
+    imgui.SetCursorScreenPos(P(x + 8, listTop))
+    imgui.BeginChild("##hr_items" .. mode .. (editing and "e" or ""), P(lw - 14, listBottom - listTop), false)
+    local cdl = imgui.GetWindowDrawList()
+    local rowW = imgui.GetWindowWidth() - 18
+    if mode == 0 or editing then
+        for _, r in ipairs(rows) do
+            local p = imgui.GetCursorScreenPos()
+            local e = RH_INV.items[r.slot]
+            local lockedRow = not editing and rhRentUntil(e)
+            local setIdx
+            if editing then
+                for mi, m in ipairs(U.multi) do
+                    if m.slot == r.slot and m.item == r.item then setIdx = mi; break end
+                end
+            end
+            if imgui.InvisibleButton("##hr_row" .. r.slot, P(rowW, 36)) and not locked and not lockedRow then
+                if editing then
+                    if setIdx then table.remove(U.multi, setIdx)
+                    else U.multi[#U.multi + 1] = {slot = r.slot, item = r.item} end
+                else
+                    U.sel = {slot = r.slot, item = r.item}
+                end
+            end
+            local hov = imgui.IsItemHovered()
+            local on
+            if editing then on = setIdx ~= nil
+            else on = U.sel and U.sel.slot == r.slot and U.sel.item == r.item end
+            if (on or hov) and not lockedRow then cdl:AddRectFilled(p, P(p.x + rowW, p.y + 36), rhAlpha(ACC, on and 0.20 or 0.08), 8) end
+            cdl:AddRectFilled(P(p.x + 4, p.y + 4), P(p.x + 32, p.y + 32), rhAlpha(0xFFFFFFFF, 0.05), 7)
+            pcall(RHICON.draw, cdl, r.item, p.x + 6, p.y + 6, 24, 0xFFFFFFFF)
+            local amount = "x" .. (r.amount or 1)
+            local aw = imgui.CalcTextSize(amount).x
+            local right = p.x + rowW - aw - 14
+            local untilTs, isRent = rhCdInfo(e)
+            if hov then
+                local extra = untilTs and ((isRent and "Освободится " or "КД до ") .. os.date("%d.%m в %H:%M", untilTs)) or nil
+                rhItemInfoTip(r.item, extra, r.slot)
+                if imgui.IsMouseClicked(1) and isKeyDown(0x12) then rhHandShowInfo(r.item, r.slot) end
+            end
+            if untilTs then
+                local label = u8((isRent and "в аренде " or "КД ") .. rhRentLeft(untilTs))
+                local pw = imgui.CalcTextSize(label).x + 14
+                right = right - pw
+                cdl:AddRectFilled(P(right, p.y + 8), P(right + pw, p.y + 28), rhAlpha(0xFF3D8AFF, 0.18), 6)
+                cdl:AddText(P(right + 7, p.y + 11), 0xFF3D8AFF, label)
+                right = right - 6
+            end
+            if setIdx then
+                local label = "#" .. setIdx
+                local pw = imgui.CalcTextSize(label).x + 14
+                right = right - pw
+                cdl:AddRectFilled(P(right, p.y + 8), P(right + pw, p.y + 28), rhAlpha(ACC, 0.22), 6)
+                cdl:AddText(P(right + 7, p.y + 11), ACC, label)
+            end
+            cdl:AddText(P(p.x + 42, p.y + 11), untilTs and 0xFF9A9A9A or 0xFFE0E0E0, rhFitText(r.u8name, right - p.x - 50))
+            cdl:AddText(P(p.x + rowW - aw - 6, p.y + 11), C.mute, amount)
+        end
+    elseif mode == 1 then
+        rhSetListDraw(cdl, rowW, ACC, U)
+    else
+        rhGuardListDraw(cdl, rowW, ACC, U, locked)
+    end
+    imgui.EndChild()
+
+    if editing and U.edit then
+        local half = math.floor((lw - 32) / 2)
+        if WK.button(dl, "##hr_edcancel", x + 12, y + h - 44, half, 34, u8("Отмена"), fa.ICON_TIMES, C.mute, false) then
+            U.edit = nil
+        end
+        if WK.button(dl, "##hr_edsave", x + 20 + half, y + h - 44, half, 34, u8("Сохранить сет"), fa.ICON_FLOPPY_O, ACC, true, locked)
+            and U.edit then
+            rhSetEditorSave(U)
+        end
+    end
+
+    editing = mode == 1 and U.edit ~= nil
+    rhCardBox(dl, rx, y, rw, termsH, bg, brd, 14)
+    rhIconBadge(dl, rx + 30, y + 30, 14, fa.ICON_SHOPPING_CART, ACC, bg, 0)
+    dl:AddText(P(rx + 56, y + 15), 0xFFFFFFFF, u8("Условия аренды"))
+    dl:AddText(P(rx + 56, y + 33), C.mute, u8(editing and "Срок и цена сохранятся в сете" or "Предмет, игрок, срок и цена"))
+    local ix, iw = rx + 12, rw - 24
+    local sel = U.sel
+    if sel then
+        local e = RH_INV.items[sel.slot]
+        if not e or e.item ~= sel.item or rhRentUntil(e) then U.sel, sel = nil, nil end
+    end
+    if mode == 1 then
+        rhSetBoxDraw(dl, ix, y, iw, bg, brd, ACC, U)
+    elseif mode == 2 then
+        rhCardBox(dl, ix, y + 56, iw, 40, bg, brd, 10)
+        local gs = U.gsel and RH_GDATA.byId[U.gsel]
+        if gs and (gs.rent or 0) ~= 0 then U.gsel, gs = nil, nil end
+        dl:AddText(P(ix + 12, y + 69), gs and 0xFFFFFFFF or C.mute, rhFitText(u8(gs and (gs.name ~= "" and gs.name or ("Охранник #" .. gs.id)) or "Охранник не выбран - выбери слева"), iw - 24))
+    else
+        rhCardBox(dl, ix, y + 56, iw, 40, bg, sel and rhAlpha(ACC, 0.5) or brd, 10)
+        if sel then
+            pcall(RHICON.draw, dl, sel.item, ix + 8, y + 62, 28, 0xFFFFFFFF)
+            dl:AddText(P(ix + 44, y + 69), 0xFFFFFFFF, rhFitText(u8(rhItemName(sel.item)), iw - 54))
+        else
+            dl:AddText(P(ix + 12, y + 69), C.mute, u8("Предмет не выбран - выбери слева"))
+        end
+    end
+    local half = math.floor((iw - 8) / 2)
+    dl:AddText(P(ix, y + 104), C.mute, u8("ID игрока"))
+    dl:AddText(P(ix + half + 8, y + 104), C.mute, u8("Часов (1-720)"))
+    rhHandInput(dl, "##hr_pid", ix, y + 122, half, U.pid, "ID", true)
+    rhHandInput(dl, "##hr_hours", ix + half + 8, y + 122, half, U.hours, "1", true)
+    local cw = (iw - 5 * 5) / 6
+    for i, v in ipairs({1, 6, 12, 24, 72, 168}) do
+        if WK.button(dl, "##hr_h" .. v, ix + (i - 1) * (cw + 5), y + 156, cw, 24, tostring(v), "", ACC, tonumber(U.hours.v) == v) then
+            U.hours.v = tostring(v)
+        end
+    end
+    dl:AddText(P(ix, y + 188), C.mute, u8("Игроки рядом (до 20 м)"))
+    local cnt = tostring(#RH_HR.near)
+    dl:AddText(P(ix + iw - imgui.CalcTextSize(cnt).x, y + 188), ACC, cnt)
+    imgui.SetCursorScreenPos(P(ix, y + 206))
+    imgui.BeginChild("##hr_near", P(iw, 70), false)
+    local ndl = imgui.GetWindowDrawList()
+    local start = imgui.GetCursorScreenPos()
+    local nx, ny, maxW = start.x, start.y, imgui.GetWindowWidth() - 16
+    for _, pl in ipairs(RH_HR.near) do
+        local label = pl.nick .. " (" .. pl.id .. ")"
+        local bw = imgui.CalcTextSize(label).x + 24
+        if nx + bw > start.x + maxW and nx > start.x then nx, ny = start.x, ny + 30 end
+        if WK.button(ndl, "##hr_p" .. pl.id, nx, ny, bw, 26, label, "", ACC, tonumber(U.pid.v) == pl.id) then
+            U.pid.v = tostring(pl.id)
+        end
+        nx = nx + bw + 6
+    end
+    if #RH_HR.near == 0 then ndl:AddText(start, C.dim, u8("Рядом никого нет")) end
+    imgui.SetCursorScreenPos(P(start.x, ny))
+    imgui.Dummy(P(1, 28))
+    imgui.EndChild()
+    local RED = 0xFF5A5AF0
+    local hours, price = tonumber(U.hours.v), tonumber(U.price.v)
+    local priceBad = price ~= nil and price < (mode == 2 and (RH_GDATA.pmin or 1) or (rhIsVice() and 1 or 50000))
+    rhRentSync(U, mode, editing)
+    hours, price = tonumber(U.hours.v), tonumber(U.price.v)
+    priceBad = price ~= nil and price < (mode == 2 and (RH_GDATA.pmin or 1) or (rhIsVice() and 1 or 50000))
+    local fw = half - 10
+    local fx2 = ix + iw - fw
+    local totalFirst = U.lastEdit == "total"
+    local hasData = U.price.v ~= "" or U.total.v ~= ""
+    dl:AddText(P(ix, y + 284), C.mute, u8("Цена за 1 час, $"))
+    dl:AddText(P(fx2, y + 284), C.mute, u8("Хочу получить, $"))
+    local autoLbl = u8("авто")
+    local aw = imgui.CalcTextSize(autoLbl).x
+    if totalFirst and U.price.v ~= "" then
+        dl:AddText(P(ix + fw - aw, y + 284), C.dim, autoLbl)
+    elseif not totalFirst and U.total.v ~= "" then
+        dl:AddText(P(fx2 + fw - aw, y + 284), C.dim, autoLbl)
+    end
+    local priceHint = u8(mode == 2 and ("от " .. formatNumber(RH_GDATA.pmin or 100000)) or "От 50.000")
+    local actCol = rhAlpha(ACC, 0.55)
+    rhHandInput(dl, "##hr_price", ix, y + 304, fw, U.price, priceHint, true, priceBad and RED or ((hasData and not totalFirst) and actCol or nil))
+    rhHandInput(dl, "##hr_total", fx2, y + 304, fw, U.total, u8("Итоговая сумма"), true, priceBad and RED or ((hasData and totalFirst) and actCol or nil))
+    local arrow = (rawget(fa, "ICON_EXCHANGE") or fa.ICON_REFRESH) or "<>"
+    local asz = imgui.CalcTextSize(arrow)
+    dl:AddText(P(ix + fw + (iw - 2 * fw - asz.x) / 2, y + 311), C.dim, arrow)
+
+    local by = y + termsH + 10
+    local bh = h - termsH - 10
+    rhCardBox(dl, rx, by, rw, bh, bg, brd, 14)
+    local pr = RH_PRESETS.list[U.preset or 0]
+    local setCount = 1
+    if mode == 1 then
+        if RH_SET.active then setCount = #RH_SET.queue
+        elseif editing then setCount = #U.multi
+        else setCount = pr and #pr.items or 0 end
+    end
+    local total = (hours and price) and hours * price * setCount or 0
+    dl:AddText(P(ix, by + 10), C.mute, u8("Итого (до комиссии)"))
+    local totalStr = formatNumber(total) .. "$"
+    if LBX.bigW(totalStr) <= iw then
+        LBX.big(dl, ix, by + 26, totalStr, ACC)
+    else
+        dl:AddText(P(ix, by + 29), ACC, totalStr)
+    end
+    local sig = (sel and sel.slot or 0) .. "|" .. U.pid.v .. "|" .. U.hours.v .. "|" .. U.price.v
+    if RH_HR.lastSig ~= sig then RH_HR.lastSig, RH_HR.sigAt = sig, os.clock() end
+    if RH_HR.status ~= "" and (rhHandBusy() or (RH_HR.statusAt or 0) >= (RH_HR.sigAt or 0)) then
+        local col = RH_HR.ok == true and C.green or (RH_HR.ok == false and RED or C.sal)
+        local s = u8(RH_HR.status)
+        imgui.SetCursorScreenPos(P(ix, by + 60))
+        local shown = rhFitText(s, iw)
+        dl:AddText(P(ix, by + 62), col, shown)
+        if shown ~= s then
+            imgui.InvisibleButton("##hr_status", P(iw, 20))
+            if imgui.IsItemHovered() then rhTip(s) end
+        end
+    else
+        local hh = math.floor(hours or 0)
+        local d, r = math.floor(hh / 24), hh % 24
+        local t = {}
+        if d > 0 then t[#t + 1] = d .. " д." end
+        if r > 0 or d == 0 then t[#t + 1] = r .. " ч" end
+        local info = formatNumber(price or 0) .. "$/ч - " .. table.concat(t, " ")
+        if mode == 1 then info = setCount .. " шт. x " .. info end
+        dl:AddText(P(ix, by + 62), C.mute, u8(info))
+    end
+
+    local btnY = by + bh - 48
+    if mode == 1 and RH_SET.active then
+        if WK.button(dl, "##hr_setstop", ix, btnY, iw, 36, u8("Остановить сдачу сета"), fa.ICON_TIMES, ACC, false) then
+            RH_SET.stopReq = true
+        end
+    elseif RH_GR.st == "await" then
+        if WK.button(dl, "##hr_gstop", ix, btnY, iw, 36, u8("Перестать ждать"), fa.ICON_TIMES, ACC, false) then
+            RH_GR.cancelWait = true
+        end
+    elseif RH_HR.st == "offer" then
+        if WK.button(dl, "##hr_stop", ix, btnY, iw, 36, u8("Перестать ждать"), fa.ICON_TIMES, ACC, false) then
+            RH_HR.cancelWait = true
+        end
+    else
+        local busy = rhHandBusy()
+        local cd = mode == 1 and not editing and rhSetCdUntil(pr)
+        local blocked = busy or priceBad or (mode == 2 and not (U.gsel and RH_GDATA.byId[U.gsel])) or (mode == 1 and (editing or not pr or cd))
+        local label = mode == 1 and "Сдать сет" or "Отправить"
+        if busy then label = "Сдаю..."
+        elseif editing then label = "Сначала сохрани сет"
+        elseif cd then label = "КД сета: " .. rhRentLeft(cd) end
+        if WK.button(dl, "##hr_send", ix, btnY, iw, 36, u8(label), fa.ICON_SHOPPING_CART, ACC, true, blocked) then
+            if mode == 1 then
+                rhPresetSend(U, hours, price)
+            elseif mode == 2 then
+                rhGuardStart(U.gsel, tonumber(U.pid.v), hours, price)
+            else
+                RH_HR.request = {sel and sel.item, sel and sel.slot, sel and rhItemName(sel.item),
+                    tonumber(U.pid.v), hours, price}
+            end
+        end
+    end
+    imgui.SetCursorScreenPos(P(x, y + h))
+    imgui.Dummy(P(w, 6))
+end
+
+function drawRentTab()
+    RH_HR.section = RH_HR.section or 0
+    local clicked = SegmentedTabs("rentseg", {u8("Статистика"), u8("Сдача в аренду")}, RH_HR.section)
+    if clicked then RH_HR.section = clicked end
+    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+    if RH_HR.section == 0 then RI.draw("rent") else rhHandDraw() end
+end
 function drawShardTab() RI.draw("shard") end
 OIL = OIL or {}
 OIL.COL = 0xFF3D8AFF
@@ -10902,6 +18355,7 @@ function OIL.actOverlay()
     cb_oil_overlay.v = not cb_oil_overlay.v
     if cb_oil_overlay.v then
         settings.incassOverlayEnabled = false; cb_incass_overlay.v = false
+        settings.roadOverlayEnabled = false; cb_road_overlay.v = false
         settings.farmOverlayEnabled = false; cb_farm_overlay.v = false
         settings.mineOverlayEnabled = false; cb_mine_overlay.v = false
         settings.sawmillOverlayEnabled = false; cb_sawmill_overlay.v = false
@@ -11299,9 +18753,16 @@ function OIL.list(dl, c, x, y, w, ACC, bg, brd, K)
         local chx, chy = cx + 14, cy + (ch - chip) / 2 - 4
         dl:AddRectFilled(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.14 + 0.08 * a), 10)
         dl:AddRect(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.45 + 0.3 * a), 10, 15, 1.0)
-        local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
-        local lsz = imgui.CalcTextSize(letter)
-        dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        local _oid = (ce.key == "ground_az" or ce.key == "bonus_az") and 4605 or (ce.key == "case_drop" and 7426 or nil)
+        local _okO, _drO = false, false
+        if _oid and RHICON and RHICON.draw then
+            _okO, _drO = pcall(RHICON.draw, dl, _oid, chx + 4, chy + 4, chip - 8)
+        end
+        if not (_okO and _drO == true) then
+            local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
+            local lsz = imgui.CalcTextSize(letter)
+            dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        end
         local tx = cx + 14 + chip + 12
         local incTxt = ((ce.amount >= 0) and "+" or "") .. formatNumber(ce.amount) .. "$"
         if imgui.CalcTextSize(incTxt).x > cw * 0.45 then incTxt = PD.short(ce.amount) .. "$" end
@@ -12974,91 +20435,299 @@ OV_IMGUI.TextColored = function(col, text)
     if use then col = imgui.ImVec4(use[1], use[2], use[3], col.w) end
     imgui.TextColored(col, text)
 end
-function ovBegin(cfg, winName, title, isPreview)
+
+OV_META = {
+    farm    = { accent = {0.10, 0.90, 0.57}, icon = fa.ICON_LEAF,   resCols = { flax = 0xFF78C85A, cotton = 0xFFF0F0F0, rare_tkan = 0xFFB672F4, water = 0xFFFFA040, dye = 0xFFFA8BA7, coal = 0xFF8A92A0 } },
+    mine    = { accent = {0.22, 0.67, 1.00}, icon = fa.ICON_GAVEL,  resCols = { stone = 0xFFB4BAC4, metal = 0xFF7AA4C8, bronze = 0xFF3C82CD, silver = 0xFFD2DCE6, gold = 0xFF38C8F8, diamond = 0xFFFFE040, tkan = 0xFFB672F4, splav = 0xFFFF8A3D, materia = 0xFF7C4DFF, azbox = 0xFFFFCC00 } },
+    sawmill = { accent = {0.60, 0.83, 0.20}, icon = fa.ICON_TREE,   resCols = { firewood = 0xFF6BA6D6, quality_wood = 0xFF34D399 } },
+    oil     = { accent = {0.98, 0.55, 0.65}, icon = fa.ICON_FIRE },
+    taxi    = { accent = {0.98, 0.78, 0.18}, icon = fa.ICON_TAXI },
+    incass  = { accent = {0.20, 0.80, 0.96}, icon = fa.ICON_MONEY },
+    road    = { accent = {0.35, 0.52, 1.00}, icon = fa.ICON_WRENCH },
+}
+
+local function ovShortMoney(v)
+    v = math.floor((tonumber(v) or 0) + 0.5)
+    local a = math.abs(v)
+    if a >= 1000000000 then return string.format("%.2fkkk$", v / 1000000000)
+    elseif a >= 1000000 then return string.format("%.1fkk$", v / 1000000)
+    elseif a >= 1000 then return formatNumber(v) .. "$"
+    else return tostring(v) .. "$" end
+end
+
+local function ovRatePerHour(amount)
+    local sec = 0
+    if overlayTimer and overlayTimer.running and overlayTimer.startTime and overlayTimer.startTime > 0 then
+        sec = os.time() - overlayTimer.startTime
+    elseif overlayTimer and overlayTimer.elapsed and overlayTimer.elapsed > 0 then
+        sec = overlayTimer.elapsed
+    end
+    if sec < 20 or not amount or amount <= 0 then return nil end
+    return math.floor(amount / (sec / 3600) + 0.5)
+end
+
+local function ovBeginV2(cfg, winName, title, metaKey, isActive, isPreview)
     local t = ovTheme()
+    local meta = OV_META[metaKey] or OV_META.farm
+    local acc = meta.accent
     local hovered = (not isPreview) and settings.overlayHideOnHover and isMouseOverOverlay(cfg)
-    local st = { t = t, hovered = hovered and true or false, alpha = t.alpha, title = title, preview = isPreview and true or false }
+    local pad = math.max(10, t.padding or 10)
+    local st = {
+        t = t, meta = meta, acc = acc, active = isActive and true or false,
+        hovered = hovered and true or false, alpha = t.alpha,
+        title = title, preview = isPreview and true or false,
+        pad = pad, hdrH = 34 * (t.fontScale or 1.0),
+    }
     if not isPreview then
         imgui.SetNextWindowPos(imgui.ImVec2(cfg.x, cfg.y), imgui.Cond.FirstUseEver)
         imgui.SetNextWindowSize(imgui.ImVec2(cfg.w, cfg.h), imgui.Cond.FirstUseEver)
     end
+    local roundVal = math.max(t.rounding or 0, 12)
     local roundVar = imgui.StyleVar.WindowRounding
     local bgCol = imgui.Col.WindowBg
     if isPreview then
         roundVar = imgui.StyleVar.ChildWindowRounding or imgui.StyleVar.ChildRounding or roundVar
         bgCol = imgui.Col.ChildWindowBg or imgui.Col.ChildBg or bgCol
     end
-    imgui.PushStyleVar(roundVar, t.rounding)
-    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(t.padding, t.padding * 0.75))
+    imgui.PushStyleVar(roundVar, roundVal)
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
     imgui.PushStyleVar(imgui.StyleVar.Alpha, hovered and 0.0 or t.alpha)
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
-    imgui.PushStyleColor(bgCol, ovVec4(t.bg, t.bgAlpha))
+    imgui.PushStyleColor(bgCol, ovVec4(t.bg, math.max(0.75, t.bgAlpha or 0.94)))
     imgui.PushStyleColor(imgui.Col.ResizeGrip, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.ResizeGripHovered, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.ResizeGripActive, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.Text, ovVec4(t.text))
     if isPreview then
-        imgui.BeginChild(winName, imgui.ImVec2(cfg.w, cfg.h), true, imgui.WindowFlags.NoScrollbar + (imgui.WindowFlags.NoScrollWithMouse or 0) + (imgui.WindowFlags.AlwaysUseWindowPadding or 0))
+        imgui.BeginChild(winName, imgui.ImVec2(cfg.w, cfg.h), false, imgui.WindowFlags.NoScrollbar + (imgui.WindowFlags.NoScrollWithMouse or 0))
     else
         imgui.Begin(winName, true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoTitleBar)
     end
-    imgui.SetWindowFontScale(t.fontScale)
-    local hdr = 0
-    if t.showTitle then
-        hdr = 22 * t.fontScale
-        if not st.hovered then
-            local wp, ws = imgui.GetWindowPos(), imgui.GetWindowSize()
-            local dl = imgui.GetWindowDrawList()
-            local tw = imgui.CalcTextSize(title).x * t.fontScale
-            dl:AddText(imgui.ImVec2(wp.x + (ws.x - tw) / 2, wp.y + 3 * t.fontScale), ovU32(t.title, t.alpha), title)
-            dl:AddLine(imgui.ImVec2(wp.x + t.padding, wp.y + hdr), imgui.ImVec2(wp.x + ws.x - t.padding, wp.y + hdr), ovU32(t.separator, t.bgAlpha * t.alpha), 1.0)
+    imgui.SetWindowFontScale(t.fontScale or 1.0)
+    local wp, ws = imgui.GetWindowPos(), imgui.GetWindowSize()
+    local dl = imgui.GetWindowDrawList()
+    st.wp, st.ws, st.dl, st.round = wp, ws, dl, roundVal
+    st.x = wp.x + pad
+    st.w = math.max(80, ws.x - pad * 2)
+    st.y = wp.y + st.hdrH + 8
+
+    if not st.hovered then
+        local a = t.alpha
+        -- Soft tinted backdrop glow behind header
+        dl:AddRectFilled(imgui.ImVec2(wp.x + 1, wp.y + 1), imgui.ImVec2(wp.x + ws.x - 1, wp.y + st.hdrH), ovU32({acc[1] * 0.16 + 0.04, acc[2] * 0.16 + 0.04, acc[3] * 0.16 + 0.04}, 0.82 * a), roundVal, 3)
+        -- Top glowing accent line
+        dl:AddRectFilled(imgui.ImVec2(wp.x + 16, wp.y), imgui.ImVec2(wp.x + ws.x - 16, wp.y + 2), ovU32(acc, 0.92 * a), 1)
+        -- Header bottom divider
+        dl:AddLine(imgui.ImVec2(wp.x + pad, wp.y + st.hdrH), imgui.ImVec2(wp.x + ws.x - pad, wp.y + st.hdrH), ovU32({1, 1, 1}, 0.07 * a), 1.0)
+
+        -- Icon chip
+        local chip = 22
+        local cx, cy = wp.x + pad, wp.y + (st.hdrH - chip) / 2
+        dl:AddRectFilled(imgui.ImVec2(cx, cy), imgui.ImVec2(cx + chip, cy + chip), ovU32(acc, 0.20 * a), 6)
+        dl:AddRect(imgui.ImVec2(cx, cy), imgui.ImVec2(cx + chip, cy + chip), ovU32(acc, 0.55 * a), 6, 15, 1.0)
+        local ic = meta.icon or fa.ICON_STAR
+        local isz = imgui.CalcTextSize(ic)
+        dl:AddText(imgui.ImVec2(cx + (chip - isz.x) / 2, cy + (chip - isz.y) / 2), ovU32(acc, a), ic)
+
+        -- Title
+        local tsz = imgui.CalcTextSize(title)
+        local tx = cx + chip + 8
+        dl:PushClipRect(imgui.ImVec2(tx, wp.y), imgui.ImVec2(wp.x + ws.x - 74, wp.y + st.hdrH), true)
+        dl:AddText(imgui.ImVec2(tx, wp.y + (st.hdrH - tsz.y) / 2), ovU32({0.96, 0.98, 1.0}, a), title)
+        dl:PopClipRect()
+
+        -- Right badge: Live timer pill if timer enabled, else status dot
+        if settings.overlayTimerEnabled then
+            local tmStr = (isPreview and "01:12:30") or (overlayTimer.running and overlayTimer.displayedTime or "00:00:00")
+            local tmCol = (isPreview or overlayTimer.running) and t.timer or t.muted
+            local tmSz = imgui.CalcTextSize(tmStr)
+            local pw = tmSz.x + 14
+            local ph = 18
+            local px = wp.x + ws.x - pad - pw
+            local py = wp.y + (st.hdrH - ph) / 2
+            dl:AddRectFilled(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), ovU32(tmCol, 0.14 * a), 9)
+            dl:AddRect(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), ovU32(tmCol, 0.45 * a), 9, 15, 1.0)
+            dl:AddText(imgui.ImVec2(px + 7, py + (ph - tmSz.y) / 2), ovU32(tmCol, a), tmStr)
+        else
+            local dotCol = isActive and {0.20, 0.92, 0.50} or {0.55, 0.58, 0.65}
+            local dx, dy = wp.x + ws.x - pad - 5, wp.y + st.hdrH / 2
+            if isActive then
+                dl:AddCircleFilled(imgui.ImVec2(dx, dy), 5.5, ovU32(dotCol, 0.22 * a), 12)
+            end
+            dl:AddCircleFilled(imgui.ImVec2(dx, dy), 3.0, ovU32(dotCol, a), 12)
         end
-        imgui.SetCursorPos(imgui.ImVec2(t.padding, hdr + 6))
-    else
-        imgui.SetCursorPos(imgui.ImVec2(t.padding, t.padding))
     end
     return st
 end
-function ovSeparator(st)
+
+local function ovEndV2(st, cfg)
     local t = st.t
-    local cy = imgui.GetCursorPosY()
+    local wp, ws, dl = st.wp, st.ws, st.dl
     if not st.hovered then
-        local wp, ws = imgui.GetWindowPos(), imgui.GetWindowSize()
-        local dl = imgui.GetWindowDrawList()
-        dl:AddLine(imgui.ImVec2(wp.x + t.padding, wp.y + cy + 2), imgui.ImVec2(wp.x + ws.x - t.padding, wp.y + cy + 2), ovU32(t.separator, t.alpha), 1.0)
+        local a = t.alpha
+        local acc = st.acc
+        local bCol = ovU32({acc[1] * 0.45 + 0.20, acc[2] * 0.45 + 0.20, acc[3] * 0.45 + 0.22}, 0.42 * a)
+        dl:AddRect(imgui.ImVec2(wp.x + 0.5, wp.y + 0.5), imgui.ImVec2(wp.x + ws.x - 0.5, wp.y + ws.y - 0.5), bCol, st.round, 15, 1.0)
     end
-    imgui.SetCursorPos(imgui.ImVec2(t.padding, cy + 8))
-end
-function ovTimerRow(label)
-    local imgui = OV_IMGUI
-    if settings.overlayTimerEnabled then
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + 4)
-        imgui.Text(label); imgui.SameLine()
-        if overlayTimer.running then
-            imgui.TextColored(imgui.ImVec4(0.3, 1.0, 1.0, 1), overlayTimer.displayedTime)
-        else
-            imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("00:00:00"))
+    -- Auto-fit height softly when live (keep user-chosen width)
+    if not st.preview and st.y and wp and ws then
+        local wantH = math.max(92, math.floor((st.y - wp.y) + st.pad + 1))
+        if math.abs(wantH - ws.y) >= 4 then
+            cfg.h = wantH
+            imgui.SetWindowSize(imgui.ImVec2(ws.x, wantH))
         end
     end
-end
-function ovEnd(st, cfg)
-    local t = st.t
-    local pos, size = imgui.GetWindowPos(), imgui.GetWindowSize()
-    if t.borderSize > 0 and not st.hovered then
-        local h = t.borderSize / 2
-        imgui.GetWindowDrawList():AddRect(imgui.ImVec2(pos.x + h, pos.y + h), imgui.ImVec2(pos.x + size.x - h, pos.y + size.y - h), ovU32(t.border, t.alpha), t.rounding, 15, t.borderSize)
-    end
-    if not st.preview and pos and pos.x > 0 and pos.y > 0 and (cfg.x ~= pos.x or cfg.y ~= pos.y or cfg.w ~= size.x or cfg.h ~= size.y) then
-        cfg.x, cfg.y, cfg.w, cfg.h = pos.x, pos.y, size.x, size.y; saveOverlayConfig()
+    if not st.preview and wp and wp.x > 0 and wp.y > 0 then
+        local nw, nh = ws.x, cfg.h
+        if cfg.x ~= wp.x or cfg.y ~= wp.y or cfg.w ~= nw then
+            cfg.x, cfg.y, cfg.w = wp.x, wp.y, nw
+            saveOverlayConfig()
+        end
     end
     if st.preview then imgui.EndChild() else imgui.End() end
     imgui.PopStyleColor(6)
     imgui.PopStyleVar(3)
 end
-function drawTaxiOverlay()
+
+local function ovSectionLbl(st, text)
+    if not st.hovered then
+        st.dl:AddText(imgui.ImVec2(st.x, st.y), ovU32(st.t.muted, 0.85 * st.alpha), text)
+    end
+    st.y = st.y + 16
+end
+
+local function ovMetricRow(st, label, valStr, valColVec, dotU32, rowH, itemId)
+    rowH = rowH or 18
+    if not st.hovered then
+        local dl, a = st.dl, st.alpha
+        local th = imgui.CalcTextSize("A").y
+        local ty = st.y + (rowH - th) / 2
+        local lx = st.x
+        local _drawn = false
+        if itemId and RHICON and RHICON.draw then
+            local _ok, _d = pcall(RHICON.draw, dl, itemId, lx, st.y + (rowH - 14) / 2, 14, ovU32({1, 1, 1}, a))
+            if _ok and _d == true then _drawn = true; lx = lx + 18 end
+        end
+        if not _drawn and dotU32 then
+            dl:AddCircleFilled(imgui.ImVec2(lx + 4, st.y + rowH / 2), 2.8, dotU32, 10)
+            lx = lx + 12
+        end
+        local vsz = imgui.CalcTextSize(valStr)
+        local rx = st.x + st.w - vsz.x
+        dl:PushClipRect(imgui.ImVec2(lx, st.y), imgui.ImVec2(math.max(lx + 10, rx - 8), st.y + rowH), true)
+        dl:AddText(imgui.ImVec2(lx, ty), ovU32({0.80, 0.84, 0.90}, a), label)
+        dl:PopClipRect()
+        dl:AddText(imgui.ImVec2(rx, ty), ovU32(valColVec, a), valStr)
+    end
+    st.y = st.y + rowH
+end
+
+local function ovKpiPair(st, l1, v1, c1, l2, v2, c2)
+    local h = 44
+    local gap = 8
+    local kw = (st.w - gap) / 2
+    if not st.hovered then
+        local dl, a = st.dl, st.alpha
+        local items = { {st.x, l1, v1, c1}, {st.x + kw + gap, l2, v2, c2} }
+        for _, it in ipairs(items) do
+            local bx, lbl, val, col = it[1], it[2], it[3], it[4]
+            dl:AddRectFilled(imgui.ImVec2(bx, st.y), imgui.ImVec2(bx + kw, st.y + h), ovU32({1, 1, 1}, 0.045 * a), 8)
+            dl:AddRect(imgui.ImVec2(bx, st.y), imgui.ImVec2(bx + kw, st.y + h), ovU32(col, 0.25 * a), 8, 15, 1.0)
+            dl:PushClipRect(imgui.ImVec2(bx + 8, st.y), imgui.ImVec2(bx + kw - 6, st.y + h), true)
+            dl:AddText(imgui.ImVec2(bx + 9, st.y + 6), ovU32({0.62, 0.67, 0.74}, a), lbl)
+            dl:AddText(imgui.ImVec2(bx + 9, st.y + 22), ovU32(col, a), val)
+            dl:PopClipRect()
+        end
+    end
+    st.y = st.y + h + 7
+end
+
+local function ovHeroBox(st, label, totalVal, extraStr, extraCol, rateHr)
+    local hasSub = (rateHr and rateHr > 0) or (extraStr and extraStr ~= "")
+    local h = hasSub and 48 or 34
+    local t = st.t
+    local inc = t.income
+    if not st.hovered then
+        local dl, a = st.dl, st.alpha
+        dl:AddRectFilled(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32(inc, 0.10 * a), 9)
+        dl:AddRect(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32(inc, 0.36 * a), 9, 15, 1.0)
+        local totStr = formatNumber(totalVal or 0) .. "$"
+        local tsz = imgui.CalcTextSize(totStr)
+        local ly = hasSub and (st.y + 7) or (st.y + (h - tsz.y) / 2)
+        dl:AddText(imgui.ImVec2(st.x + 10, ly), ovU32({0.78, 0.84, 0.90}, a), label)
+        dl:AddText(imgui.ImVec2(st.x + st.w - 10 - tsz.x, ly), ovU32(inc, a), totStr)
+        if hasSub then
+            if extraStr and extraStr ~= "" then
+                dl:AddText(imgui.ImVec2(st.x + 10, st.y + 26), ovU32(extraCol or t.az, a), extraStr)
+            end
+            if rateHr and rateHr > 0 then
+                local rStr = "~" .. ovShortMoney(rateHr) .. u8("/ч")
+                local rsz = imgui.CalcTextSize(rStr)
+                dl:AddText(imgui.ImVec2(st.x + st.w - 10 - rsz.x, st.y + 26), ovU32(st.acc, 0.95 * a), rStr)
+            end
+        end
+    end
+    st.y = st.y + h + 6
+end
+
+local function ovGoalStrip(st, earned)
+    local goal = settings.totalIncomeGoal or 0
+    if not goal or goal <= 0 then return end
+    local pct = math.min(1.0, math.max(0, (earned or 0) / goal))
+    local h = 20
+    if not st.hovered then
+        local dl, a = st.dl, st.alpha
+        local lbl = u8("Цель дня")
+        local pStr = math.floor(pct * 100 + 0.5) .. "%"
+        local psz = imgui.CalcTextSize(pStr)
+        dl:AddText(imgui.ImVec2(st.x + 1, st.y), ovU32({0.58, 0.63, 0.70}, a), lbl)
+        dl:AddText(imgui.ImVec2(st.x + st.w - 1 - psz.x, st.y), ovU32(pct >= 1 and st.t.income or st.acc, a), pStr)
+        local by = st.y + 15
+        dl:AddRectFilled(imgui.ImVec2(st.x, by), imgui.ImVec2(st.x + st.w, by + 4), ovU32({1, 1, 1}, 0.08 * a), 2)
+        if pct > 0 then
+            dl:AddRectFilled(imgui.ImVec2(st.x, by), imgui.ImVec2(st.x + math.max(4, st.w * pct), by + 4), ovU32(pct >= 1 and st.t.income or st.acc, a), 2)
+        end
+    end
+    st.y = st.y + h + 4
+end
+
+local function ovIdleMsg(st, text)
+    local h = 44
+    if not st.hovered then
+        local dl, a = st.dl, st.alpha
+        dl:AddRectFilled(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32({1, 1, 1}, 0.03 * a), 8)
+        local sz = imgui.CalcTextSize(text)
+        dl:PushClipRect(imgui.ImVec2(st.x + 6, st.y), imgui.ImVec2(st.x + st.w - 6, st.y + h), true)
+        dl:AddText(imgui.ImVec2(st.x + math.max(8, (st.w - sz.x) / 2), st.y + (h - sz.y) / 2), ovU32(st.t.muted, a), text)
+        dl:PopClipRect()
+    end
+    st.y = st.y + h + 2
+end
+
+local function ovThinSep(st)
+    if not st.hovered then
+        st.dl:AddLine(imgui.ImVec2(st.x, st.y + 2), imgui.ImVec2(st.x + st.w, st.y + 2), ovU32({1, 1, 1}, 0.07 * st.alpha), 1.0)
+    end
+    st.y = st.y + 8
+end
+
+function ovBegin(cfg, winName, title, isPreview)
+    return ovBeginV2(cfg, winName, title, "farm", true, isPreview)
+end
+function ovSeparator(st) ovThinSep(st) end
+function ovTimerRow(label)
     local imgui = OV_IMGUI
+    if settings.overlayTimerEnabled then
+        imgui.Text(label); imgui.SameLine()
+        imgui.TextColored(overlayTimer.running and imgui.ImVec4(0.3, 1.0, 1.0, 1) or imgui.ImVec4(0.6, 0.6, 0.6, 1), overlayTimer.running and overlayTimer.displayedTime or "00:00:00")
+    end
+end
+function ovEnd(st, cfg) ovEndV2(st, cfg) end
+
+-- 1. ТАКСИ
+function drawTaxiOverlay()
     local cfg = taxiOverlayConfig
-    local st = ovBegin(cfg, u8("Такси (оверлей)"), u8("Такси"))
+    local st = ovBeginV2(cfg, u8("Такси (оверлей)"), u8("Такси"), "taxi", true, false)
     local tc = taxiOvCache
     if not tc or os.clock() - tc.t >= 1.0 then
         tc = {t = os.clock(), total = 0, trips = 0}
@@ -13073,133 +20742,155 @@ function drawTaxiOverlay()
         end
         taxiOvCache = tc
     end
-    local todayTotal, tripsCount = tc.total, tc.trips
-    imgui.Text(u8("Поездок сегодня: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), tostring(tripsCount))
-    imgui.Spacing()
-    ovSeparator(st)
-    imgui.Text(u8("Доход: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(todayTotal) .. "$")
-    ovTimerRow(u8("Время: "))
-    ovEnd(st, cfg)
+    local avg = tc.trips > 0 and math.floor(tc.total / tc.trips + 0.5) or 0
+    ovKpiPair(st, u8("Поездок"), formatNumber(tc.trips), st.acc, u8("Ср. чек"), ovShortMoney(avg), st.t.income)
+    ovHeroBox(st, u8("Доход сегодня"), tc.total, nil, nil, ovRatePerHour(tc.total))
+    ovGoalStrip(st, (homeDashCache and homeDashCache.total) or tc.total)
+    ovEndV2(st, cfg)
 end
+
+-- 2. ФЕРМА
 function drawFarmOverlay()
-    local imgui = OV_IMGUI
     local cfg = overlayConfigs[WORK_TYPES.FARM]
-    local st = ovBegin(cfg, u8("Добыча за сегодня (Ферма)"), u8("Ферма"))
-    if currentWork == WORK_TYPES.FARM then
+    local isAct = (currentWork == WORK_TYPES.FARM)
+    local st = ovBeginV2(cfg, u8("Добыча за сегодня (Ферма)"), u8("Ферма"), "farm", isAct, false)
+    if isAct then
         local useSession = overlaySessionActive[WORK_TYPES.FARM]
         local displayData = useSession and overlaySessionResources[WORK_TYPES.FARM] or getTodayStats()
         local todayTotal = 0
         for _, k in ipairs(config.resourceOrder) do
-            local price = getPriceForResource(k, WORK_TYPES.FARM)
-            todayTotal = todayTotal + ((displayData[k] or 0) * price)
+            todayTotal = todayTotal + ((displayData[k] or 0) * getPriceForResource(k, WORK_TYPES.FARM))
         end
+        ovSectionLbl(st, useSession and u8("РЕСУРСЫ (СЕССИЯ)") or u8("РЕСУРСЫ ЗА ДЕНЬ"))
+        local rCols = OV_META.farm.resCols
         for _, k in ipairs(config.resourceOrder) do
-            imgui.Text(u8(config.resourceNames[k] .. ": ")); imgui.SameLine()
-            imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), formatNumber(displayData[k] or 0))
+            local qty = displayData[k] or 0
+            local val = qty * getPriceForResource(k, WORK_TYPES.FARM)
+            local vTxt = formatNumber(qty) .. (val > 0 and ("  (" .. ovShortMoney(val) .. ")") or "")
+            ovMetricRow(st, u8(config.resourceNames[k]), vTxt, qty > 0 and st.t.value or st.t.muted, ovU32({(rCols[k] and (rCols[k] % 256)/255 or 0.5), (rCols[k] and (math.floor(rCols[k]/256)%256)/255 or 0.8), (rCols[k] and (math.floor(rCols[k]/65536)%256)/255 or 0.5)}, st.alpha), 18, RHICON and RHICON.itemFor and RHICON.itemFor(WORK_TYPES.FARM, k))
         end
-        imgui.Spacing()
-        ovSeparator(st)
-        imgui.Text(u8("Доход: ")); imgui.SameLine()
-        imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(todayTotal) .. "$")
-        ovTimerRow(u8("Время работы: "))
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), todayTotal, nil, nil, ovRatePerHour(todayTotal))
+        ovGoalStrip(st, (homeDashCache and homeDashCache.total) or todayTotal)
     else
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Переключитесь на ферму"))
+        ovIdleMsg(st, u8("Переключитесь на работу Ферма"))
     end
-    ovEnd(st, cfg)
+    ovEndV2(st, cfg)
 end
+
+-- 3. ШАХТА
 function drawMineOverlay()
-    local imgui = OV_IMGUI
     local cfg = overlayConfigs[WORK_TYPES.MINE]
-    local st = ovBegin(cfg, u8("Добыча за сегодня (Шахта)"), u8("Шахта"))
-    if currentWork == WORK_TYPES.MINE then
+    local isAct = (currentWork == WORK_TYPES.MINE)
+    local st = ovBeginV2(cfg, u8("Добыча за сегодня (Шахта)"), u8("Шахта"), "mine", isAct, false)
+    if isAct then
         local useSession = overlaySessionActive[WORK_TYPES.MINE]
         local displayData = useSession and overlaySessionResources[WORK_TYPES.MINE] or getTodayStats()
         local todayTotal = 0
         for _, k in ipairs(config.resourceOrder) do
-            local price = getPriceForResource(k, WORK_TYPES.MINE)
-            todayTotal = todayTotal + ((displayData[k] or 0) * price)
+            todayTotal = todayTotal + ((displayData[k] or 0) * getPriceForResource(k, WORK_TYPES.MINE))
         end
+        local rCols = OV_META.mine.resCols
+        local function hexToRgb(h)
+            if not h then return {0.6, 0.7, 0.8} end
+            return {(h % 256) / 255, (math.floor(h / 256) % 256) / 255, (math.floor(h / 65536) % 256) / 255}
+        end
+        ovSectionLbl(st, useSession and u8("ДОБЫЧА (СЕССИЯ)") or u8("ДОБЫЧА ЗА ДЕНЬ"))
         if settings.overlayColumns == 1 or settings.regularmineEnabled then
             local resList = settings.regularmineEnabled and {"stone", "metal", "bronze", "silver", "gold"} or config.resourceOrder
             for _, k in ipairs(resList) do
-                imgui.Text(u8(config.resourceNames[k] .. ": ")); imgui.SameLine()
-                imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), formatNumber(displayData[k] or 0))
+                local qty = displayData[k] or 0
+                ovMetricRow(st, u8(config.resourceNames[k]), formatNumber(qty), qty > 0 and st.t.value or st.t.muted, ovU32(hexToRgb(rCols[k]), st.alpha), 17, RHICON and RHICON.itemFor and RHICON.itemFor(WORK_TYPES.MINE, k))
             end
         else
-            local contentWidth = imgui.GetWindowSize().x - 2 * st.t.padding; local colWidth = contentWidth / 2
-            imgui.Columns(2, "overlay_mine_cols", false); imgui.SetColumnWidth(0, colWidth - 24)
-            for _, k in ipairs(config.leftColumnOrder) do
-                imgui.Text(u8(config.resourceNames[k] .. ": ")); imgui.SameLine()
-                imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), formatNumber(displayData[k] or 0)); imgui.NextColumn()
+            local left = config.leftColumnOrder
+            local right = config.rightColumnOrder
+            local rows = math.max(#left, #right)
+            local colGap = 12
+            local cw = (st.w - colGap) / 2
+            local dl, a = st.dl, st.alpha
+            local th = imgui.CalcTextSize("A").y
+            for i = 1, rows do
+                local ry = st.y
+                local function drawCell(bx, k)
+                    if not k or st.hovered then return end
+                    local qty = displayData[k] or 0
+                    local valStr = formatNumber(qty)
+                    local vsz = imgui.CalcTextSize(valStr)
+                    local nm = u8(config.resourceNames[k] or k)
+                    local _mid = RHICON and RHICON.itemFor and RHICON.itemFor(WORK_TYPES.MINE, k)
+                    local _okM, _drM = false, false
+                    if _mid and RHICON and RHICON.draw then
+                        _okM, _drM = pcall(RHICON.draw, dl, _mid, bx, ry + 2, 13, ovU32({1, 1, 1}, a))
+                    end
+                    local _txOff = (_okM and _drM == true) and 16 or 10
+                    if not (_okM and _drM == true) then
+                        dl:AddCircleFilled(imgui.ImVec2(bx + 3, ry + 8.5), 2.5, ovU32(hexToRgb(rCols[k]), a), 8)
+                    end
+                    dl:PushClipRect(imgui.ImVec2(bx + _txOff, ry), imgui.ImVec2(bx + cw - vsz.x - 5, ry + 17), true)
+                    dl:AddText(imgui.ImVec2(bx + _txOff, ry + (17 - th) / 2), ovU32({0.80, 0.84, 0.90}, a), nm)
+                    dl:PopClipRect()
+                    dl:AddText(imgui.ImVec2(bx + cw - vsz.x, ry + (17 - th) / 2), ovU32(qty > 0 and st.t.value or st.t.muted, a), valStr)
+                end
+                drawCell(st.x, left[i])
+                drawCell(st.x + cw + colGap, right[i])
+                st.y = st.y + 17
             end
-            imgui.SetColumnWidth(1, colWidth + 20)
-            for _, k in ipairs(config.rightColumnOrder) do
-                imgui.Text(u8(config.resourceNames[k] .. ": ")); imgui.SameLine()
-                imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), formatNumber(displayData[k] or 0)); imgui.NextColumn()
-            end
-            imgui.Columns(1)
         end
-        imgui.Spacing()
-        ovSeparator(st)
-        imgui.Text(u8("Доход: ")); imgui.SameLine()
-        imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(todayTotal) .. "$")
-        ovTimerRow(u8("Время работы: "))
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), todayTotal, nil, nil, ovRatePerHour(todayTotal))
         if settings.mineSpawnTimerEnabled then
-            ovSeparator(st)
+            ovThinSep(st)
             local stoneTimer, golemTimer = getSpawnTimers()
             if stoneTimer then
-                local stoneMin = math.floor(stoneTimer / 60); local stoneSec = stoneTimer % 60
-                imgui.Text(u8("До спавна камней: ")); imgui.SameLine()
-                imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), string.format("%02d:%02d", stoneMin, stoneSec))
+                local sStr = string.format("%02d:%02d", math.floor(stoneTimer / 60), stoneTimer % 60)
+                local gStr = golemTimer and string.format("%02d:%02d", math.floor(golemTimer / 60), golemTimer % 60) or "--:--"
+                ovKpiPair(st, u8("Спавн камней"), sStr, st.t.value, u8("Спавн големов"), gStr, st.acc)
             else
-                imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Шахта закрыта"))
-            end
-            if golemTimer then
-                local golemMin = math.floor(golemTimer / 60); local golemSec = golemTimer % 60
-                imgui.Text(u8("До спавна големов: ")); imgui.SameLine()
-                imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), string.format("%02d:%02d", golemMin, golemSec))
+                ovMetricRow(st, u8("Подземная шахта"), u8("Закрыта"), st.t.muted, ovU32({0.6, 0.6, 0.6}, st.alpha), 18)
             end
         end
     else
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Переключитесь на шахту"))
+        ovIdleMsg(st, u8("Переключитесь на работу Шахта"))
     end
-    ovEnd(st, cfg)
+    ovEndV2(st, cfg)
 end
+
+-- 4. ЛЕСОПИЛКА
 function drawSawmillOverlay()
-    local imgui = OV_IMGUI
     local cfg = overlayConfigs[WORK_TYPES.SAWMILL]
-    local st = ovBegin(cfg, u8("Добыча за сегодня (Лесопилка)"), u8("Лесопилка"))
-    if currentWork == WORK_TYPES.SAWMILL then
+    local isAct = (currentWork == WORK_TYPES.SAWMILL)
+    local st = ovBeginV2(cfg, u8("Добыча за сегодня (Лесопилка)"), u8("Лесопилка"), "sawmill", isAct, false)
+    if isAct then
         local useSession = overlaySessionActive[WORK_TYPES.SAWMILL]
         local displayData = useSession and overlaySessionResources[WORK_TYPES.SAWMILL] or getTodayStats()
         local todayTotal = 0
         for _, k in ipairs(config.resourceOrder) do
-            local price = getPriceForResource(k, WORK_TYPES.SAWMILL)
-            todayTotal = todayTotal + ((displayData[k] or 0) * price)
+            todayTotal = todayTotal + ((displayData[k] or 0) * getPriceForResource(k, WORK_TYPES.SAWMILL))
         end
+        ovSectionLbl(st, useSession and u8("РЕСУРСЫ (СЕССИЯ)") or u8("РЕСУРСЫ ЗА ДЕНЬ"))
         for _, k in ipairs(config.resourceOrder) do
-            imgui.Text(u8(config.resourceNames[k] .. ": ")); imgui.SameLine()
-            imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), formatNumber(displayData[k] or 0))
+            local qty = displayData[k] or 0
+            local val = qty * getPriceForResource(k, WORK_TYPES.SAWMILL)
+            local vTxt = formatNumber(qty) .. (val > 0 and ("  (" .. ovShortMoney(val) .. ")") or "")
+            ovMetricRow(st, u8(config.resourceNames[k]), vTxt, qty > 0 and st.t.value or st.t.muted, ovU32(st.acc, st.alpha), 19, RHICON and RHICON.itemFor and RHICON.itemFor(WORK_TYPES.SAWMILL, k))
         end
-        imgui.Spacing()
-        ovSeparator(st)
-        imgui.Text(u8("Доход: ")); imgui.SameLine()
-        imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(todayTotal) .. "$")
-        ovTimerRow(u8("Время работы: "))
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), todayTotal, nil, nil, ovRatePerHour(todayTotal))
+        ovGoalStrip(st, (homeDashCache and homeDashCache.total) or todayTotal)
     else
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Переключитесь на лесопилку"))
+        ovIdleMsg(st, u8("Переключитесь на Лесопилку"))
     end
-    ovEnd(st, cfg)
+    ovEndV2(st, cfg)
 end
+
+-- 5. НЕФТЕВЫШКИ
 function drawOilOverlay()
-    local imgui = OV_IMGUI
     local cfg = oilOverlayConfig
-    local st = ovBegin(cfg, u8("Доход за сегодня (Нефтевышки)"), u8("Нефтевышки"))
+    local st = ovBeginV2(cfg, u8("Доход за сегодня (Нефтевышки)"), u8("Нефтевышки"), "oil", oilWorkActive, false)
     if not oilWorkActive then
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Переключитесь на нефтевышки"))
-        ovEnd(st, cfg)
+        ovIdleMsg(st, u8("Переключитесь на Нефтевышки"))
+        ovEndV2(st, cfg)
         return
     end
     local oc = oilOvCache
@@ -13214,23 +20905,14 @@ function drawOilOverlay()
         end
         oilOvCache = oc
     end
-    local todayAll, todayAZ = oc.all, oc.az
-    imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1), u8("Доход за день"))
-    imgui.Text(u8("Доход: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(todayAll) .. "$")
-    imgui.Text(u8("AZ: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.0, 0.8, 1.0, 1), formatNumber(todayAZ))
-    imgui.Spacing()
-    ovSeparator(st)
-    imgui.Spacing()
-    imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1), u8("Доход за сессию"))
-    imgui.Text(u8("Доход: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(oilSessionData.money) .. "$")
-    imgui.Text(u8("AZ: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.0, 0.8, 1.0, 1), formatNumber(oilSessionData.az))
-    ovTimerRow(u8("Время работы: "))
-    ovEnd(st, cfg)
+    ovKpiPair(st, u8("AZ сегодня"), formatNumber(oc.az) .. " AZ", st.t.az, u8("AZ сессия"), formatNumber(oilSessionData.az) .. " AZ", st.t.az)
+    ovMetricRow(st, u8("За сессию ($)"), formatNumber(oilSessionData.money) .. "$", st.t.value, ovU32(st.acc, st.alpha), 19)
+    ovThinSep(st)
+    ovHeroBox(st, u8("Доход за день"), oc.all, oc.az > 0 and ("+" .. formatNumber(oc.az) .. " AZ") or nil, st.t.az, ovRatePerHour(oc.all))
+    ovGoalStrip(st, (homeDashCache and homeDashCache.total) or oc.all)
+    ovEndV2(st, cfg)
 end
+
 function ovResetTheme()
     ovThemes()[ovStyleIdx()] = ovDefaults(ovStyleIdx())
     ovSaveThemes()
@@ -13248,19 +20930,18 @@ function ovColorRow(label, key)
     imgui.Text(label)
     if imgui.BeginPopup("ov_picker##" .. key) then
         local col = imgui.ImFloat4(c[1], c[2], c[3], 1.0)
-        if imgui.ColorPicker4("##ov_pick_" .. key, col, imgui.ColorEditFlags.NoSidePreview + imgui.ColorEditFlags.NoAlpha) then
-            t[key] = {col.v[1], col.v[2], col.v[3]}
+        if imgui.ColorPicker4("##ov_cp_" .. key, col, imgui.ColorEditFlags.NoAlpha) then
+            c[1], c[2], c[3] = col.v[1], col.v[2], col.v[3]
             ovSaveThemes()
         end
         imgui.EndPopup()
     end
 end
-function ovSliderRow(label, key, minv, maxv, fmt)
+function ovSliderRow(label, key, minV, maxV, fmt)
     local t = ovTheme()
-    imgui.Text(label)
-    imgui.PushItemWidth(220)
     local v = imgui.ImFloat(t[key])
-    if imgui.SliderFloat("##ov_sl_" .. key, v, minv, maxv, fmt or "%.2f") then
+    imgui.PushItemWidth(220)
+    if imgui.SliderFloat(label, v, minV, maxV, fmt or "%.2f") then
         t[key] = v.v
         ovSaveThemes()
     end
@@ -13274,144 +20955,145 @@ function ovCheckRow(label, key)
         ovSaveThemes()
     end
 end
-OV_PREVIEW_NAMES = {"Ферма", "Шахта", "Лесопилка", "Нефтевышки", "Такси", "Инкассатор"}
+OV_PREVIEW_NAMES = {"Ферма", "Шахта", "Лесопилка", "Нефтевышки", "Такси", "Инкассатор", "Ремонт дорог"}
+
+-- 6. РЕМОНТНИК ДОРОГ
+function drawRoadOverlay()
+    local cfg = roadOverlayConfig
+    local isAct = rhRoadOn()
+    local st = ovBeginV2(cfg, u8("Ремонт дорог (оверлей)"), u8("Ремонт дорог"), "road", isAct, false)
+    if not isAct then
+        ovIdleMsg(st, u8("Начните работу ремонтника дорог"))
+        ovEndV2(st, cfg)
+        return
+    end
+    local rc = roadOvCache
+    if not rc or os.clock() - rc.t >= 1.0 then
+        rc = {t = os.clock(), total = 0, stages = 0, bonus = 0, crates = 0}
+        local gameDate = getGameDate()
+        if roadLog then
+            for _, log in ipairs(roadLog) do
+                if getGameDate(log.time) ~= gameDate then break end
+                rc.total = rc.total + (log.money or 0)
+                rc.bonus = rc.bonus + rhLootSum(log)
+                rc.crates = rc.crates + (log.loot and #log.loot or 0)
+                rc.stages = rc.stages + 1
+            end
+        end
+        roadOvCache = rc
+    end
+    local grand = rc.total + rc.bonus
+    ovKpiPair(st, u8("Действий"), formatNumber(rc.stages), st.acc, u8("Ларцов"), formatNumber(rc.crates) .. u8(" шт."), st.t.value)
+    ovMetricRow(st, u8("Зарплата"), formatNumber(rc.total) .. "$", st.t.income, ovU32(st.acc, st.alpha), 18)
+    ovMetricRow(st, u8("Бонусы (ларцы)"), formatNumber(rc.bonus) .. "$", rc.bonus > 0 and st.t.value or st.t.muted, ovU32(st.t.value, st.alpha), 18)
+    ovThinSep(st)
+    ovHeroBox(st, u8("Итого сегодня"), grand, nil, nil, ovRatePerHour(grand))
+    ovGoalStrip(st, (homeDashCache and homeDashCache.total) or grand)
+    ovEndV2(st, cfg)
+end
+
+-- 7. ИНКАССАТОР
 function drawIncassOverlay()
-    local imgui = OV_IMGUI
     local cfg = incassOverlayConfig
-    local st = ovBegin(cfg, u8("Инкассатор (оверлей)"), u8("Инкассатор"))
+    local st = ovBeginV2(cfg, u8("Инкассатор (оверлей)"), u8("Инкассатор"), "incass", incassWorkActive, false)
     if not incassWorkActive then
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("Переключитесь на инкассатора"))
-        ovEnd(st, cfg)
+        ovIdleMsg(st, u8("Переключитесь на Инкассатора"))
+        ovEndV2(st, cfg)
         return
     end
     local s = getIncassOverlayStats()
-    imgui.Text(u8("Выплат сегодня: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), tostring(s.payouts))
-    imgui.Text(u8("Доход с банкоматов: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(s.money) .. "$")
-    imgui.Spacing()
-    ovSeparator(st)
-    imgui.Text(u8("Акций получено: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(1.0, 0.8, 0.2, 1), tostring(s.stocks) .. u8(" шт."))
-    imgui.Text(u8("Доход с акций: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(s.stockIncome) .. "$" .. (s.anyAvg and "*" or ""))
-    if s.anyAvg then
-        imgui.TextColored(imgui.ImVec4(0.6, 0.6, 0.6, 1), u8("* средняя цена за 7 дней"))
-    end
-    imgui.Spacing()
-    ovSeparator(st)
-    imgui.Text(u8("Всего: ")); imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.3, 1.0, 0.3, 1), formatNumber(s.total) .. "$")
-    ovTimerRow(u8("Время: "))
-    ovEnd(st, cfg)
+    ovKpiPair(st, u8("Выплат"), formatNumber(s.payouts), st.acc, u8("Акций"), formatNumber(s.stocks) .. u8(" шт."), st.t.value)
+    ovMetricRow(st, u8("Банкоматы"), formatNumber(s.money) .. "$", st.t.income, ovU32(st.acc, st.alpha), 18)
+    ovMetricRow(st, u8("С акций") .. (s.anyAvg and "*" or ""), formatNumber(s.stockIncome) .. "$", s.stockIncome > 0 and st.t.value or st.t.muted, ovU32(st.t.value, st.alpha), 18)
+    ovThinSep(st)
+    ovHeroBox(st, u8("Всего сегодня"), s.total, s.anyAvg and u8("* ср. цена 7 дн.") or nil, st.t.muted, ovRatePerHour(s.total))
+    ovGoalStrip(st, (homeDashCache and homeDashCache.total) or s.total)
+    ovEndV2(st, cfg)
 end
-function ovPreviewIncass(st)
-    local imgui = OV_IMGUI
-    local VAL = imgui.ImVec4(1.0, 0.8, 0.2, 1)
-    local INC = imgui.ImVec4(0.3, 1.0, 0.3, 1)
-    local MUT = imgui.ImVec4(0.5, 0.5, 0.5, 1)
-    local function pair(lbl, val, col)
-        imgui.Text(u8(lbl)); imgui.SameLine(); imgui.TextColored(col, val)
-    end
-    pair("Выплат сегодня: ", "23", VAL)
-    pair("Доход с банкоматов: ", "1.840.000$", INC)
-    imgui.Spacing(); ovSeparator(st)
-    pair("Акций получено: ", "5 шт.", VAL)
-    pair("Доход с акций: ", "2.350.000$*", INC)
-    imgui.TextColored(MUT, u8("* средняя цена за 7 дней"))
-    imgui.Spacing(); ovSeparator(st)
-    pair("Всего: ", "4.190.000$", INC)
-    if settings.overlayTimerEnabled then
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + 4)
-        imgui.Text(u8("Время: ")); imgui.SameLine()
-        imgui.TextColored(imgui.ImVec4(0.3, 1.0, 1.0, 1), "01:12:30")
-    end
-end
+
 function ovPreviewBody(kind, st)
-    if kind == 6 then return ovPreviewIncass(st) end
-    local imgui = OV_IMGUI
-    local VAL = imgui.ImVec4(1.0, 0.8, 0.2, 1)
-    local INC = imgui.ImVec4(0.3, 1.0, 0.3, 1)
-    local AZC = imgui.ImVec4(0.0, 0.8, 1.0, 1)
-    local MUT = imgui.ImVec4(0.5, 0.5, 0.5, 1)
-    local function pair(lbl, val, col)
-        imgui.Text(u8(lbl)); imgui.SameLine(); imgui.TextColored(col, val)
-    end
-    local function timerRow()
-        if settings.overlayTimerEnabled then
-            imgui.SetCursorPosY(imgui.GetCursorPosY() + 4)
-            imgui.Text(u8("Время работы: ")); imgui.SameLine()
-            imgui.TextColored(imgui.ImVec4(0.3, 1.0, 1.0, 1), "01:12:30")
-        end
-    end
     if kind == 1 then
-        pair("Лён: ", "124", VAL); pair("Хлопок: ", "58", VAL); pair("Кусок редкой ткани: ", "7", VAL)
-        pair("Вода для личных грядок: ", "312", VAL); pair("Краситель: ", "21", VAL); pair("Уголь: ", "45", VAL)
-        imgui.Spacing(); ovSeparator(st)
-        pair("Доход: ", "2.480.000$", INC); timerRow()
+        ovSectionLbl(st, u8("РЕСУРСЫ ЗА ДЕНЬ"))
+        ovMetricRow(st, u8("Лён"), "124  (496k$)", st.t.value, ovU32({0.35, 0.78, 0.47}, st.alpha), 18, 595)
+        ovMetricRow(st, u8("Хлопок"), "58  (232k$)", st.t.value, ovU32({0.94, 0.94, 0.94}, st.alpha), 18, 594)
+        ovMetricRow(st, u8("Редкая ткань"), "7  (1.4kk$)", st.t.value, ovU32({0.71, 0.45, 0.96}, st.alpha), 18, 1692)
+        ovMetricRow(st, u8("Вода"), "312  (312k$)", st.t.value, ovU32({1.0, 0.63, 0.25}, st.alpha), 18, 7795)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), 2480000, nil, nil, 2050000)
+        ovGoalStrip(st, 2480000)
     elseif kind == 2 then
-        if settings.overlayColumns == 1 or settings.regularmineEnabled then
-            pair("Камень: ", "540", VAL); pair("Металл: ", "212", VAL); pair("Бронза: ", "96", VAL)
-            pair("Серебро: ", "48", VAL); pair("Золото: ", "19", VAL)
-        else
-            local colWidth = (imgui.GetWindowSize().x - 2 * st.t.padding) / 2
-            imgui.Columns(2, "overlay_preview_cols", false); imgui.SetColumnWidth(0, colWidth - 24)
-            local left = {{"Камень: ", "540"}, {"Металл: ", "212"}, {"Бронза: ", "96"}, {"Серебро: ", "48"}, {"Золото: ", "19"}}
-            local right = {{"Алмазный камень: ", "6"}, {"Прочная ткань: ", "33"}, {"Шахтерский сплав: ", "12"}, {"Темная материя: ", "4"}}
-            for _, r in ipairs(left) do pair(r[1], r[2], VAL); imgui.NextColumn() end
-            imgui.SetColumnWidth(1, colWidth + 20)
-            for _, r in ipairs(right) do pair(r[1], r[2], VAL); imgui.NextColumn() end
-            imgui.Columns(1)
-        end
-        imgui.Spacing(); ovSeparator(st)
-        pair("Доход: ", "5.120.000$", INC); timerRow()
+        ovSectionLbl(st, u8("ДОБЫЧА ЗА ДЕНЬ"))
+        ovMetricRow(st, u8("Камень"), "540", st.t.value, ovU32({0.71, 0.73, 0.77}, st.alpha), 17, 596)
+        ovMetricRow(st, u8("Металл"), "212", st.t.value, ovU32({0.78, 0.64, 0.48}, st.alpha), 17, 597)
+        ovMetricRow(st, u8("Алмазный камень"), "6", st.t.value, ovU32({0.25, 0.88, 1.0}, st.alpha), 17, 7425)
+        ovMetricRow(st, u8("Тёмная материя"), "4", st.t.value, ovU32({1.0, 0.30, 0.49}, st.alpha), 17, 7281)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), 5120000, nil, nil, 4240000)
         if settings.mineSpawnTimerEnabled then
-            ovSeparator(st)
-            pair("До спавна камней: ", "03:25", VAL)
-            pair("До спавна големов: ", "11:40", VAL)
+            ovThinSep(st)
+            ovKpiPair(st, u8("Спавн камней"), "03:25", st.t.value, u8("Спавн големов"), "11:40", st.acc)
         end
     elseif kind == 3 then
-        pair("Дрова: ", "240", VAL); pair("Древесина высшего качества: ", "18", VAL)
-        imgui.Spacing(); ovSeparator(st)
-        pair("Доход: ", "1.350.000$", INC); timerRow()
+        ovSectionLbl(st, u8("РЕСУРСЫ ЗА ДЕНЬ"))
+        ovMetricRow(st, u8("Дрова"), "240  (720k$)", st.t.value, ovU32(st.acc, st.alpha), 19, 566)
+        ovMetricRow(st, u8("Кач. древесина"), "18  (630k$)", st.t.value, ovU32(st.acc, st.alpha), 19, 4032)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого доход"), 1350000, nil, nil, 1120000)
+        ovGoalStrip(st, 1350000)
     elseif kind == 4 then
-        imgui.TextColored(MUT, u8("Доход за день"))
-        pair("Доход: ", "3.900.000$", INC); pair("AZ: ", "120", AZC)
-        imgui.Spacing(); ovSeparator(st); imgui.Spacing()
-        imgui.TextColored(MUT, u8("Доход за сессию"))
-        pair("Доход: ", "1.200.000$", INC); pair("AZ: ", "40", AZC)
-        timerRow()
+        ovKpiPair(st, u8("AZ сегодня"), "120 AZ", st.t.az, u8("AZ сессия"), "40 AZ", st.t.az)
+        ovMetricRow(st, u8("За сессию ($)"), "1.200.000$", st.t.value, ovU32(st.acc, st.alpha), 19)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Доход за день"), 3900000, "+120 AZ", st.t.az, 3230000)
+        ovGoalStrip(st, 3900000)
+    elseif kind == 5 then
+        ovKpiPair(st, u8("Поездок"), "14", st.acc, u8("Ср. чек"), "61.429$", st.t.income)
+        ovHeroBox(st, u8("Доход сегодня"), 860000, nil, nil, 710000)
+        ovGoalStrip(st, 860000)
+    elseif kind == 6 then
+        ovKpiPair(st, u8("Выплат"), "23", st.acc, u8("Акций"), "5 шт.", st.t.value)
+        ovMetricRow(st, u8("Банкоматы"), "1.840.000$", st.t.income, ovU32(st.acc, st.alpha), 18)
+        ovMetricRow(st, u8("С акций*"), "2.350.000$", st.t.value, ovU32(st.t.value, st.alpha), 18)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Всего сегодня"), 4190000, u8("* ср. цена 7 дн."), st.t.muted, 3470000)
+        ovGoalStrip(st, 4190000)
     else
-        pair("Поездок сегодня: ", "14", VAL)
-        imgui.Spacing(); ovSeparator(st)
-        pair("Доход: ", "860.000$", INC)
-        if settings.overlayTimerEnabled then
-            imgui.SetCursorPosY(imgui.GetCursorPosY() + 4)
-            imgui.Text(u8("Время: ")); imgui.SameLine()
-            imgui.TextColored(imgui.ImVec4(0.3, 1.0, 1.0, 1), "01:12:30")
-        end
+        ovKpiPair(st, u8("Действий"), "18", st.acc, u8("Ларцов"), u8("3 шт."), st.t.value)
+        ovMetricRow(st, u8("Зарплата"), "3.240.000$", st.t.income, ovU32(st.acc, st.alpha), 18)
+        ovMetricRow(st, u8("Бонусы (ларцы)"), "1.500.000$", st.t.value, ovU32(st.t.value, st.alpha), 18)
+        ovThinSep(st)
+        ovHeroBox(st, u8("Итого сегодня"), 4740000, nil, nil, 3920000)
+        ovGoalStrip(st, 4740000)
     end
 end
+
+local OV_PREVIEW_KEYS = {"farm", "mine", "sawmill", "oil", "taxi", "incass", "road"}
+local OV_PREVIEW_MIN_H = {236, 236, 196, 212, 180, 230, 230}
 function ovDrawPreview()
     local kind = (OV_UI.previewSel and OV_UI.previewSel.v or 0) + 1
+    local metaKey = OV_PREVIEW_KEYS[kind] or "farm"
     local real
     if kind == 1 then real = overlayConfigs[WORK_TYPES.FARM]
     elseif kind == 2 then real = overlayConfigs[WORK_TYPES.MINE]
     elseif kind == 3 then real = overlayConfigs[WORK_TYPES.SAWMILL]
     elseif kind == 4 then real = oilOverlayConfig
     elseif kind == 5 then real = taxiOverlayConfig
-    else real = incassOverlayConfig end
-    local W, H = (real and real.w) or 200, math.min((real and real.h) or 170, 380)
-    local m = 12
+    elseif kind == 6 then real = incassOverlayConfig
+    else real = roadOverlayConfig end
+    local minH = OV_PREVIEW_MIN_H[kind] or 220
+    if kind == 2 and settings.mineSpawnTimerEnabled then minH = minH + 54 end
+    local W = math.max((real and real.w) or 276, 266)
+    local H = math.max(minH, math.min((real and real.h) or minH, 320))
+    local m = 14
     local dl = imgui.GetWindowDrawList()
     local pos = imgui.GetCursorScreenPos()
-    dl:AddRectFilled(pos, imgui.ImVec2(pos.x + W + 2 * m, pos.y + H + 2 * m), 0xFF5A5A5A, 4)
-    dl:AddRectFilled(imgui.ImVec2(pos.x + (W + 2 * m) / 2, pos.y), imgui.ImVec2(pos.x + W + 2 * m, pos.y + H + 2 * m), 0xFF8C8C8C, 4)
+    dl:AddRectFilled(pos, imgui.ImVec2(pos.x + W + 2 * m, pos.y + H + 2 * m), 0xFF3E4450, 10)
+    dl:AddRectFilled(imgui.ImVec2(pos.x + (W + 2 * m) / 2, pos.y), imgui.ImVec2(pos.x + W + 2 * m, pos.y + H + 2 * m), 0xFF6B7380, 10)
     imgui.SetCursorScreenPos(imgui.ImVec2(pos.x + m, pos.y + m))
     local cfg = { w = W, h = H }
-    local st = ovBegin(cfg, "##ov_preview_child", u8(OV_PREVIEW_NAMES[kind]), true)
+    local st = ovBeginV2(cfg, "##ov_preview_child", u8(OV_PREVIEW_NAMES[kind] or ""), metaKey, true, true)
     ovPreviewBody(kind, st)
-    ovEnd(st, cfg)
+    ovEndV2(st, cfg)
     imgui.SetCursorScreenPos(pos)
     imgui.Dummy(imgui.ImVec2(W + 2 * m, H + 2 * m))
 end
@@ -13869,7 +21551,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.4"
+local SCRIPT_VERSION = "1.0.5"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
@@ -13896,6 +21578,7 @@ local INCOME_SOURCES_LIST = {
     { key = "sawmill",          name = "Лесопилка",           desc = "Дрова, Древесина",               icon = "TREE",           color = {0.15, 0.75, 0.55} },
     { key = "taxi",             name = "Такси",               desc = "Оплата заказов клиентами",       icon = "TAXI",           color = {0.92, 0.78, 0.18} },
     { key = "incass",           name = "Инкассатор",          desc = "Обслуживание банкоматов",        icon = "MONEY_CHECK",    color = {0.25, 0.70, 0.92} },
+    { key = "road",             name = "Ремонтник дорог",     desc = "Ремонт дорог и ларцы",           icon = "WRENCH",         color = {0.35, 0.52, 1.00} },
     { key = "rent",             name = "Аренда / Market",     desc = "Сдача в аренду и Item Market",   icon = "CART_SHOPPING",  color = {0.88, 0.28, 0.55} },
     { key = "personal_account", name = "Личные счета (1-6)",  desc = "Пополнение личных счетов",       icon = "BUILDING_COLUMNS", color = {0.58, 0.40, 0.95} },
     { key = "shop_sell",        name = "Продажа товаров",     desc = "Продаёт свои ресурсы в лавке",   icon = "STORE",          color = {0.25, 0.85, 0.70} },
@@ -13913,6 +21596,10 @@ local SUB_PARSERS = {
     incass = {
         { key = "incass_atm",      name = "Обслуживание банкоматов",  desc = "Учитывает оплату за пополнение банкоматов" },
         { key = "incass_stocks",   name = "Акции инкассатора",        desc = "Учитывает стоимость акций, полученных при работе" }
+    },
+    road = {
+        { key = "road_salary",     name = "Оплата ремонта дорог",     desc = "Учитывает оплату за действия ремонта дорог" },
+        { key = "road_cases",      name = "Ларцы с ремонта дорог",    desc = "Учитывает стоимость выпавших на работе ларцов" }
     },
     farm = {
         { key = "farm_flax",       name = "Лён",                      desc = "Учитывает собранный лён по рыночной цене" },
@@ -13980,6 +21667,7 @@ local DEFAULT_CONFIG = {
         payday = true,
         taxi = true,
         incass = true,
+        road = true,
         farm = true,
         sawmill = true,
         mine = true,
@@ -14809,6 +22497,20 @@ local function addAZ(amount, source)
         end
     end
     saveConfig()
+end
+
+
+function GT.addRoadIncome(amount, caseName)
+    if not amount or amount <= 0 then return end
+    if caseName then
+        if isSubParserEnabled("road_cases") then
+            addIncome(amount, "Ремонт дорог (" .. tostring(caseName) .. ")", "road")
+        end
+    else
+        if isSubParserEnabled("road_salary") then
+            addIncome(amount, "Ремонт дорог", "road")
+        end
+    end
 end
 
 function GT.onServerMessage(color, text)
@@ -16228,7 +23930,7 @@ local function renderStatisticsTab()
     imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
     imgui.BeginChild("StatsSourcesBreakdown", imgui.ImVec2(0, 0), true)
     imgui.SetCursorPos(imgui.ImVec2(14, 10))
-    imgui.Text(u8(useAll and ("Заработок по источникам — нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням — нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
+    imgui.Text(u8(useAll and ("Заработок по источникам ? нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням ? нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
     imgui.Separator()
 
     local sdl = imgui.GetWindowDrawList()
@@ -16536,7 +24238,7 @@ local function renderSettingsTab()
     imgui.SetCursorPos(imgui.ImVec2(14, 10))
     imgui.Text(u8"Автосброс прогресса целей (00:00 МСК)")
     imgui.SetCursorPos(imgui.ImVec2(14, 29))
-    imgui.TextDisabled(u8"Если выключено — прогресс целей на День/Неделю/Месяц сохраняется и не сбрасывается сам")
+    imgui.TextDisabled(u8"Если выключено ? прогресс целей на День/Неделю/Месяц сохраняется и не сбрасывается сам")
     local cbAr = imgui.ImBool(cfg.autoReset == true)
     imgui.SetCursorPos(imgui.ImVec2(imgui.GetWindowWidth() - 62, 18))
     if toggleSwitch("gt_auto_reset", cbAr) then
@@ -18126,7 +25828,7 @@ function drawMainMenu()
             if imgui.InvisibleButton("##hdr_ticker_btn", P(pillW, pillH)) then
                 currentTab = 25; afhMainSection = "goals"
             end
-            if tHov then rhTip(u8("Сводка дня и таймер PayDay — нажмите для графиков")) end
+            if tHov then rhTip(u8("Сводка дня и таймер PayDay ? нажмите для графиков")) end
         end
     end
 
@@ -18393,7 +26095,7 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
         local bsz = imgui.CalcTextSize(bt)
         drawList:AddText(P(fx + (fw - bsz.x) / 2, fy + (fh - bsz.y) / 2), rhLerpColor(0xFF9AA2AC, accent, ba), bt)
         if bHov then
-            rhTip(u8("v" .. scr.version .. " — проверить обновления на GitHub"))
+            rhTip(u8("v" .. scr.version .. " ? проверить обновления на GitHub"))
             if imgui.IsMouseClicked(0) and GT and GT.checkUpdates then GT.checkUpdates(true) end
         end
     else
@@ -18512,7 +26214,8 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
     elseif currentTab == 21 then drawTaxiTab()
     elseif currentTab == 23 then drawIncassTab()
     elseif currentTab == 22 then drawJobsHubTab()
-    elseif currentTab == 31 then AFH_JOB_BONUSES.draw() end
+    elseif currentTab == 31 then AFH_JOB_BONUSES.draw()
+    elseif currentTab == 32 then drawRoadTab() end
     
     if rightPanelAlpha < 1.0 then
         local maskColor = applyAlpha(imVec4ToHex(theme.childBg), 1.0 - rightPanelAlpha)
@@ -18610,6 +26313,14 @@ function refreshHomeDashboard()
         end
     end
     
+    local roadToday = 0
+    if roadLog then
+        for _, log in ipairs(roadLog) do
+            if getGameDate(log.time) == gameDate then
+                roadToday = roadToday + (log.money or 0) + rhLootSum(log)
+            end
+        end
+    end
     local achCompleted, achTotal = 0, #ACHIEVEMENTS
     for _, ach in ipairs(ACHIEVEMENTS) do
         if ach.completed then achCompleted = achCompleted + 1 end
@@ -18618,9 +26329,9 @@ function refreshHomeDashboard()
     homeDashCache = {
         payday = paydayToday, paydayAZ = paydayAZToday,
         farm = farmToday, mine = mineToday, sawmill = sawmillToday, oil = oilToday, oilAZ = oilAZToday,
-        taxi = taxiToday, incass = incassToday,
+        taxi = taxiToday, incass = incassToday, road = roadToday,
         other = rentToday + shardsToday + investToday,
-        total = paydayToday + farmToday + mineToday + sawmillToday + oilToday + taxiToday + incassToday + rentToday + shardsToday + investToday,
+        total = paydayToday + farmToday + mineToday + sawmillToday + oilToday + taxiToday + incassToday + roadToday + rentToday + shardsToday + investToday,
         totalAZ = paydayAZToday + oilAZToday,
         achCompleted = achCompleted, achTotal = achTotal,
     }
@@ -19222,7 +26933,7 @@ function JB.actOverlay(d)
         local all = {
             {cb_farm_overlay, "farmOverlayEnabled"}, {cb_mine_overlay, "mineOverlayEnabled"},
             {cb_sawmill_overlay, "sawmillOverlayEnabled"}, {cb_oil_overlay, "oilOverlayEnabled"},
-            {cb_taxi_overlay, "taxiOverlayEnabled"}, {cb_incass_overlay, "incassOverlayEnabled"},
+            {cb_taxi_overlay, "taxiOverlayEnabled"}, {cb_incass_overlay, "incassOverlayEnabled"}, {cb_road_overlay, "roadOverlayEnabled"},
         }
         for _, p in ipairs(all) do p[1].v = false; settings[p[2]] = false end
         own.v = true
@@ -19274,6 +26985,41 @@ function JB.def(id)
             icon = WK.ic("ICON_DESKTOP"), col = K.col, title = u8("Оверлей на экране"),
             desc = u8("Статистика такси поверх игры"),
             get = function() return cb_taxi_overlay.v end,
+            act = function() JB.actOverlay(d) end,
+        }
+    end
+    if id == "road" then
+        K.col = 0xFF4A6BFF
+        K.icon = fa.ICON_WRENCH
+        K.cap = u8("Доход с ремонта дорог за сегодня")
+        K.listTitle = u8("Действия за день")
+        K.empty = u8("Данных по ремонту дорог пока нет")
+        K.emptySub = u8("Статистика появится автоматически после первого оплаченного действия")
+        K.noToday = u8("Сегодня действий не было")
+        K.emptyDay = u8("В этот день действий не было")
+        K.pl = {u8("действие"), u8("действия"), u8("действий")}
+        d = {
+            id = "road", K = K,
+            log = function() return roadLog end,
+            itemLabel = u8("Действия ремонта"),
+            noItems = u8("Пока нет действий"),
+            ovKey = "roadOverlayEnabled",
+            ovCb = function() return cb_road_overlay end,
+        }
+        d.rowCount = {
+            icon = WK.ic("ICON_WRENCH"), col = K.col, title = u8("Учитывать доход ремонтника дорог"),
+            desc = u8("Записывать оплату действий ремонта и выпавшие ларцы"),
+            get = function() return cb_road.v end,
+            act = function()
+                cb_road.v = not cb_road.v
+                settings.roadEnabled = cb_road.v
+                saveConfig(); needSave = true
+            end,
+        }
+        d.rowOverlay = {
+            icon = WK.ic("ICON_DESKTOP"), col = K.col, title = u8("Оверлей на экране"),
+            desc = u8("Действия, зарплата и ларцы ремонтника дорог поверх игры"),
+            get = function() return cb_road_overlay.v end,
             act = function() JB.actOverlay(d) end,
         }
     end
@@ -19361,6 +27107,7 @@ function JB.menu(d)
     local x, y = cur.x, cur.y + 4
     local w = imgui.GetWindowWidth() - 25
     local c = JB.build(d)
+    if d.id == "road" then c = rhRoadMenuTotals(c) end
     dl:AddText(P(x + 4, y + 5), 0xFFFFFFFF, u8("Режим счёта"))
     y = y + 34
     if WK.row(dl, "jb_count_" .. d.id, x, y, w, 62, bg, brd, d.rowCount, nil) then d.rowCount.act() end
@@ -19542,6 +27289,177 @@ function JB.tab(id, sid)
     imgui.Spacing(); imgui.Separator(); imgui.Spacing()
     if sec.v == 0 then JB.menu(d) else JB.draw(d) end
 end
+
+function JB.bonusColor(id)
+    return WK.PAL[((tonumber(id) or 0) % #WK.PAL) + 1]
+end
+function JB.bonusDef(kind)
+    JB.DF = JB.DF or {}
+    local id = "bonus_" .. kind
+    if JB.DF[id] then return JB.DF[id] end
+    local K = {}
+    for k, v in pairs(WK.K(WORK_TYPES.MINE)) do K[k] = v end
+    K.col = 0xFF4A6BFF
+    K.icon = fa.ICON_BRIEFCASE
+    K.cap = u8("Бонусы (ларцы) за сегодня")
+    K.listTitle = u8("Ларцы за день")
+    K.empty = u8("Ларцев с работы пока нет")
+    K.emptySub = u8("Они появятся здесь автоматически, когда ларец выпадет с работы")
+    K.noToday = u8("Сегодня ларцев не было")
+    K.emptyDay = u8("В этот день ларцев не было")
+    K.pl = {u8("ларец"), u8("ларца"), u8("ларцов")}
+    local d = {
+        id = id, K = K, kind = kind,
+        log = function() return rhBonusItems(kind) end,
+        itemLabel = u8("Ларцы"),
+        catOf = function(e) return tostring(e.itemId or e.name), u8(e.name or "?"), JB.bonusColor(e.itemId) end,
+        list = JB.bonusList,
+    }
+    JB.DF[id] = d
+    return d
+end
+function JB.bonusList(d, dl, c, x, y, w, ACC, bg, brd)
+    local K = d.K
+    local S, C = PD.str(), PD.C
+    local P = imgui.ImVec2
+    local ds = c.byDate[PD.sel] or PD.EMPTY
+    local th = imgui.CalcTextSize("A").y
+    dl:AddText(P(x + 4, y + 5), 0xFFFFFFFF, K.listTitle)
+    y = y + 34
+    if ds.count == 0 then
+        local eh = 92
+        rhCardBox(dl, x, y, w, eh, bg, brd, 12)
+        rhIconBadge(dl, x + w / 2, y + 32, 16, fa.ICON_CALENDAR, C.mute, bg, 0)
+        local sz = imgui.CalcTextSize(K.emptyDay)
+        dl:AddText(P(x + (w - sz.x) / 2, y + 60), C.mute, K.emptyDay)
+        return y + eh + 8
+    end
+    local arr, qtyTotal = {}, 0
+    for _, ce in pairs(ds.cats or {}) do
+        arr[#arr + 1] = ce
+        qtyTotal = qtyTotal + (ce.qty or 0)
+    end
+    table.sort(arr, function(a, b)
+        if (a.qty or 0) ~= (b.qty or 0) then return (a.qty or 0) > (b.qty or 0) end
+        return a.key < b.key
+    end)
+    local gap = 8
+    local tw = (w - gap * 2) / 3
+    local mh = 60
+    local avgP = (qtyTotal > 0) and math.floor(ds.total / qtyTotal + 0.5) or 0
+    local mini = {
+        {label = u8("Получено"),     val = formatNumber(qtyTotal) .. u8(" шт."), icon = fa.ICON_BRIEFCASE, col = K.col},
+        {label = u8("Видов ларцов"), val = formatNumber(#arr),                   icon = fa.ICON_LIST,      col = C.sal},
+        {label = u8("Средняя цена"), val = formatNumber(avgP) .. "$",            icon = fa.ICON_MONEY,     col = C.green},
+    }
+    for i, it in ipairs(mini) do
+        local tx = x + (i - 1) * (tw + gap)
+        rhCardBox(dl, tx, y, tw, mh, bg, brd, 12)
+        rhIconBadge(dl, tx + 26, y + mh / 2, 15, it.icon, it.col, bg, 0)
+        dl:PushClipRect(P(tx + 48, y), P(tx + tw - 8, y + mh), true)
+        dl:AddText(P(tx + 50, y + 10), C.mute, it.label)
+        dl:AddText(P(tx + 50, y + 30), 0xFFFFFFFF, it.val)
+        dl:PopClipRect()
+    end
+    y = y + mh + 14
+    local ncols = (w >= 520) and 2 or 1
+    local cw = (w - gap * (ncols - 1)) / ncols
+    local ch = 64
+    for i, ce in ipairs(arr) do
+        local colI = (i - 1) % ncols
+        local rowI = math.floor((i - 1) / ncols)
+        local cx = x + colI * (cw + gap)
+        local cy = y + rowI * (ch + gap)
+        rhCardBox(dl, cx, cy, cw, ch, bg, brd, 12)
+        local chip = 36
+        local chx, chy = cx + 14, cy + (ch - chip) / 2 - 4
+        dl:AddRectFilled(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.14), 10)
+        dl:AddRect(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.45), 10, 15, 1.0)
+        local _cid = tonumber(ce.key)
+        local _okC, _drC = false, false
+        if _cid and RHICON and RHICON.draw then
+            _okC, _drC = pcall(RHICON.draw, dl, _cid, chx + 4, chy + 4, chip - 8)
+        end
+        if not (_okC and _drC == true) then
+            local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
+            local lsz = imgui.CalcTextSize(letter)
+            dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        end
+        local tx = cx + 14 + chip + 12
+        local incTxt = (ce.amount > 0) and ("~" .. formatNumber(ce.amount) .. "$") or "-"
+        if imgui.CalcTextSize(incTxt).x > cw * 0.4 then incTxt = (ce.amount > 0) and ("~" .. PD.short(ce.amount) .. "$") or "-" end
+        local incW = imgui.CalcTextSize(incTxt).x
+        dl:PushClipRect(P(tx, cy), P(cx + cw - 14 - incW - 8, cy + ch), true)
+        dl:AddText(P(tx, cy + 9), 0xFFFFFFFF, ce.label)
+        dl:PopClipRect()
+        dl:AddText(P(cx + cw - 14 - incW, cy + 9), (ce.amount > 0) and C.green or C.dim, incTxt)
+        local qtyTxt = formatNumber(ce.qty or 0) .. u8(" шт.")
+        dl:AddText(P(tx, cy + 28), ce.col, qtyTxt)
+        local unit = ((ce.qty or 0) > 0 and ce.amount > 0) and (formatNumber(math.floor(ce.amount / ce.qty + 0.5)) .. "$" .. u8(" за шт.")) or u8("нет цены")
+        local pw = imgui.CalcTextSize(unit).x
+        dl:AddText(P(cx + cw - 14 - pw, cy + 28), C.mute, unit)
+        local bx0, bx1, by = tx, cx + cw - 14, cy + ch - 14
+        dl:AddRectFilled(P(bx0, by), P(bx1, by + 4), rhAlpha(0xFFFFFFFF, 0.07), 2)
+        if qtyTotal > 0 then
+            dl:AddRectFilled(P(bx0, by), P(bx0 + math.max(3, (bx1 - bx0) * ((ce.qty or 0) / qtyTotal)), by + 4), rhAlpha(ce.col, 0.9), 2)
+        end
+    end
+    y = y + math.ceil(#arr / ncols) * (ch + gap)
+    dl:AddText(P(x + 4, y + 5), 0xFFFFFFFF, u8("Когда выпало"))
+    y = y + 34
+    local n = math.min(#ds.logs, 15)
+    local rowH = 30
+    rhCardBox(dl, x, y, w, n * rowH + 8, bg, brd, 12)
+    for i = 1, n do
+        local e = ds.logs[i]
+        local ry = y + 4 + (i - 1) * rowH
+        local ty = ry + (rowH - th) / 2
+        dl:AddText(P(x + 16, ty), C.mute, os.date("!%H:%M", (e.time or 0) + 10800))
+        local cs = (e.money or 0) > 0 and ("~" .. formatNumber(e.money) .. "$") or "-"
+        local csw = imgui.CalcTextSize(cs).x
+        dl:AddText(P(x + w - 16 - csw, ty), C.green, cs)
+        dl:PushClipRect(P(x + 80, ry), P(x + w - 24 - csw, ry + rowH), true)
+        dl:AddText(P(x + 80, ty), 0xFFFFFFFF, u8(e.name or "?"))
+        dl:PopClipRect()
+        if i < n then dl:AddLine(P(x + 14, ry + rowH), P(x + w - 14, ry + rowH), rhAlpha(0xFFFFFFFF, 0.05), 1.0) end
+    end
+    y = y + n * rowH + 8
+    if #ds.logs > n then
+        dl:AddText(P(x + 8, y + 6), C.dim, u8("... и ещё: ") .. (#ds.logs - n))
+        y = y + 28
+    end
+    y = y + 10
+    local fh = 50
+    dl:AddRectFilled(P(x, y), P(x + w, y + fh), rhAlpha(ACC, 0.08), 12)
+    dl:AddRect(P(x, y), P(x + w, y + fh), rhAlpha(ACC, 0.35), 12, 15, 1.0)
+    local fty = y + (fh - th) / 2
+    dl:AddText(P(x + 18, fty), ACC, S.itogo)
+    dl:AddText(P(x + 19, fty), ACC, S.itogo)
+    dl:AddText(P(x + 18 + imgui.CalcTextSize(S.itogo).x + 8, fty), C.dim, formatNumber(qtyTotal) .. u8(" шт."))
+    local fTot = "~" .. formatNumber(ds.total) .. "$"
+    local fw = imgui.CalcTextSize(fTot).x
+    dl:AddText(P(x + w - 18 - fw, fty), C.green, fTot)
+    dl:AddText(P(x + w - 17 - fw, fty), C.green, fTot)
+    y = y + fh + 8
+    return y
+end
+function drawRoadTab()
+    oilWorkActive = false
+    if RHROAD then RHROAD.on = true; RHROAD.seen = os.clock() end
+    JB.sec = JB.sec or {}
+    local sec = JB.sec.road
+    if not sec then sec = {v = 0, last = 0}; JB.sec.road = sec end
+    if os.clock() - sec.last > 0.4 then sec.v = 0 end
+    sec.last = os.clock()
+    local names = {u8("Меню"), u8("Обзор"), u8("Бонусы")}
+    local clicked = SegmentedTabs("road", names, sec.v)
+    if clicked then sec.v = clicked end
+    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+    if sec.v == 0 then JB.menu(JB.def("road"))
+    elseif sec.v == 1 then JB.draw(JB.def("road"))
+    else JB.draw(JB.bonusDef("road")) end
+end
+
 function drawTaxiTab()
     oilWorkActive = false
     JB.tab("taxi", "taxi")
@@ -19702,9 +27620,15 @@ function JB.stockList(d, dl, c, x, y, w, ACC, bg, brd)
         local chx, chy = cx + 14, cy + (ch - chip) / 2 - 4
         dl:AddRectFilled(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.14 + 0.08 * a), 10)
         dl:AddRect(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.45 + 0.3 * a), 10, 15, 1.0)
-        local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
-        local lsz = imgui.CalcTextSize(letter)
-        dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        local _okS, _drS = false, false
+        if id and RHICON and RHICON.draw then
+            _okS, _drS = pcall(RHICON.draw, dl, id, chx + 4, chy + 4, chip - 8)
+        end
+        if not (_okS and _drS == true) then
+            local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
+            local lsz = imgui.CalcTextSize(letter)
+            dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        end
         local tx = cx + 14 + chip + 12
         local incTxt = (price > 0) and ("+" .. formatNumber(ce.amount) .. "$") or "-"
         if imgui.CalcTextSize(incTxt).x > cw * 0.4 then incTxt = (price > 0) and ("+" .. PD.short(ce.amount) .. "$") or "-" end
@@ -20317,9 +28241,16 @@ function WK.list(dl, c, x, y, w, ACC, bg, brd, K, wt)
         local chx, chy = cx + 14, cy + (ch - chip) / 2 - 4
         dl:AddRectFilled(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.14 + 0.08 * a), 10)
         dl:AddRect(P(chx, chy), P(chx + chip, chy + chip), rhAlpha(ce.col, 0.45 + 0.3 * a), 10, 15, 1.0)
-        local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
-        local lsz = imgui.CalcTextSize(letter)
-        dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        local _iid = RHICON and RHICON.itemFor and RHICON.itemFor(wt, ce.key)
+        local _okI, _drI = false, false
+        if _iid and RHICON and RHICON.draw then
+            _okI, _drI = pcall(RHICON.draw, dl, _iid, chx + 4, chy + 4, chip - 8)
+        end
+        if not (_okI and _drI == true) then
+            local letter = ce.label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
+            local lsz = imgui.CalcTextSize(letter)
+            dl:AddText(P(chx + (chip - lsz.x) / 2, chy + (chip - lsz.y) / 2), ce.col, letter)
+        end
         local rare = WK.isRare(cfg, ce.key)
         if rare then
             local ssz = imgui.CalcTextSize(fa.ICON_STAR)
@@ -20419,7 +28350,7 @@ function WK.draw(wt)
 end
 WK.gotoTab = WK.gotoTab or {}
 function WK.ic(name, fb)
-    return fa[name] or fa[fb or "ICON_LIST"] or "?"
+    return rawget(fa, name) or rawget(fa, fb or "ICON_LIST") or "?"
 end
 function WK.T()
     if WK.TT then return WK.TT end
@@ -20469,7 +28400,7 @@ end
 function WK.actOverlay()
     cb_mine_overlay.v = not cb_mine_overlay.v
     if cb_mine_overlay.v then
-        settings.mineOverlayEnabled = true; settings.incassOverlayEnabled = false; cb_incass_overlay.v = false
+        settings.mineOverlayEnabled = true; settings.incassOverlayEnabled = false; cb_incass_overlay.v = false; settings.roadOverlayEnabled = false; cb_road_overlay.v = false
         settings.farmOverlayEnabled = false
         settings.sawmillOverlayEnabled = false
         settings.oilOverlayEnabled = false
@@ -20584,6 +28515,7 @@ function WK.actOverlayFor(wt)
     local turnOn = not cb.v
     if turnOn then
         settings.incassOverlayEnabled = false; cb_incass_overlay.v = false
+        settings.roadOverlayEnabled = false; cb_road_overlay.v = false
         settings.mineOverlayEnabled = false; cb_mine_overlay.v = false
         settings.farmOverlayEnabled = false; cb_farm_overlay.v = false
         settings.sawmillOverlayEnabled = false; cb_sawmill_overlay.v = false
@@ -20691,13 +28623,20 @@ function WK.button(dl, id, x, y, w, h, text, icon, col, filled, disabled)
     dl:AddText(P(x + (w - sz.x) / 2, y + (h - sz.y) / 2), base, label)
     return clicked and not disabled
 end
-function WK.chip(dl, x, y, size, col, label, rare, a)
+function WK.chip(dl, x, y, size, col, label, rare, a, itemId)
     local P = imgui.ImVec2
     dl:AddRectFilled(P(x, y), P(x + size, y + size), rhAlpha(col, 0.14 + 0.08 * a), 10)
     dl:AddRect(P(x, y), P(x + size, y + size), rhAlpha(col, 0.45 + 0.3 * a), 10, 15, 1.0)
-    local letter = label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
-    local lsz = imgui.CalcTextSize(letter)
-    dl:AddText(P(x + (size - lsz.x) / 2, y + (size - lsz.y) / 2), col, letter)
+    local hasIcon = false
+    if itemId and RHICON and RHICON.draw then
+        local okI, drawn = pcall(RHICON.draw, dl, itemId, x + 4, y + 4, size - 8)
+        hasIcon = okI and drawn == true
+    end
+    if not hasIcon then
+        local letter = label:match("^[\1-\127\192-\255][\128-\191]*") or "?"
+        local lsz = imgui.CalcTextSize(letter)
+        dl:AddText(P(x + (size - lsz.x) / 2, y + (size - lsz.y) / 2), col, letter)
+    end
     if rare then
         local ssz = imgui.CalcTextSize(fa.ICON_STAR)
         dl:AddText(P(x + size - ssz.x + 3, y - 5), PD.C.gold, fa.ICON_STAR)
@@ -20894,7 +28833,7 @@ function WK.prices(wt)
             local col = WK.col(cfg, k)
             local label = u8(cfg.resourceNames[k] or k)
             rhCardBox(dl, cx, cy, cw, ch, bg, brd, 12)
-            WK.chip(dl, cx + 14, cy + (ch - 36) / 2, 36, col, label, WK.isRare(cfg, k), 0)
+            WK.chip(dl, cx + 14, cy + (ch - 36) / 2, 36, col, label, WK.isRare(cfg, k), 0, RHICON and RHICON.itemFor and RHICON.itemFor(wt, k))
             local edit = custom and WK.editTbl(wt)[k]
             local rightX = cx + cw - 14
             if edit then
@@ -22605,11 +30544,742 @@ function drawFuncHubTab()
         {title = u8("Фильтр чата"), desc = u8("Скрыть сообщения по словам или никам"), icon = fa.ICON_FILTER, accent = 0xFFFA8BA7, tab = 15},
     })
 end
+RH2 = RH2 or {}
+function RH2.hit(id, x, y, w, h)
+    imgui.SetCursorScreenPos(imgui.ImVec2(x, y))
+    local clicked = imgui.InvisibleButton(id, imgui.ImVec2(w, h))
+    return clicked, imgui.IsItemHovered()
+end
+function RH2.iconBtn(dl, id, x, y, size, icon, col, on, tip)
+    local P = imgui.ImVec2
+    local clicked, hv = RH2.hit(id, x, y, size, size)
+    local a = rhAnim(id, hv and 1 or 0)
+    local base = on and col or PD.C.mute
+    dl:AddRectFilled(P(x, y), P(x + size, y + size), rhAlpha(col, (on and 0.18 or 0.05) + 0.17 * a), 9)
+    dl:AddRect(P(x, y), P(x + size, y + size), rhAlpha(col, (on and 0.55 or 0.15) + 0.4 * a), 9, 15, 1.0)
+    local sz = imgui.CalcTextSize(icon)
+    dl:AddText(P(x + (size - sz.x) / 2, y + (size - sz.y) / 2), rhLerpColor(base, col, a), icon)
+    if tip and hv then rhTip(tip) end
+    return clicked
+end
+function RH2.chip(dl, id, x, y, label, on, col)
+    local P = imgui.ImVec2
+    local h = 26
+    local ts = imgui.CalcTextSize(label)
+    local w = ts.x + 38
+    local clicked, hv = RH2.hit(id, x, y, w, h)
+    local a = rhAnim(id, hv and 1 or 0)
+    local onA = rhAnim(id .. "_on", on and 1 or 0)
+    dl:AddRectFilled(P(x, y), P(x + w, y + h), rhAlpha(col, 0.05 + 0.15 * onA + 0.08 * a), h / 2)
+    dl:AddRect(P(x, y), P(x + w, y + h), rhAlpha(col, 0.22 + 0.4 * onA + 0.2 * a), h / 2, 15, 1.0)
+    dl:AddCircle(P(x + 14, y + h / 2), 5, rhAlpha(col, 0.6), 16, 1.2)
+    if onA > 0.01 then dl:AddCircleFilled(P(x + 14, y + h / 2), 5 * onA, col, 16) end
+    dl:AddText(P(x + 26, y + (h - ts.y) / 2), rhLerpColor(PD.C.mute, 0xFFFFFFFF, onA), label)
+    return clicked, w, hv
+end
+function RH2.segment(dl, id, x, y, w, h, items, cur)
+    local P = imgui.ImVec2
+    local n = #items
+    cur = math.max(1, math.min(n, cur or 1))
+    local sw = (w - 8) / n
+    dl:AddRectFilled(P(x, y), P(x + w, y + h), rhAlpha(0xFFFFFFFF, 0.05), h / 2)
+    dl:AddRect(P(x, y), P(x + w, y + h), rhAlpha(0xFFFFFFFF, 0.08), h / 2, 15, 1.0)
+    local pos = rhAnim(id .. "_pos", cur - 1, 16)
+    local curCol = items[cur].col
+    local ix = x + 4 + sw * pos
+    dl:AddRectFilled(P(ix, y + 4), P(ix + sw, y + h - 4), rhAlpha(curCol, 0.22), (h - 8) / 2)
+    dl:AddRect(P(ix, y + 4), P(ix + sw, y + h - 4), rhAlpha(curCol, 0.65), (h - 8) / 2, 15, 1.0)
+    local picked = nil
+    for i, it in ipairs(items) do
+        local bx = x + 4 + sw * (i - 1)
+        local clicked, hv = RH2.hit("##" .. id .. i, bx, y + 4, sw, h - 8)
+        if clicked then picked = i end
+        if hv and it.tip then rhTip(it.tip) end
+        local a = rhAnim(id .. i .. "_h", (hv or i == cur) and 1 or 0)
+        local ts = imgui.CalcTextSize(it.text)
+        dl:AddText(P(bx + (sw - ts.x) / 2, y + (h - ts.y) / 2), rhLerpColor(PD.C.mute, it.col, a), it.text)
+    end
+    return picked
+end
+function RH2.hero(dl, id, x, y, w, icon, title, sub, on, hasSwitch, count, total, countLabel)
+    local P = imgui.ImVec2
+    local C = PD.C
+    local bg, brd, acc = homeCardColors()
+    local h = 80
+    local onA = rhAnim(id .. "_on", on and 1 or 0)
+    rhCardBox(dl, x, y, w, h, rhLerpColor(bg, acc, 0.05 * onA), rhLerpColor(brd, acc, 0.45 * onA), 16)
+    rhIconBadge(dl, x + 40, y + 34, 21, icon, on and acc or C.mute, bg, 0)
+    local rightEdge = x + w - 18
+    local clicked = false
+    if hasSwitch then
+        local swx, swy = rightEdge - 40, y + 34 - 11
+        local c, hv = RH2.hit("##" .. id .. "_sw", swx - 10, swy - 8, 60, 38)
+        clicked = c
+        WK.switch(dl, id, swx, swy, on, acc)
+        rightEdge = swx - 18
+    end
+    local stat = count .. " / " .. total .. "  " .. countLabel
+    local pw = imgui.CalcTextSize(stat).x + 20
+    rhPill(dl, rightEdge - pw, y + 34 - 11, stat, on and acc or C.mute)
+    dl:PushClipRect(P(x + 76, y), P(rightEdge - pw - 12, y + h), true)
+    dl:AddText(P(x + 76, y + 16), 0xFFFFFFFF, title)
+    dl:AddText(P(x + 76, y + 38), C.mute, sub)
+    dl:PopClipRect()
+    local ratio = total > 0 and (count / total) or 0
+    local rv = rhAnim(id .. "_bar", ratio, 8)
+    local bx, by, bw = x + 18, y + h - 14, w - 36
+    dl:AddRectFilled(P(bx, by), P(bx + bw, by + 4), rhAlpha(0xFFFFFFFF, 0.07), 2)
+    if rv > 0.001 then dl:AddRectFilled(P(bx, by), P(bx + bw * rv, by + 4), on and acc or C.dim, 2) end
+    return clicked
+end
+function RH2.empty(dl, x, y, w, icon, t1, t2)
+    local P = imgui.ImVec2
+    local bg, brd = homeCardColors()
+    local h = 116
+    rhCardBox(dl, x, y, w, h, bg, brd, 16)
+    rhIconBadge(dl, x + w / 2, y + 36, 20, icon, PD.C.mute, bg, 0)
+    local s1, s2 = imgui.CalcTextSize(t1), imgui.CalcTextSize(t2)
+    dl:AddText(P(x + (w - s1.x) / 2, y + 66), 0xFFDDDDDD, t1)
+    dl:AddText(P(x + (w - s2.x) / 2, y + 86), PD.C.mute, t2)
+    return h
+end
+function RH2.ghostPush(dim)
+    imgui.PushStyleVar(imgui.StyleVar.FrameRounding, 6)
+    imgui.PushStyleVar(imgui.StyleVar.FramePadding, imgui.ImVec2(8, 5))
+    imgui.PushStyleColor(imgui.Col.FrameBg, imgui.ImVec4(1, 1, 1, 0.05))
+    imgui.PushStyleColor(imgui.Col.FrameBgHovered, imgui.ImVec4(1, 1, 1, 0.09))
+    imgui.PushStyleColor(imgui.Col.FrameBgActive, imgui.ImVec4(1, 1, 1, 0.12))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    if dim then imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.55, 0.55, 0.55, 1)) end
+end
+function RH2.ghostPop(dim)
+    imgui.PopStyleColor(dim and 5 or 4)
+    imgui.PopStyleVar(2)
+end
+function RH2.composer(dl, id, x, y, w, buf, hint, items, cur, segW, btnText)
+    local P = imgui.ImVec2
+    local bg, brd, acc = homeCardColors()
+    local h, pad, btnW = 64, 16, 120
+    rhCardBox(dl, x, y, w, h, bg, brd, 16)
+    local inW = math.max(120, w - pad * 2 - segW - btnW - 20)
+    imgui.SetCursorScreenPos(P(x + pad, y + 16))
+    binderPushInput()
+    imgui.PushItemWidth(inW)
+    imgui.InputText("##" .. id .. "_in", buf)
+    local active = imgui.IsItemActive()
+    imgui.PopItemWidth()
+    binderPopInput()
+    if buf.v == "" and not active then
+        dl:AddText(P(x + pad + 10, y + 22), rhAlpha(PD.C.mute, 0.7), hint)
+    end
+    local picked = RH2.segment(dl, id .. "_seg", x + pad + inW + 10, y + 16, segW, 32, items, cur)
+    local clicked = WK.button(dl, "##" .. id .. "_add", x + w - pad - btnW, y + 16, btnW, 32, btnText, fa.ICON_PLUS, acc, true)
+    return clicked, picked
+end
+RH2.chipCache = RH2.chipCache or {lh = 0}
+function RH2.chipInfo(name)
+    local lh = imgui.CalcTextSize("A").y
+    local c = RH2.chipCache
+    if c.lh ~= lh then c = {lh = lh}; RH2.chipCache = c end
+    local e = c[name]
+    if not e then
+        local s = imgui.CalcTextSize(name)
+        e = {w = s.x + 24, tx = s.x, ty = s.y}
+        c[name] = e
+    end
+    return e
+end
+RH2.chipIdCache = RH2.chipIdCache or {}
+function RH2.chipIds(idx, i)
+    local k = idx * 100 + i
+    local e = RH2.chipIdCache[k]
+    if not e then
+        e = {hit = "##rh2_ad_ch" .. idx .. "_" .. i, a = "rh2_ad_ch" .. idx .. "_" .. i, h = "rh2_ad_chh" .. idx .. "_" .. i}
+        RH2.chipIdCache[k] = e
+    end
+    return e
+end
+function RH2.adHasTok(s)
+    if type(s) ~= "string" then return false end
+    if s:find(":item%d+:") or s:find(":slot%d+_%d+:") then return true end
+    return RHEMO.hasTok(s)
+end
+function RH2.adSegs(text)
+    local segs, i, n, last = {}, 1, #text, 1
+    RHEMO.ensure()
+    while i <= n do
+        if text:byte(i) == 58 then
+            local a, b, id = text:find("^:item(%d+):", i)
+            local seg
+            if a then
+                seg = {item = tonumber(id), raw = text:sub(a, b)}
+            else
+                local a2, b2, sl, ty = text:find("^:slot(%d+)_(%d+):", i)
+                if a2 then
+                    a, b = a2, b2
+                    seg = {slot = tonumber(sl), ty = tonumber(ty), raw = text:sub(a, b)}
+                else
+                    for len = math.min(RHEMO.maxTok, n - i + 1), 3, -1 do
+                        local e = RHEMO.byTok[text:sub(i, i + len - 1)]
+                        if e then
+                            a, b = i, i + len - 1
+                            seg = {emoji = e, raw = text:sub(a, b)}
+                            break
+                        end
+                    end
+                end
+            end
+            if seg then
+                if a > last then segs[#segs + 1] = {t = text:sub(last, a - 1)} end
+                segs[#segs + 1] = seg
+                i = b + 1
+                last = i
+            else
+                i = i + 1
+            end
+        else
+            i = i + 1
+        end
+    end
+    if last <= n then segs[#segs + 1] = {t = text:sub(last)} end
+    return segs
+end
+function RH2.adPreview(dl, text, x, y, w, acc)
+    local P = imgui.ImVec2
+    local h, isz = 24, 18
+    local RED = 0xFF5A5AF0
+    dl:AddRectFilled(P(x, y), P(x + w, y + h), 0x12FFFFFF, 8)
+    local cx, maxX = x + 8, x + w - 8
+    local ty = y + (h - imgui.CalcTextSize("A").y) / 2
+    local function put(str, col)
+        if str == "" or cx >= maxX then return end
+        local shown = rhFitText(str, maxX - cx)
+        dl:AddText(P(cx, ty), col, shown)
+        cx = cx + imgui.CalcTextSize(shown).x
+    end
+    for _, sg in ipairs(RH2.adSegs(text)) do
+        if cx >= maxX then break end
+        if sg.t then
+            put(sg.t, 0xFFEAEAEA)
+        elseif sg.emoji then
+            local e = sg.emoji
+            local esz = h - 4
+            local ew = esz * e.cells
+            if cx + ew > maxX then break end
+            local tex = RHEMO.tex(e)
+            if tex then
+                local okE = pcall(dl.AddImage, dl, tex, P(cx, y + 2), P(cx + ew, y + 2 + esz), P(0, 0), P(1, 1), 0xFFFFFFFF)
+                if okE then cx = cx + ew + 2 end
+            elseif e.fail then
+                put(sg.raw, 0xFF9A9A9A)
+            else
+                cx = cx + ew + 2
+            end
+        else
+            local id, present = sg.item, true
+            if sg.slot then id, present = rhInvSlotItem(sg.slot, sg.ty) end
+            if not id then
+                put(sg.raw, RED)
+            else
+                if cx + isz + 4 > maxX then break end
+                local iy = y + (h - isz) / 2
+                local okI, drawn = pcall(RHICON.draw, dl, id, cx, iy, isz, present and 0xFFFFFFFF or 0x66FFFFFF)
+                if not (okI and drawn) then
+                    dl:AddRect(P(cx, iy), P(cx + isz, iy + isz), 0x44FFFFFF, 4, 15, 1.0)
+                end
+                cx = cx + isz + 4
+                put(u8(rhItemName(id)), present and 0xFFFFFFFF or RED)
+                cx = cx + 6
+            end
+        end
+    end
+end
+function RH2.adOpenPicker(buf, ad, x, y)
+    if itemPickerOpen and itemPickerTargetBuf == buf then
+        itemPickerOpen = false
+        return
+    end
+    itemPickerTargetBuf = buf
+    itemPickerTargetAd = ad
+    itemPickerSearchBuf.v = ""
+    itemPickerOpen = true
+    itemPickerAnchor = imgui.ImVec2(x, y)
+end
+RH2.AD_LABEL_W = 84
+function RH2.adGroups()
+    if not RH2.AD_GROUPS then
+        local main, other = {}, {}
+        for i, name in ipairs(AUTO_AD_CHATS) do
+            if name == "/vr" or name == "/ad" then main[#main + 1] = i else other[#other + 1] = i end
+        end
+        RH2.AD_GROUPS = {main = main, other = other}
+    end
+    return RH2.AD_GROUPS
+end
+function RH2.adGridMetrics(contentW)
+    local g = RH2.adGroups()
+    local gw = contentW - RH2.AD_LABEL_W
+    local cols = math.max(2, math.floor((gw + 6) / 86))
+    local tileW = (gw - (cols - 1) * 6) / cols
+    local r1 = math.ceil(#g.main / cols)
+    local r2 = math.ceil(#g.other / cols)
+    local h = 20 + r1 * 34 + 6 + 20 + r2 * 34 - 4
+    return {cols = cols, tileW = tileW, r1 = r1, r2 = r2, h = h}
+end
+function RH2.adChTip(name)
+    if not RH2.AD_CH_TIPS then
+        RH2.AD_CH_TIPS = {
+            ["/vr"] = u8("VIP-чат"),
+            ["/ad"] = u8("Объявление через радио СМИ"),
+            ["/s"] = u8("Крик"),
+            ["/fam"] = u8("Семейный чат"),
+            ["/r"] = u8("Рация"),
+            ["/rb"] = u8("Рация (OOC)"),
+        }
+    end
+    return RH2.AD_CH_TIPS[name]
+end
+function RH2.adOptItems(acc)
+    local o = RH2.AD_OPT
+    if not o or o.acc ~= acc then
+        o = {
+            acc = acc,
+            radio = {
+                {text = u8("Авто"), col = acc, tip = u8("Объявление уйдёт в радио, где больше актива")},
+                {text = "LS", col = acc, tip = "Los Santos"},
+                {text = "LV", col = acc, tip = "Las Venturas"},
+                {text = "SF", col = acc, tip = "San Fierro"},
+            },
+            types = {
+                {text = u8("Обычное"), col = acc, tip = u8("Обычное объявление")},
+                {text = "VIP", col = acc, tip = u8("VIP объявление")},
+                {text = u8("Бизнес"), col = acc, tip = u8("Реклама бизнеса (нужна работа маркетологом).\nЕсли строки в окне нет, объявление не отправится")},
+            },
+        }
+        RH2.AD_OPT = o
+    end
+    return o
+end
+function RH2.adChannelUI(dl, idx, ad, L, contentX, contentR, contentW, y, acc, C)
+    local P = imgui.ImVec2
+    local cx0 = contentX + RH2.AD_LABEL_W
+    local th = imgui.CalcTextSize("A").y
+    local function label(ly, txt)
+        dl:AddText(P(contentX, ly + (30 - th) / 2), C.mute, txt)
+    end
+    dl:AddLine(P(contentX, y + L.yDiv), P(contentR, y + L.yDiv), rhAlpha(0xFFFFFFFF, 0.07), 1.0)
+    local ry = y + L.yCh
+    local chat = L.chat or "/vr"
+    label(ry, u8("Канал"))
+    local bw = 124
+    local clicked, hv = RH2.hit("##rh2_ad_chsel" .. idx, cx0, ry, bw, 30)
+    local a = rhAnim("rh2_ad_chsel_a" .. idx, hv and 1 or 0)
+    local oa = rhAnim("rh2_ad_chsel_o" .. idx, ad.chOpen and 1 or 0)
+    dl:AddRectFilled(P(cx0, ry), P(cx0 + bw, ry + 30), rhAlpha(acc, 0.10 + 0.06 * a + 0.08 * oa), 15)
+    dl:AddRect(P(cx0, ry), P(cx0 + bw, ry + 30), rhAlpha(acc, 0.45 + 0.25 * a + 0.3 * oa), 15, 15, 1.0)
+    local ts = imgui.CalcTextSize(chat)
+    dl:AddText(P(cx0 + 16, ry + (30 - ts.y) / 2), 0xFFFFFFFF, chat)
+    local ccx, ccy = cx0 + bw - 18, ry + 15
+    local d = ad.chOpen and -1 or 1
+    dl:AddLine(P(ccx - 4, ccy - 2 * d), P(ccx, ccy + 2 * d), acc, 1.6)
+    dl:AddLine(P(ccx, ccy + 2 * d), P(ccx + 4, ccy - 2 * d), acc, 1.6)
+    if hv then rhTip(u8("Выбрать чат для отправки")) end
+    if clicked then ad.chOpen = not ad.chOpen end
+    dl:PushClipRect(P(cx0 + bw + 10, ry), P(contentR, ry + 30), true)
+    dl:AddText(P(cx0 + bw + 14, ry + (30 - th) / 2), rhAlpha(C.mute, 0.8), u8("Текст уйдёт командой ") .. chat)
+    dl:PopClipRect()
+    if L.yGrid and L.gm then
+        local gm = L.gm
+        local g = RH2.adGroups()
+        local gy = y + L.yGrid
+        local picked = nil
+        local function group(title, list)
+            dl:AddText(P(cx0, gy + 2), C.dim, title)
+            gy = gy + 20
+            for k, ci in ipairs(list) do
+                local col = (k - 1) % gm.cols
+                local row = math.floor((k - 1) / gm.cols)
+                local tx = cx0 + col * (gm.tileW + 6)
+                local ty = gy + row * 34
+                local name = AUTO_AD_CHATS[ci]
+                local sel = (ad.chatIdx == ci - 1)
+                local c2, h2 = RH2.hit("##rh2_ad_cht" .. idx .. "_" .. ci, tx, ty, gm.tileW, 30)
+                local aa = rhAnim("rh2_ad_cht" .. idx .. "_" .. ci, sel and 1 or 0)
+                local ha = rhAnim("rh2_ad_chth" .. idx .. "_" .. ci, h2 and 1 or 0)
+                dl:AddRectFilled(P(tx, ty), P(tx + gm.tileW, ty + 30), rhAlpha(acc, 0.04 + 0.18 * aa + 0.07 * ha), 10)
+                dl:AddRect(P(tx, ty), P(tx + gm.tileW, ty + 30), rhAlpha(acc, 0.14 + 0.55 * aa + 0.25 * ha), 10, 15, 1.0)
+                local s = imgui.CalcTextSize(name)
+                dl:AddText(P(tx + (gm.tileW - s.x) / 2, ty + (30 - s.y) / 2), rhLerpColor(C.mute, 0xFFFFFFFF, math.max(aa, ha)), name)
+                if h2 then
+                    local tp = RH2.adChTip(name)
+                    if tp then rhTip(tp) end
+                end
+                if c2 then picked = ci end
+            end
+            gy = gy + math.ceil(#list / gm.cols) * 34 + 6 - 4
+        end
+        group(u8("РЕКЛАМА"), g.main)
+        group(u8("ЧАТЫ"), g.other)
+        if picked then
+            ad.chatIdx = picked - 1
+            ad.chOpen = false
+            saveAutoAdConfig()
+        end
+    end
+    local opt = RH2.adOptItems(acc)
+    if L.yOpt then
+        local oy = y + L.yOpt
+        label(oy, u8("Опции"))
+        local c, cw, hvc = RH2.chip(dl, "##rh2_ad_vrad" .. idx, cx0, oy + 2, u8("С рекламой"), ad.vrWithAd, acc)
+        if hvc then rhTip(u8("В диалоге /vr автоматически нажмётся «Да», окно не покажется")) end
+        if c then ad.vrWithAd = not ad.vrWithAd; saveAutoAdConfig() end
+    end
+    if L.yRadio then
+        local oy = y + L.yRadio
+        label(oy, u8("Радио"))
+        local pk = RH2.segment(dl, "rh2_ad_radio" .. idx, cx0, oy, 240, 30, opt.radio, (ad.adRadioIdx or 0) + 1)
+        if pk then ad.adRadioIdx = pk - 1; saveAutoAdConfig() end
+    end
+    if L.yType then
+        local oy = y + L.yType
+        label(oy, u8("Тип"))
+        local curType = ad.adBiz and 3 or (ad.adVip and 2 or 1)
+        local pk = RH2.segment(dl, "rh2_ad_type" .. idx, cx0, oy, 270, 30, opt.types, curType)
+        if pk then
+            ad.adVip = (pk == 2)
+            ad.adBiz = (pk == 3)
+            saveAutoAdConfig()
+        end
+        local ex = cx0 + 270 + 14
+        local c2, w2, h2 = RH2.chip(dl, "##rh2_ad_resend" .. idx, ex, oy + 2, u8("Повтор"), ad.adResendEnabled, acc)
+        if h2 then rhTip(u8("Повторная отправка")) end
+        if c2 then ad.adResendEnabled = not ad.adResendEnabled; saveAutoAdConfig() end
+        ex = ex + w2 + 8
+        if ad.adResendEnabled then
+            imgui.SetCursorScreenPos(P(ex, oy))
+            binderPushInput()
+            imgui.PushItemWidth(56)
+            if imgui.InputInt("##rh2_ad_rsec" .. idx, ad.adResendSecBuf, 0, 0) then
+                if ad.adResendSecBuf.v < 5 then ad.adResendSecBuf.v = 5 end
+                saveAutoAdConfig()
+            end
+            imgui.PopItemWidth()
+            binderPopInput()
+            dl:AddText(P(ex + 64, oy + (30 - th) / 2), C.mute, u8("сек"))
+        end
+    end
+end
+function RH2.adLayout(ad, contentW)
+    local L = {yIn = 52, pvMain = 0, pvLine = {}}
+    local cur = 96
+    if not ad.multiEnabled and RH2.adHasTok(ad.textBuf.v) then
+        L.pvMain = 28
+        cur = cur + 28
+    end
+    if ad.multiEnabled then
+        L.yMulti = cur
+        local n = #ad.multiLines
+        L.multiH = 28 + n * 36 + math.max(0, n - 1) * 34 + 38
+        for j, line in ipairs(ad.multiLines) do
+            if RH2.adHasTok(line.textBuf.v) then
+                L.pvLine[j] = 28
+                L.multiH = L.multiH + 28
+            end
+        end
+        cur = cur + L.multiH + 12
+    end
+    do
+        local cur2 = cur
+        L.yDiv = cur2
+        cur2 = cur2 + 12
+        L.yCh = cur2
+        cur2 = cur2 + 36
+        local chat2 = AUTO_AD_CHATS[ad.chatIdx + 1]
+        L.chat = chat2
+        if ad.chOpen then
+            L.gm = RH2.adGridMetrics(contentW)
+            L.yGrid = cur2
+            cur2 = cur2 + L.gm.h + 8
+        end
+        if chat2 == "/vr" then
+            L.yOpt = cur2
+            cur2 = cur2 + 36
+        elseif chat2 == "/ad" then
+            L.yRadio = cur2
+            cur2 = cur2 + 36
+            L.yType = cur2
+            cur2 = cur2 + 36
+        end
+        L.h = cur2 + 6
+        if true then return L end
+    end
+    local rows, px = 1, 0
+    for _, name in ipairs(AUTO_AD_CHATS) do
+        local pw = RH2.chipInfo(name).w
+        if px > 0 and px + pw > contentW then rows = rows + 1; px = 0 end
+        px = px + pw + 6
+    end
+    L.yCh = cur
+    cur = cur + rows * 30 - 6 + 10
+    local chat = AUTO_AD_CHATS[ad.chatIdx + 1]
+    L.chat = chat
+    if chat == "/vr" or chat == "/ad" then
+        L.yEx = cur
+        cur = cur + 30 + 10
+    end
+    L.h = cur + 4
+    return L
+end
+function RH2.adCard(dl, idx, ad, x, y, w)
+    local P = imgui.ImVec2
+    local C = PD.C
+    local bg, brd, acc = homeCardColors()
+    local RED = 0xFF5A5AF0
+    local contentX = x + 88
+    local contentR = x + w - 16
+    local contentW = contentR - contentX
+    local L = RH2.adLayout(ad, contentW)
+    local active = ad.active and true or false
+    local onA = rhAnim("rh2_ad_on" .. idx, active and 1 or 0)
+    rhCardBox(dl, x, y, w, L.h, rhLerpColor(bg, acc, 0.04 * onA), rhLerpColor(brd, acc, 0.5 * onA), 16)
+    local interval = math.max(1, ad.intervalBuf.v or 300)
+    local remaining = math.max(0, math.floor((ad.nextSend or 0) - os.time()))
+    local prog = 0
+    if active then prog = 1 - math.min(1, remaining / interval) end
+    local rcx, rcy, rr = x + 41, y + 49, 26
+    local hitR, hvR = RH2.hit("##rh2_ad_ring" .. idx, rcx - rr, rcy - rr, rr * 2, rr * 2)
+    local ha = rhAnim("rh2_ad_ringhv" .. idx, hvR and 1 or 0)
+    dl:AddCircleFilled(P(rcx, rcy), rr - 4, rhAlpha(active and acc or 0xFFFFFFFF, 0.05 + 0.07 * ha), 32)
+    rhRing(dl, rcx, rcy, rr, 4, prog, acc, rhAlpha(0xFFFFFFFF, 0.08))
+    local label = active and tostring(remaining) or fa.ICON_PLAY
+    local lcol = active and 0xFFFFFFFF or rhLerpColor(C.mute, acc, ha)
+    local ls = imgui.CalcTextSize(label)
+    dl:AddText(P(rcx - ls.x / 2 + (active and 0 or 1), rcy - ls.y / 2), lcol, label)
+    if hvR then rhTip(active and u8("Остановить рассылку") or u8("Запустить рассылку")) end
+    if hitR then toggleAutoAd(ad) end
+    local pillW = rhPill(dl, contentX, y + 14, active and u8("Работает") or u8("Остановлено"), active and acc or C.mute)
+    if active then
+        dl:AddText(P(contentX + pillW + 12, y + 17), C.mute, u8("следующее через ") .. remaining .. u8(" сек"))
+    end
+    local bs, by = 28, y + 11
+    local delX = contentR - bs
+    local rstX = delX - 6 - bs
+    local mulX = rstX - 6 - bs
+    local deleted = false
+    if RH2.iconBtn(dl, "##rh2_ad_del" .. idx, delX, by, bs, fa.ICON_TRASH, RED, false, u8("Удалить объявление")) then deleted = true end
+    if RH2.iconBtn(dl, "##rh2_ad_rst" .. idx, rstX, by, bs, fa.ICON_REFRESH, 0xFF30B0FF, false, u8("Сбросить КД (отправка на следующем тике)")) then
+        ad.nextSend = os.time()
+        ad.active = false
+        saveAutoAdConfig()
+    end
+    if RH2.iconBtn(dl, "##rh2_ad_mul" .. idx, mulX, by, bs, fa.ICON_LIST, acc, ad.multiEnabled and true or false, u8("Отправка в несколько строк")) then
+        ad.multiEnabled = not ad.multiEnabled
+        if ad.multiEnabled and #ad.multiLines == 0 then
+            local seed = {textBuf = imgui.ImBuffer(500), delayBuf = imgui.ImInt(ad.intervalBuf.v or 30)}
+            seed.textBuf.v = ad.textBuf.v
+            table.insert(ad.multiLines, seed)
+        end
+        saveAutoAdConfig()
+    end
+    local lblEvery, lblSec = u8("каждые"), u8("сек")
+    local inW = 60
+    local secX = mulX - 16 - imgui.CalcTextSize(lblSec).x
+    local inX = secX - 8 - inW
+    local evX = inX - 8 - imgui.CalcTextSize(lblEvery).x
+    dl:AddText(P(evX, y + 17), C.mute, lblEvery)
+    dl:AddText(P(secX, y + 17), C.mute, lblSec)
+    imgui.SetCursorScreenPos(P(inX, by))
+    binderPushInput()
+    imgui.PushItemWidth(inW)
+    if imgui.InputInt("##rh2_ad_int" .. idx, ad.intervalBuf, 0, 0) then
+        if ad.intervalBuf.v < 5 then ad.intervalBuf.v = 5 end
+        if ad.active then
+            if autoAdConfig.saveDelay then
+                ad.nextSend = (ad.lastSend or os.time()) + ad.intervalBuf.v
+            else
+                ad.lastSend = os.time()
+                ad.nextSend = os.time() + ad.intervalBuf.v
+            end
+        end
+        saveAutoAdConfig()
+    end
+    imgui.PopItemWidth()
+    binderPopInput()
+    local inY = y + L.yIn
+    imgui.SetCursorScreenPos(P(contentX, inY))
+    binderPushInput()
+    imgui.PushItemWidth(contentW - (ad.multiEnabled and 0 or 38))
+    if imgui.InputText("##rh2_ad_text" .. idx, ad.textBuf) then saveAutoAdConfig() end
+    local txtActive = imgui.IsItemActive()
+    imgui.PopItemWidth()
+    binderPopInput()
+    if ad.textBuf.v == "" and not txtActive then
+        dl:AddText(P(contentX + 10, inY + 6), rhAlpha(C.mute, 0.7), ad.multiEnabled and u8("Название (в чат не отправляется)") or u8("Текст объявления..."))
+    end
+    if not ad.multiEnabled then
+        local sx = contentR - 28
+        if RH2.iconBtn(dl, "##rh2_ad_item" .. idx, sx, inY, 28, fa.ICON_SEARCH, acc, false, u8("Вставить предмет или вещь из инвентаря")) then
+            RH2.adOpenPicker(ad.textBuf, ad, sx, inY + 28 + 4)
+        end
+        if L.pvMain > 0 then
+            RH2.adPreview(dl, ad.textBuf.v, contentX, inY + 32, contentW, acc)
+        end
+    end
+    if L.yMulti then
+        local my = y + L.yMulti
+        dl:AddLine(P(contentX, my - 6), P(contentR, my - 6), rhAlpha(0xFFFFFFFF, 0.07), 1.0)
+        dl:AddText(P(contentX, my + 2), C.mute, u8("Сообщения по очереди"))
+        local ly = my + 28
+        local delLine = nil
+        local total = #ad.multiLines
+        for j, line in ipairs(ad.multiLines) do
+            local isLast = (j == total)
+            local pvh = L.pvLine[j] or 0
+            local nx = contentX + 11
+            dl:AddCircleFilled(P(nx, ly + 16), 11, rhAlpha(acc, 0.18), 20)
+            dl:AddCircle(P(nx, ly + 16), 11, rhAlpha(acc, 0.6), 20, 1.0)
+            local ns = imgui.CalcTextSize(tostring(j))
+            dl:AddText(P(nx - ns.x / 2, ly + 16 - ns.y / 2), acc, tostring(j))
+            if not isLast then
+                dl:AddLine(P(nx, ly + 27), P(nx, ly + 75 + pvh), rhAlpha(acc, 0.25), 1.5)
+            end
+            imgui.SetCursorScreenPos(P(contentX + 30, ly))
+            binderPushInput()
+            imgui.PushItemWidth(contentW - 30 - 34 - 34)
+            if imgui.InputText("##rh2_ad_ml" .. idx .. "_" .. j, line.textBuf) then saveAutoAdConfig() end
+            local lineActive = imgui.IsItemActive()
+            imgui.PopItemWidth()
+            binderPopInput()
+            if line.textBuf.v == "" and not lineActive then
+                dl:AddText(P(contentX + 40, ly + 6), rhAlpha(C.mute, 0.7), u8("Текст строки " .. j))
+            end
+            if RH2.iconBtn(dl, "##rh2_ad_mld" .. idx .. "_" .. j, contentR - 28, ly + 2, 28, fa.ICON_TIMES, RED, false, u8("Удалить строку")) then
+                delLine = j
+            end
+            if RH2.iconBtn(dl, "##rh2_ad_mli" .. idx .. "_" .. j, contentR - 28 - 34, ly + 2, 28, fa.ICON_SEARCH, acc, false, u8("Вставить предмет или вещь из инвентаря")) then
+                RH2.adOpenPicker(line.textBuf, ad, contentR - 28 - 34, ly + 2 + 28 + 4)
+            end
+            ly = ly + 36
+            if pvh > 0 then
+                RH2.adPreview(dl, line.textBuf.v, contentX + 30, ly - 4, contentW - 30, acc)
+                ly = ly + pvh
+            end
+            if not isLast then
+                local lw = imgui.CalcTextSize(u8("пауза")).x
+                dl:AddText(P(contentX + 30, ly + 6), C.mute, u8("пауза"))
+                imgui.SetCursorScreenPos(P(contentX + 30 + lw + 8, ly))
+                binderPushInput()
+                imgui.PushItemWidth(60)
+                if imgui.InputInt("##rh2_ad_md" .. idx .. "_" .. j, line.delayBuf, 0, 0) then
+                    if line.delayBuf.v < 2 then line.delayBuf.v = 2 end
+                    saveAutoAdConfig()
+                end
+                imgui.PopItemWidth()
+                binderPopInput()
+                dl:AddText(P(contentX + 30 + lw + 76, ly + 6), C.mute, u8("сек. до следующей строки"))
+                ly = ly + 34
+            end
+        end
+        if delLine then
+            table.remove(ad.multiLines, delLine)
+            if (ad.multiIdx or 1) > #ad.multiLines then ad.multiIdx = 1 end
+            saveAutoAdConfig()
+        end
+        if WK.button(dl, "##rh2_ad_mladd" .. idx, contentX + 30, ly, contentW - 30, 34, u8("Добавить строку"), fa.ICON_PLUS, acc, false) then
+            table.insert(ad.multiLines, {textBuf = imgui.ImBuffer(500), delayBuf = imgui.ImInt(ad.intervalBuf.v or 30)})
+            saveAutoAdConfig()
+        end
+    end
+    RH2.adChannelUI(dl, idx, ad, L, contentX, contentR, contentW, y, acc, C)
+    if true then return L.h, deleted end
+    local px, py = contentX, y + L.yCh
+    for i, name in ipairs(AUTO_AD_CHATS) do
+        local info = RH2.chipInfo(name)
+        local ids = RH2.chipIds(idx, i)
+        local pw = info.w
+        if px > contentX and px + pw > contentR then px = contentX; py = py + 30 end
+        local sel = (ad.chatIdx == i - 1)
+        local clicked, hv = RH2.hit(ids.hit, px, py, pw, 24)
+        local a = rhAnim(ids.a, sel and 1 or 0)
+        local hva = rhAnim(ids.h, hv and 1 or 0)
+        dl:AddRectFilled(P(px, py), P(px + pw, py + 24), rhAlpha(acc, 0.04 + 0.16 * a + 0.06 * hva), 12)
+        dl:AddRect(P(px, py), P(px + pw, py + 24), rhAlpha(acc, 0.15 + 0.5 * a + 0.2 * hva), 12, 15, 1.0)
+        dl:AddText(P(px + (pw - info.tx) / 2, py + (24 - info.ty) / 2), rhLerpColor(C.mute, 0xFFFFFFFF, math.max(a, hva)), name)
+        if clicked and not sel then
+            ad.chatIdx = i - 1
+            saveAutoAdConfig()
+        end
+        px = px + pw + 6
+    end
+    if L.yEx then
+        local ex = contentX
+        local ey = y + L.yEx
+        if L.chat == "/vr" then
+            local c, cw, hv = RH2.chip(dl, "##rh2_ad_vrad" .. idx, ex, ey, u8("С рекламой"), ad.vrWithAd, acc)
+            if hv then rhTip(u8("В диалоге /vr автоматически нажмётся «Да», окно не покажется")) end
+            if c then ad.vrWithAd = not ad.vrWithAd; saveAutoAdConfig() end
+        else
+            local radio = {
+                {text = u8("Авто"), col = acc, tip = u8("Объявление уйдёт в радио, где больше актива")},
+                {text = "LS", col = acc, tip = "Los Santos"},
+                {text = "LV", col = acc, tip = "Las Venturas"},
+                {text = "SF", col = acc, tip = "San Fierro"},
+            }
+            local pk = RH2.segment(dl, "rh2_ad_radio" .. idx, ex, ey, 250, 30, radio, (ad.adRadioIdx or 0) + 1)
+            if pk then ad.adRadioIdx = pk - 1; saveAutoAdConfig() end
+            ex = ex + 250 + 10
+            local c1, w1, h1 = RH2.chip(dl, "##rh2_ad_vip" .. idx, ex, ey + 2, "VIP", ad.adVip, acc)
+            if h1 then rhTip(u8("VIP объявление")) end
+            if c1 then
+                ad.adVip = not ad.adVip
+                if ad.adVip then ad.adBiz = false end
+                saveAutoAdConfig()
+            end
+            ex = ex + w1 + 8
+            local cb, wb, hb = RH2.chip(dl, "##rh2_ad_biz" .. idx, ex, ey + 2, u8("Бизнес"), ad.adBiz, acc)
+            if hb then rhTip(u8("Реклама бизнеса (нужна работа маркетологом). Если строки в окне нет, объявление не отправится")) end
+            if cb then
+                ad.adBiz = not ad.adBiz
+                if ad.adBiz then ad.adVip = false end
+                saveAutoAdConfig()
+            end
+            ex = ex + wb + 8
+            local c2, w2, h2 = RH2.chip(dl, "##rh2_ad_resend" .. idx, ex, ey + 2, u8("Повтор"), ad.adResendEnabled, acc)
+            if h2 then rhTip(u8("Повторная отправка")) end
+            if c2 then ad.adResendEnabled = not ad.adResendEnabled; saveAutoAdConfig() end
+            ex = ex + w2 + 8
+            if ad.adResendEnabled then
+                imgui.SetCursorScreenPos(P(ex, ey))
+                binderPushInput()
+                imgui.PushItemWidth(56)
+                if imgui.InputInt("##rh2_ad_rsec" .. idx, ad.adResendSecBuf, 0, 0) then
+                    if ad.adResendSecBuf.v < 5 then ad.adResendSecBuf.v = 5 end
+                    saveAutoAdConfig()
+                end
+                imgui.PopItemWidth()
+                binderPopInput()
+                dl:AddText(P(ex + 64, ey + 6), C.mute, u8("сек"))
+            end
+        end
+    end
+    return L.h, deleted
+end
 function drawAutoAdTab()
-    local drawList = imgui.GetWindowDrawList()
-    local listW = imgui.GetWindowWidth() - 25
-    if StyleButton(fa.ICON_PLUS .. u8("  Новое объявление"), nil, nil, true) then
-        local newAd = {
+    local dl = imgui.GetWindowDrawList()
+    local P = imgui.ImVec2
+    local bg, brd, acc = homeCardColors()
+    local cur = imgui.GetCursorScreenPos()
+    local x, y = cur.x, cur.y + 4
+    local w = imgui.GetWindowWidth() - 25
+    local ads = autoAdConfig.ads
+    local act = 0
+    for _, ad in ipairs(ads) do if ad.active then act = act + 1 end end
+    RH2.hero(dl, "rh2_ad_hero", x, y, w, fa.ICON_BULLHORN, u8("Автопиар"),
+        act > 0 and (u8("Сейчас рассылается объявлений: ") .. act) or u8("Все объявления остановлены"),
+        act > 0, false, act, #ads, u8("запущено"))
+    y = y + 80 + 12
+    if WK.button(dl, "##rh2_ad_new", x, y, 210, 40, u8("Новое объявление"), fa.ICON_PLUS, acc, true) then
+        table.insert(autoAdConfig.ads, {
             chatIdx = 0, active = false, vrWithAd = false,
             adRadioIdx = 0, adVip = false, adResendEnabled = false,
             nextSend = 0,
@@ -22620,76 +31290,251 @@ function drawAutoAdTab()
             multiEnabled = false,
             multiIdx = 1,
             multiLines = {},
-        }
-        table.insert(autoAdConfig.ads, newAd)
+        })
         saveAutoAdConfig()
     end
-    imgui.Spacing(); imgui.Spacing()
-    local activeCount = 0
-    for _, ad in ipairs(autoAdConfig.ads) do if ad.active then activeCount = activeCount + 1 end end
-    local statPos = imgui.GetCursorScreenPos()
-    local statW = listW
-    local statH = 52
-    drawList:AddRectFilled(statPos, imgui.ImVec2(statPos.x + statW, statPos.y + statH), 0xFF1A1A1A, 8)
-    drawList:AddRect(statPos, imgui.ImVec2(statPos.x + statW, statPos.y + statH), 0xFF333333, 8, 15, 1.0)
-    drawList:PushClipRect(statPos, imgui.ImVec2(statPos.x + 5, statPos.y + statH), true)
-    drawList:AddRectFilled(statPos, imgui.ImVec2(statPos.x + statW, statPos.y + statH), 0xFF1AE591, 8)
-    drawList:PopClipRect()
-    local badgeSize = 30
-    local badgeX, badgeY = statPos.x + 14, statPos.y + (statH - badgeSize) / 2
-    drawList:AddRectFilled(imgui.ImVec2(badgeX, badgeY), imgui.ImVec2(badgeX + badgeSize, badgeY + badgeSize), 0xFF1E3D1E, 7)
-    local statIconSz = imgui.CalcTextSize(fa.ICON_BELL)
-    drawList:AddText(imgui.ImVec2(badgeX + (badgeSize - statIconSz.x) / 2, badgeY + (badgeSize - statIconSz.y) / 2), 0xFF1AE591, fa.ICON_BELL)
-    local statTitleX = badgeX + badgeSize + 12
-    drawList:AddText(imgui.ImVec2(statTitleX, statPos.y + 10), 0xFFFFFFFF, u8("Работает прямо сейчас"))
-    drawList:AddText(imgui.ImVec2(statTitleX, statPos.y + 30), 0xFF888888, u8("Запущено объявлений из общего числа"))
-    local countText = u8(activeCount .. " / " .. #autoAdConfig.ads)
-    local countSz = imgui.CalcTextSize(countText)
-    local pillW = countSz.x + 24
-    local pillX = statPos.x + statW - pillW - 14
-    local pillY = statPos.y + (statH - 26) / 2
-    drawList:AddRectFilled(imgui.ImVec2(pillX, pillY), imgui.ImVec2(pillX + pillW, pillY + 26), 0xFF1E3D1E, 13)
-    drawList:AddText(imgui.ImVec2(pillX + (pillW - countSz.x) / 2, pillY + (26 - countSz.y) / 2), 0xFF33CC66, countText)
-    imgui.SetCursorScreenPos(imgui.ImVec2(statPos.x, statPos.y + statH + 10))
-    imgui.Dummy(imgui.ImVec2(statW, 0))
-    local togglePos = imgui.GetCursorScreenPos()
-    local toggleW = statW
-    local toggleH = 40
-    drawList:AddRectFilled(togglePos, imgui.ImVec2(togglePos.x + toggleW, togglePos.y + toggleH), 0xFF1A1A1A, 8)
-    drawList:AddRect(togglePos, imgui.ImVec2(togglePos.x + toggleW, togglePos.y + toggleH), 0xFF333333, 8, 15, 1.0)
-    drawList:AddText(imgui.ImVec2(togglePos.x + 14, togglePos.y + 12), 0xFFCCCCCC, u8("Не сбрасывать таймер при перезаходе"))
-    local switchW, switchH = 38, 20
-    local switchX = togglePos.x + toggleW - switchW - 14
-    local switchY = togglePos.y + (toggleH - switchH) / 2
-    local switchOn = autoAdConfig.saveDelay
-    local switchBg = switchOn and 0xFF1AE591 or 0xFF3A3A3A
-    drawList:AddRectFilled(imgui.ImVec2(switchX, switchY), imgui.ImVec2(switchX + switchW, switchY + switchH), switchBg, switchH / 2)
-    local knobR = switchH / 2 - 2
-    local knobX = switchOn and (switchX + switchW - knobR - 2) or (switchX + knobR + 2)
-    drawList:AddCircleFilled(imgui.ImVec2(knobX, switchY + switchH / 2), knobR, 0xFFFFFFFF, 16)
-    imgui.SetCursorScreenPos(togglePos)
-    if imgui.InvisibleButton("##autoad_savedelay_toggle", imgui.ImVec2(toggleW, toggleH)) then
+    local keepLabel = u8("Не сбрасывать таймер при перезаходе")
+    local keepW = imgui.CalcTextSize(keepLabel).x + 38
+    local kc, _, kh = RH2.chip(dl, "##rh2_ad_keep", x + w - keepW, y + 7, keepLabel, autoAdConfig.saveDelay, acc)
+    if kh then rhTip(u8("Сохраняет оставшееся время до отправки,\nчтобы после перезахода таймер не начинался заново")) end
+    if kc then
         autoAdConfig.saveDelay = not autoAdConfig.saveDelay
         saveAutoAdConfig()
     end
-    imgui.SetCursorScreenPos(imgui.ImVec2(togglePos.x, togglePos.y + toggleH + 14))
-    imgui.Dummy(imgui.ImVec2(toggleW, 0))
-    imgui.Text(fa.ICON_LIST .. u8("  Твои объявления"))
-    imgui.Spacing()
-    if #autoAdConfig.ads == 0 then
-        imgui.Text(u8("Список пуст. Добавьте авто-рекламу!"))
+    local vipLabel = u8("Не отправлять сообщение в вип-чат при сбросе кд от сми")
+    local vipW = imgui.CalcTextSize(vipLabel).x + 38
+    local vipX, vipY, vipExtra = x + w - keepW - 10 - vipW, y + 7, 0
+    if vipX < x + 210 + 10 then
+        vipX, vipY, vipExtra = x + w - vipW, y + 40 + 6, 32
     end
-    local toDelete = nil
-    local winW = imgui.GetWindowWidth()
-    for i, ad in ipairs(autoAdConfig.ads) do
-        imgui.PushID("autoad_card_" .. i)
-        if imgui.AutoAdCard(i, ad, winW) then toDelete = i end
-        imgui.PopID()
-    end
-    if toDelete then
-        table.remove(autoAdConfig.ads, toDelete)
+    local vc, _, vh = RH2.chip(dl, "##rh2_ad_novr", vipX, vipY, vipLabel, autoAdConfig.noVrReset, acc)
+    if vh then rhTip(u8("Обычно после публикации объявления в СМИ (/ad) КД вип-чата сбрасывается\nи сообщение в /vr уходит сразу. Включите, чтобы СМИ и вип-чат\nработали независимо и ничего друг на друга не влияло")) end
+    if vc then
+        autoAdConfig.noVrReset = not autoAdConfig.noVrReset
         saveAutoAdConfig()
     end
+    y = y + 40 + 14 + vipExtra
+    if #ads == 0 then
+        y = y + RH2.empty(dl, x, y, w, fa.ICON_BULLHORN, u8("Объявлений пока нет"), u8("Нажмите Новое объявление, чтобы создать первое")) + 10
+    else
+        local toDelete = nil
+        for i, ad in ipairs(ads) do
+            local h, del = RH2.adCard(dl, i, ad, x, y, w)
+            if del then toDelete = i end
+            y = y + h + 10
+        end
+        if toDelete then
+            table.remove(ads, toDelete)
+            saveAutoAdConfig()
+        end
+    end
+    imgui.SetCursorScreenPos(P(x, y + 4))
+    imgui.Dummy(P(w, 6))
+end
+function rhPickerInsert(token)
+    local buf = itemPickerTargetBuf
+    if not buf then return false end
+    local cur = buf.v
+    local sep = (#cur > 0 and cur:sub(-1) ~= " ") and " " or ""
+    local nt = cur .. sep .. token
+    if #nt > 480 then
+        sampAddChatMessage(SCRIPT_PREFIX .. "Текст объявления слишком длинный, предмет не добавлен.", SCRIPT_COLOR)
+        return false
+    end
+    buf.v = nt
+    saveAutoAdConfig()
+    return true
+end
+function rhPickerRow(dl, uid, itemId, name, right, rowH)
+    local P = imgui.ImVec2
+    local acc = RH_PK_ACC or 0xFF1AE591
+    local p = imgui.GetCursorScreenPos()
+    local W = imgui.GetWindowWidth() - 18
+    imgui.PushStyleColor(imgui.Col.Header, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.HeaderHovered, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.HeaderActive, imgui.ImVec4(0, 0, 0, 0))
+    local clicked = imgui.Selectable("##pk" .. uid, false, 0, P(W, rowH))
+    imgui.PopStyleColor(3)
+    local hv = imgui.IsItemHovered()
+    if hv then
+        dl:AddRectFilled(P(p.x, p.y), P(p.x + W, p.y + rowH), rhAlpha(acc, 0.10), 9)
+        dl:AddRectFilled(P(p.x + 2, p.y + 8), P(p.x + 5, p.y + rowH - 8), acc, 2)
+    end
+    local isz = rowH - 8
+    local ix, iy = p.x + 10, p.y + 4
+    dl:AddRectFilled(P(ix - 2, iy - 2), P(ix + isz + 2, iy + isz + 2), rhAlpha(0xFFFFFFFF, 0.05), 8)
+    local okI, drawn = pcall(RHICON.draw, dl, itemId, ix, iy, isz, 0xFFFFFFFF)
+    if not (okI and drawn) then
+        dl:AddRect(P(ix, iy), P(ix + isz, iy + isz), 0x44FFFFFF, 5, 15, 1.0)
+    end
+    local ty = p.y + (rowH - imgui.CalcTextSize("A").y) / 2
+    local rw = right and imgui.CalcTextSize(right).x or 0
+    local tx = ix + isz + 12
+    local shown = rhFitText(name, W - (tx - p.x) - rw - 20)
+    dl:AddText(P(tx, ty), hv and 0xFFFFFFFF or 0xFFE0E0E0, shown)
+    if right then dl:AddText(P(p.x + W - 10 - rw, ty), hv and acc or 0xFF8A8A8A, right) end
+    return clicked
+end
+function drawItemPickerCard()
+    if not itemPickerOpen then return end
+    local P = imgui.ImVec2
+    local C = PD.C
+    local theme = useCustomTheme and CUSTOM_THEME or (THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT])
+    local acc = getColorHex(theme.accent)
+    RH_PK_ACC = acc
+    if currentTab ~= 14 then itemPickerOpen = false return end
+    local cardW, cardH = 300, 620
+    local sw, sh = getScreenResolution()
+    local cardX = mainWinPos.x + 1020 + 5
+    if cardX + cardW > sw - 4 then cardX = mainWinPos.x - cardW - 5 end
+    local cardY = mainWinPos.y
+    imgui.SetNextWindowPos(P(cardX, cardY), imgui.Cond.Always)
+    imgui.SetNextWindowSize(P(cardW, cardH), imgui.Cond.Always)
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
+    imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14)
+    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.Begin(u8("##item_picker_card"), nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar)
+    local winPos = imgui.GetWindowPos()
+    local dl = imgui.GetWindowDrawList()
+    local mp = imgui.GetMousePos()
+    local cX, cY = winPos.x, winPos.y
+    rhCardBox(dl, cX, cY, cardW, cardH, 0xFF181818, 0xFF2E2E2E, 14)
+
+    local headH = 48
+    dl:AddRectFilled(P(cX + 1, cY + 1), P(cX + cardW - 1, cY + headH), rhAlpha(acc, 0.10), 13, 3)
+    dl:AddLine(P(cX, cY + headH), P(cX + cardW, cY + headH), 0xFF2A2A2A, 1.0)
+    rhIconBadge(dl, cX + 28, cY + headH / 2, 13, fa.ICON_SEARCH, acc, 0xFF181818, 0)
+    dl:AddText(P(cX + 52, cY + (headH - 14) / 2), 0xFFFFFFFF, u8("Вставка в объявление"))
+    local closeR = 12
+    local closeC = P(cX + cardW - 16 - closeR, cY + headH / 2)
+    local closeHov = mp.x >= closeC.x - closeR and mp.x <= closeC.x + closeR and mp.y >= closeC.y - closeR and mp.y <= closeC.y + closeR
+    local closeA = rhAnim("pk_close", closeHov and 1 or 0)
+    dl:AddCircleFilled(closeC, closeR, rhLerpColor(0xFF202020, 0xFF3A2424, closeA), 24)
+    local xSz = imgui.CalcTextSize(fa.ICON_TIMES)
+    dl:AddText(P(closeC.x - xSz.x / 2, closeC.y - xSz.y / 2), rhLerpColor(0xFF999999, 0xFF5A5AF0, closeA), fa.ICON_TIMES)
+    imgui.SetCursorScreenPos(P(closeC.x - closeR, closeC.y - closeR))
+    if imgui.InvisibleButton("##pk_close", imgui.ImVec2(closeR * 2, closeR * 2)) then
+        itemPickerOpen = false
+    end
+
+    local y = cY + headH + 10
+    local tabs = {
+        {text = u8("Предметы"), col = acc},
+        {text = u8("Инвентарь"), col = acc},
+        {text = u8("Смайлы"), col = acc},
+    }
+    local picked = RH2.segment(dl, "pk_seg", cX + 12, y, cardW - 24, 32, tabs, itemPickerMode)
+    if picked and picked ~= itemPickerMode then
+        itemPickerMode = picked
+        itemPickerSearchBuf.v = ""
+    end
+    y = y + 32 + 10
+
+    local sbx, sbw, sbh = cX + 12, cardW - 24, 34
+    local focused = RH_PK_FOCUS
+    rhCardBox(dl, sbx, y, sbw, sbh, 0xFF1C1C1C, focused and rhAlpha(acc, 0.8) or 0xFF2C2C2C, 12)
+    local th = imgui.CalcTextSize("A").y
+    dl:AddText(P(sbx + 12, y + (sbh - th) / 2), focused and acc or C.mute, fa.ICON_SEARCH)
+    imgui.SetCursorScreenPos(P(sbx + 32, y + 1))
+    imgui.PushItemWidth(sbw - 32 - 34)
+    imgui.PushStyleColor(imgui.Col.FrameBg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.FrameBgHovered, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.FrameBgActive, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleVar(imgui.StyleVar.FramePadding, P(2, 8))
+    if imgui.IsWindowAppearing() then imgui.SetKeyboardFocusHere() end
+    imgui.InputText("##itemPickerSearch", itemPickerSearchBuf)
+    RH_PK_FOCUS = imgui.IsItemActive()
+    imgui.PopStyleVar(1)
+    imgui.PopStyleColor(4)
+    imgui.PopItemWidth()
+    if itemPickerSearchBuf.v == "" and not RH_PK_FOCUS then
+        dl:AddText(P(sbx + 36, y + (sbh - th) / 2), C.dim, u8("Название или ID"))
+    end
+    if itemPickerSearchBuf.v ~= "" then
+        local cx0 = sbx + sbw - 30
+        imgui.SetCursorScreenPos(P(cx0, y + 5))
+        if imgui.InvisibleButton("##pk_clear", imgui.ImVec2(24, 24)) then itemPickerSearchBuf.v = "" end
+        local hv = imgui.IsItemHovered()
+        local isz = imgui.CalcTextSize(fa.ICON_TIMES)
+        dl:AddText(P(cx0 + 12 - isz.x / 2, y + 17 - isz.y / 2), hv and 0xFFFFFFFF or C.mute, fa.ICON_TIMES)
+    end
+    y = y + sbh + 8
+
+    local query = cp1251Lower(u8:decode(itemPickerSearchBuf.v))
+    local rows = nil
+
+    if itemPickerMode == 2 then
+        rows = rhInvRows(query)
+        local busy = RH_INV.sync ~= nil
+        if WK.button(dl, "##pk_upd", sbx, y, 110, 28, u8("Обновить"), fa.ICON_REFRESH, acc, false, busy) then
+            rhInvSyncStart()
+        end
+        local st
+        if busy then st = u8("Считываю инвентарь...")
+        elseif RH_INV.full then st = u8("Показано: ") .. #rows
+        else st = u8("Нет данных, нажми «Обновить»") end
+        dl:AddText(P(sbx + 122, y + (28 - th) / 2), C.mute, st)
+        y = y + 28 + 8
+    end
+
+    local listY = y
+    imgui.SetCursorScreenPos(P(cX + 12, listY))
+    imgui.PushStyleColor(imgui.Col.ScrollbarBg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.ScrollbarGrab, imgui.ImVec4(0.22, 0.22, 0.22, 1))
+    imgui.BeginChild("##itemPickerList", P(cardW - 24, cY + cardH - 12 - listY), false)
+    local cdl = imgui.GetWindowDrawList()
+    local rowH = 32
+    if itemPickerMode == 3 then
+        imgui.PushStyleColor(imgui.Col.Header, rhHexToVec4(acc, 0.15))
+        imgui.PushStyleColor(imgui.Col.HeaderHovered, rhHexToVec4(acc, 0.28))
+        imgui.PushStyleColor(imgui.Col.HeaderActive, rhHexToVec4(acc, 0.40))
+        RHEMO.grid(cdl, query, cardW - 24)
+        imgui.PopStyleColor(3)
+    elseif itemPickerMode == 1 then
+        if query == "" then
+            imgui.Dummy(P(1, 6))
+            imgui.TextDisabled(u8("Введите название предмета или ID."))
+        else
+            local shown = 0
+            local isNum = query:match("^%d+$")
+            for _, item in ipairs(itemsDBList) do
+                if shown >= 300 then break end
+                local hit = item.nameLower:find(query, 1, true) ~= nil
+                if not hit and isNum then hit = tostring(item.id):find(query, 1, true) == 1 end
+                if hit then
+                    if rhPickerRow(cdl, "i" .. item.id, item.n, u8(item.name), "#" .. item.id, rowH) then
+                        if rhPickerInsert(":item" .. item.id .. ":") then itemPickerOpen = false end
+                    end
+                    shown = shown + 1
+                end
+            end
+            if shown == 0 then
+                imgui.Dummy(P(1, 6))
+                imgui.TextDisabled(u8("Ничего не найдено"))
+            end
+        end
+    else
+        if #rows == 0 then
+            imgui.Dummy(P(1, 6))
+            imgui.TextDisabled(u8(RH_INV.full and "Ничего не найдено" or "Инвентарь не считан."))
+        end
+        for _, r in ipairs(rows) do
+            local right = r.amount and ("x" .. r.amount) or nil
+            if rhPickerRow(cdl, "s" .. r.slot, r.item, r.u8name, right, rowH) then
+                RH_INV.tok["slot" .. r.slot .. "_1"] = r.item
+                RH_INV.ver = RH_INV.ver + 1
+                if rhPickerInsert(":slot" .. r.slot .. "_1:") then itemPickerOpen = false end
+            end
+        end
+    end
+    imgui.EndChild()
+    imgui.PopStyleColor(2)
+    rhTipFlush()
+    imgui.End()
+    imgui.PopStyleVar(2)
+    imgui.PopStyleColor(2)
 end
 function imgui.ChatFilterCard(idx, entry, winW)
     local width = imgui.GetWindowWidth() - 30
@@ -23416,7 +32261,7 @@ if not RH_DL_ORIG then
     end
 end
 function imgui.OnDrawFrame()
-    if not mainWin.v and not isWindowAnimating() and not (GT and GT.isHudEnabled and GT.isHudEnabled()) and not (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) and not (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) and not settings.farmOverlayEnabled and not settings.mineOverlayEnabled and not settings.sawmillOverlayEnabled and not settings.oilOverlayEnabled and not settings.taxiOverlayEnabled and not settings.incassOverlayEnabled and #achievementNotifications == 0 and #devNotifications == 0 and #devImportantQueue == 0 and not devImportantCurrent and not notifHistoryPopupOpen then return end
+    if not mainWin.v and not isWindowAnimating() and not (GT and GT.isHudEnabled and GT.isHudEnabled()) and not (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) and not (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) and not settings.farmOverlayEnabled and not settings.mineOverlayEnabled and not settings.sawmillOverlayEnabled and not settings.oilOverlayEnabled and not settings.taxiOverlayEnabled and not settings.incassOverlayEnabled and not settings.roadOverlayEnabled and #achievementNotifications == 0 and #devNotifications == 0 and #devImportantQueue == 0 and not devImportantCurrent and not notifHistoryPopupOpen then return end
     
     if settings.farmOverlayEnabled then drawFarmOverlay() end
     if settings.mineOverlayEnabled then drawMineOverlay() end
@@ -23424,6 +32269,9 @@ function imgui.OnDrawFrame()
     if settings.oilOverlayEnabled then drawOilOverlay() end
     if settings.taxiOverlayEnabled then drawTaxiOverlay() end
     if settings.incassOverlayEnabled then drawIncassOverlay() end
+    if settings.roadOverlayEnabled then drawRoadOverlay() end
+    if not mainWin.v then itemPickerOpen = false end
+    if drawItemPickerCard then drawItemPickerCard() end
     if GT and GT.isHudEnabled and GT.isHudEnabled() then GT.drawHudOverlay() end
     if GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen() then GT.drawUpdatePrompt() end
     rhTintOn = true
@@ -23447,6 +32295,7 @@ function saveOverlayConfig()
         file:write("[Oil]\nx=" .. oilOverlayConfig.x .. "\ny=" .. oilOverlayConfig.y .. "\nw=" .. oilOverlayConfig.w .. "\nh=" .. oilOverlayConfig.h .. "\n")
         file:write("[Taxi]\nx=" .. taxiOverlayConfig.x .. "\ny=" .. taxiOverlayConfig.y .. "\nw=" .. taxiOverlayConfig.w .. "\nh=" .. taxiOverlayConfig.h .. "\n")
         file:write("[Incass]\nx=" .. incassOverlayConfig.x .. "\ny=" .. incassOverlayConfig.y .. "\nw=" .. incassOverlayConfig.w .. "\nh=" .. incassOverlayConfig.h .. "\n")
+        file:write("[Road]\nx=" .. roadOverlayConfig.x .. "\ny=" .. roadOverlayConfig.y .. "\nw=" .. roadOverlayConfig.w .. "\nh=" .. roadOverlayConfig.h .. "\n")
         file:close()
     end
 end
@@ -23492,6 +32341,11 @@ function loadOverlayConfig()
                         elseif k == "y" then incassOverlayConfig.y = num
                         elseif k == "w" then incassOverlayConfig.w = num
                         elseif k == "h" then incassOverlayConfig.h = num end
+                    elseif section == "Road" then
+                        if k == "x" then roadOverlayConfig.x = num
+                        elseif k == "y" then roadOverlayConfig.y = num
+                        elseif k == "w" then roadOverlayConfig.w = num
+                        elseif k == "h" then roadOverlayConfig.h = num end
                     end
                 end
             end
@@ -23529,7 +32383,7 @@ function urlEncode(str)
 end
 
 -- ============================================================================
--- ARZFINANCEHUB 2.0 — COMMAND DECK & BENTO DASHBOARD OVERHAUL
+-- ARZFINANCEHUB 2.0 ? COMMAND DECK & BENTO DASHBOARD OVERHAUL
 -- Completely original layout: 2-row Topbar (no left sidebar), Bento Home,
 -- Modern 3-col Hub Cards, Top-Right Dropdown Profile, 2-col Showcase About.
 -- ============================================================================
@@ -23538,7 +32392,7 @@ AFH_V2 = AFH_V2 or {}
 AFH_V2.TOP_NAV = {
     { id = "home",  label = "Обзор",       icon = fa.ICON_HOME,          tab = 1,  tabs = {1} },
     { id = "goals", label = "Цели",        icon = fa.ICON_BULLSEYE,      tab = 7,  tabs = {7, 25, 27, 28} },
-    { id = "jobs",  label = "Работы",      icon = fa.ICON_BRIEFCASE,     tab = 22, tabs = {22, 2, 3, 4, 12, 21, 23, 31} },
+    { id = "jobs",  label = "Работы",      icon = fa.ICON_BRIEFCASE,     tab = 22, tabs = {22, 2, 3, 4, 12, 21, 23, 32, 31} },
     { id = "side",  label = "Доход",       icon = fa.ICON_SHOPPING_CART, tab = 5,  tabs = {5, 16, 17, 18, 19, 20, 24, 29, 30} },
     { id = "stats", label = "Статистика",  icon = fa.ICON_LINE_CHART,    tab = 26, tabs = {26} },
     { id = "tools", label = "Инструменты", icon = fa.ICON_COG,           tab = 13, tabs = {13, 9, 14, 15, 10, 11} },
@@ -23559,6 +32413,7 @@ AFH_V2.SUB_NAV = {
         { label = "Нефть",      icon = fa.ICON_FIRE,      tab = 12 },
         { label = "Такси",      icon = fa.ICON_TAXI,      tab = 21 },
         { label = "Инкассатор", icon = fa.ICON_MONEY,     tab = 23, isIncass = true },
+        { label = "Дороги",     icon = fa.ICON_WRENCH,    tab = 32 },
         { label = "Бонусы",     icon = fa.ICON_STAR,      tab = 31 },
     },
     side = {
@@ -23862,7 +32717,7 @@ function drawMainMenu()
             if imgui.InvisibleButton("##v2_ticker_btn", P(pillW, pillH)) then
                 AFH_V2.switchTab(25)
             end
-            if tHov then rhTip(u8("Живая сводка дня и таймер до PayDay — нажмите для графиков")) end
+            if tHov then rhTip(u8("Живая сводка дня и таймер до PayDay ? нажмите для графиков")) end
         end
     end
 
@@ -24036,7 +32891,8 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
     elseif currentTab == 21 then drawTaxiTab()
     elseif currentTab == 23 then drawIncassTab()
     elseif currentTab == 22 then drawJobsHubTab()
-    elseif currentTab == 31 then AFH_JOB_BONUSES.draw() end
+    elseif currentTab == 31 then AFH_JOB_BONUSES.draw()
+    elseif currentTab == 32 then drawRoadTab() end
 
     if rightPanelAlpha < 1.0 then
         local maskColor = applyAlpha(AFH_V2.colHex(theme.childBg), 1.0 - rightPanelAlpha)
@@ -24062,17 +32918,17 @@ function drawHomeTab()
 
     local accentOf = {
         payday = 0xFF33DD77, farm = 0xFF1AE591, mine = 0xFF28AAFF, sawmill = 0xFF99D334,
-        oil = 0xFFFA8BA7, taxi = 0xFF15CCFA, incass = 0xFFF8BD38, other = 0xFFB672F4
+        oil = 0xFFFA8BA7, taxi = 0xFF15CCFA, incass = 0xFFF8BD38, road = 0xFF4A6BFF, other = 0xFFB672F4
     }
     local labelOf = {
         payday = "Пейдей", farm = "Ферма", mine = "Шахта", sawmill = "Лесопилка",
-        oil = "Нефть", taxi = "Такси", incass = "Инкассатор", other = "Сторонний"
+        oil = "Нефть", taxi = "Такси", incass = "Инкассатор", road = "Дороги", other = "Сторонний"
     }
     local valueOf = {
         payday = dash.payday or 0, farm = dash.farm or 0, mine = dash.mine or 0, sawmill = dash.sawmill or 0,
-        oil = dash.oil or 0, taxi = dash.taxi or 0, incass = dash.incass or 0, other = dash.other or 0
+        oil = dash.oil or 0, taxi = dash.taxi or 0, incass = dash.incass or 0, road = dash.road or 0, other = dash.other or 0
     }
-    local barOrder = {"payday", "other", "farm", "mine", "sawmill", "oil", "taxi", "incass"}
+    local barOrder = {"payday", "other", "farm", "mine", "sawmill", "oil", "taxi", "incass", "road"}
     local total = dash.total or 0
     local totalAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
 
@@ -24105,11 +32961,16 @@ function drawHomeTab()
 
         if totalAZ > 0 then
             local azTxt = formatNumber(totalAZ) .. " AZ"
-            local azW = imgui.CalcTextSize(azTxt).x + 18
+            local _hasAzIc = false
+            local azW = imgui.CalcTextSize(azTxt).x + 34
             rxBadge = rxBadge - azW - 8
             dl:AddRectFilled(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.16), 10)
             dl:AddRect(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.55), 10, 15, 1.0)
-            dl:AddText(P(rxBadge + 9, hy + 14), 0xFFF5B82E, azTxt)
+            if RHICON and RHICON.draw then
+                local _okA, _dA = pcall(RHICON.draw, dl, 4605, rxBadge + 6, hy + 13.5, 15)
+                _hasAzIc = _okA and _dA == true
+            end
+            dl:AddText(P(rxBadge + (_hasAzIc and 24 or 17), hy + 14), 0xFFF5B82E, azTxt)
         end
 
         -- Big Animated Income Counter
@@ -24215,13 +33076,14 @@ function drawHomeTab()
             {key = "oil",     label = u8("Нефтевышка"), value = dash.oil or 0,     az = dash.oilAZ, icon = fa.ICON_FIRE,          tab = 12},
             {key = "taxi",    label = u8("Такси"),      value = dash.taxi or 0,    icon = fa.ICON_TAXI,          tab = 21},
             {key = "incass",  label = u8("Инкассатор"), value = dash.incass or 0,  icon = fa.ICON_MONEY,         tab = 23, isIncass = true},
+            {key = "road",    label = u8("Дороги"),     value = dash.road or 0,    icon = fa.ICON_WRENCH,        tab = 32},
             {key = "other",   label = u8("Сторонний"),  value = dash.other or 0,   icon = fa.ICON_SHOPPING_CART, tab = 5},
         }
         local vis = {}
         for _, t in ipairs(sources) do
             if not settings.hiddenHomeTiles[t.key] then table.insert(vis, t) end
         end
-        local cols, tGap, tileH = 4, 10, 74
+        local cols, tGap, tileH = 3, 10, 68
         local tileW = (cw - tGap * (cols - 1)) / cols
         local rows = math.ceil(#vis / cols)
         local gp = imgui.GetCursorScreenPos()
@@ -24683,10 +33545,88 @@ AFH_JOB_BONUSES.DATA = {
     {id="13",name="Продавец хотдогов",cat="job",sal=5100000,maxB=30,bonuses={{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}}
 }
 
-AFH_JOB_BONUSES.selectedIdx = nil     -- nil = 3-col gallery of all 18 jobs; number = full-width build constructor
-AFH_JOB_BONUSES.catFilter = "all"     -- "all" | "job" | "sub" | "owned"
-AFH_JOB_BONUSES.kindFilter = "all"    -- "all" | "item" | "vehicle" | "other" | "mine"
-AFH_JOB_BONUSES.owned = nil           -- [jobId][bonusIdx] = true
+AFH_JOB_BONUSES.ICON_IDS = {
+    ["FireCube крылья"] = 8582,
+    ["Анимированные часы на спину (на спутника)"] = 7483,
+    ["Аппа"] = 8579,
+    ["Байкер в прошлом"] = 8638,
+    ["Бензопила на спину"] = 779,
+    ["Ван Хельсинг"] = 9393,
+    ["Влад Дракула"] = 9391,
+    ["Воинственная нежить"] = 9394,
+    ["Грабли (аксессуар)"] = 672,
+    ["Грабли Аризоны"] = 9763,
+    ["Грамота ветерана"] = 7953,
+    ["Жабка рыбак"] = 8574,
+    ["Кирка"] = 671,
+    ["Кирка Астероида"] = 8175,
+    ["Корзина для урожая"] = 5293,
+    ["Коса КубоСтраба"] = 8563,
+    ["КубоМоции"] = 8580,
+    ["Левый ботинок лесника"] = 9179,
+    ["Магическая птица"] = 7745,
+    ["Магическая шляпа Мегумин"] = 8568,
+    ["МайнСкелет"] = 8585,
+    ["Меч ВК"] = 8161,
+    ["Мистическая бензопила"] = 9778,
+    ["Молния Роллера"] = 8185,
+    ["Молодой лесоруб"] = 9549,
+    ["Молот"] = 582,
+    ["Наследник Дома"] = 9674,
+    ["Нашивка на скин (Мастер рыболовли)"] = 7415,
+    ["Огненная кирка"] = 7402,
+    ["Оптовая декларация"] = 9696,
+    ["Правый ботинок лесника"] = 9041,
+    ["Пугало-репка"] = 6585,
+    ["Руки сэта"] = 8584,
+    ["Сертификат охранника 'T-60 Black Ops'"] = 9541,
+    ["Сертификат охранника 'T-60 Power Armor Base'"] = 9539,
+    ["Сертификат охранника 'T-60 Red Rocket'"] = 9540,
+    ["Сироп майнера"] = 3562,
+    ["Сироп фермера"] = 3563,
+    ["Скин: БоДжек (ID: 1082)"] = 9784,
+    ["Сноуборд Протокола"] = 9655,
+    ["Супер-грабли"] = 3529,
+    ["Супер-кирка"] = 3528,
+    ["Сферы инвокера"] = 8180,
+    ["ТВ Робот"] = 8583,
+    ["Тюнинг-пак для Фура Зверя Tier 1"] = 9718,
+    ["Тюнинг-пак для Фура Зверя Tier 2"] = 9719,
+    ["Тюнинг-пак для Фура Зверя Tier 3"] = 9720,
+    ["Удилище (10 ур)"] = 4128,
+    ["Удилище (3 ур)"] = 4128,
+    ["Удилище (4 ур)"] = 4128,
+    ["Удилище (5 ур)"] = 4128,
+    ["Удилище (6 ур)"] = 4128,
+    ["Удилище (7 ур)"] = 4128,
+    ["Удилище (8 ур)"] = 4128,
+    ["Удилище (9 ур)"] = 4128,
+    ["Усилитель Дирижабля Tier 1"] = 9737,
+    ["Усилитель Дирижабля Tier 2"] = 9738,
+    ["Усилитель Черной жемчужины Tier 3"] = 9739,
+    ["Хэнк Арбалет"] = 10003,
+    ["Чемодан Bomj Gang"] = 7924,
+    ["Шар авантюриста"] = 8588,
+    ["Шар с флажками"] = 8587,
+    ["Шипастый щит (на спутника)"] = 7487,
+    ["Шлем бензопилочка"] = 6578,
+    ["Шляпа Вин-Пикселя"] = 8566,
+    ["Эликсир автобусника"] = 6172,
+    ["Эликсир вечности"] = 10055,
+    ["Эликсир дальнобойщика"] = 6170,
+    ["Эликсир инкассатора"] = 6171,
+    ["Эликсир развозчика продуктов"] = 9313,
+    ["Эликсир ремонтника дорог"] = 9314,
+    ["Эхолот для рыбалки"] = 4303,
+}
+
+AFH_JOB_BONUSES.selectedIdx = nil
+AFH_JOB_BONUSES.catFilter = "all"
+AFH_JOB_BONUSES.kindFilter = "all"
+AFH_JOB_BONUSES.sortMode = "pct"      -- "pct" | "name"
+AFH_JOB_BONUSES.searchBuf = imgui.ImBuffer(64)
+AFH_JOB_BONUSES.owned = nil
+AFH_JOB_BONUSES._dynCache = {}
 
 function AFH_JOB_BONUSES.getPath()
     return (configDir or (getWorkingDirectory() .. "\\config\\")) .. "ArzFinanceHub_JobBonuses.json"
@@ -24726,10 +33666,10 @@ function AFH_JOB_BONUSES.getOwnedPct(job)
 end
 
 function AFH_JOB_BONUSES.kindLabel(k)
-    if k == "item" then return "Предмет", 0xFF1AE591
-    elseif k == "vehicle" then return "Транспорт", 0xFF38BDF8
-    elseif k == "house" or k == "property" then return "Жильё", 0xFFF8BD38
-    else return "Бонус", 0xFFB672F4 end
+    if k == "item" then return "Предмет", 0xFF1AE591, fa.ICON_BRIEFCASE
+    elseif k == "vehicle" then return "Транспорт", 0xFF38BDF8, fa.ICON_TAXI
+    elseif k == "house" or k == "property" then return "Жильё", 0xFFF8BD38, fa.ICON_HOME
+    else return "Бонус", 0xFFB672F4, fa.ICON_STAR end
 end
 
 function AFH_JOB_BONUSES.jobVisual(name)
@@ -24740,10 +33680,65 @@ function AFH_JOB_BONUSES.jobVisual(name)
     elseif n:find("лесоп", 1, true) then return fa.ICON_TREE, 0xFF99D334
     elseif n:find("такс", 1, true) then return fa.ICON_TAXI, 0xFF15CCFA
     elseif n:find("инкасс", 1, true) then return fa.ICON_MONEY, 0xFFF8BD38
+    elseif n:find("дорог", 1, true) or n:find("ремонт", 1, true) then return fa.ICON_WRENCH, 0xFF4A6BFF
     elseif n:find("пилот", 1, true) then return fa.ICON_PAPER_PLANE, 0xFF38BDF8
     elseif n:find("рыб", 1, true) then return fa.ICON_STAR, 0xFF15CCFA
     elseif n:find("дальноб", 1, true) then return fa.ICON_BRIEFCASE, 0xFFF5B82E
     else return fa.ICON_BRIEFCASE, 0xFFB672F4 end
+end
+
+function AFH_JOB_BONUSES.resolveItemId(b)
+    if not b or not b.n then return nil end
+    local id = AFH_JOB_BONUSES.ICON_IDS[b.n]
+    if id then return id end
+    local c = AFH_JOB_BONUSES._dynCache[b.n]
+    if c ~= nil then return c or nil end
+    if b.k == "item" and itemsDB then
+        local skinId = b.n:match("%(ID:%s*(%d+)%)")
+        if skinId then
+            local needle = "(ID: " .. skinId .. ")"
+            for sid, snm in pairs(itemsDB) do
+                if type(snm) == "string" and snm:find(needle, 1, true) then
+                    local num = tonumber(sid)
+                    AFH_JOB_BONUSES._dynCache[b.n] = num or false
+                    return num
+                end
+            end
+        end
+    end
+    AFH_JOB_BONUSES._dynCache[b.n] = false
+    return nil
+end
+
+local function jbWrapText(text, maxW, maxLines)
+    maxLines = maxLines or 2
+    if not text or text == "" then return {} end
+    local words = {}
+    for wd in text:gmatch("%S+") do words[#words + 1] = wd end
+    local lines, cur = {}, ""
+    for _, wd in ipairs(words) do
+        local test = (cur == "") and wd or (cur .. " " .. wd)
+        if imgui.CalcTextSize(test).x <= maxW or cur == "" then
+            cur = test
+        else
+            lines[#lines + 1] = cur
+            if #lines >= maxLines then
+                cur = wd
+                break
+            end
+            cur = wd
+        end
+    end
+    if cur ~= "" and #lines < maxLines then
+        lines[#lines + 1] = cur
+    elseif cur ~= "" and #lines == maxLines then
+        local last = lines[maxLines]
+        if #last > 3 and imgui.CalcTextSize(last .. "..").x > maxW then
+            last = last:sub(1, math.max(1, #last - 4))
+        end
+        lines[maxLines] = last .. ".."
+    end
+    return lines
 end
 
 function AFH_JOB_BONUSES.draw()
@@ -24764,35 +33759,28 @@ function AFH_JOB_BONUSES.draw()
         local tp = imgui.GetCursorScreenPos()
         local cats = {
             { id = "all",   lbl = "Все работы (18)" },
-            { id = "job",   lbl = "Центр занятости" },
+            { id = "job",   lbl = "Работы" },
             { id = "sub",   lbl = "Подработки" },
-            { id = "owned", lbl = "С моими бонусами" },
+            { id = "owned", lbl = "С моим билдом" },
         }
         local cx = tp.x
         for _, c in ipairs(cats) do
-            local t = u8(c.lbl)
-            local bw = imgui.CalcTextSize(t).x + 24
+            local txt = u8(c.lbl)
+            local tw = imgui.CalcTextSize(txt).x + 24
             local act = (AFH_JOB_BONUSES.catFilter == c.id)
-            local hov = (mp.x >= cx and mp.x <= cx + bw and mp.y >= tp.y and mp.y <= tp.y + 28)
-            dl:AddRectFilled(P(cx, tp.y), P(cx + bw, tp.y + 28), act and rhAlpha(accent, 0.22) or (hov and 0xFF20242B or 0xFF15181D), 8)
-            dl:AddRect(P(cx, tp.y), P(cx + bw, tp.y + 28), act and rhAlpha(accent, 0.78) or 0xFF282D34, 8, 15, 1.0)
-            local tsz = imgui.CalcTextSize(t)
-            dl:AddText(P(cx + (bw - tsz.x) / 2, tp.y + (28 - tsz.y) / 2), act and accent or 0xFFB0B8C2, t)
+            local hov = (mp.x >= cx and mp.x <= cx + tw and mp.y >= tp.y and mp.y <= tp.y + 28)
+            dl:AddRectFilled(P(cx, tp.y), P(cx + tw, tp.y + 28), act and rhAlpha(accent, 0.22) or (hov and 0xFF23272E or 0xFF181B20), 9)
+            dl:AddRect(P(cx, tp.y), P(cx + tw, tp.y + 28), act and rhAlpha(accent, 0.78) or (hov and 0xFF3E4652 or 0xFF272C34), 9, 15, 1.0)
+            dl:AddText(P(cx + 12, tp.y + 7), act and accent or (hov and 0xFFFFFFFF or 0xFFB0B8C4), txt)
             imgui.SetCursorScreenPos(P(cx, tp.y))
-            if imgui.InvisibleButton("##jbg_cat_" .. c.id, P(bw, 28)) then
+            if imgui.InvisibleButton("##jbg_cat_" .. c.id, P(tw, 28)) then
                 AFH_JOB_BONUSES.catFilter = c.id
             end
-            cx = cx + bw + 8
+            cx = cx + tw + 8
         end
-
-        local hintTxt = u8("Выберите работу, чтобы собрать свой билд бонусов")
-        local hsz = imgui.CalcTextSize(hintTxt)
-        if tp.x + w - hsz.x > cx + 12 then
-            dl:AddText(P(tp.x + w - hsz.x, tp.y + 7), 0xFF7B838E, hintTxt)
-        end
-
         imgui.SetCursorScreenPos(P(tp.x, tp.y + 38))
-        imgui.BeginChild("##jbg_grid", P(w, h - 42), false)
+
+        imgui.BeginChild("##jb_gallery", P(w, h - 46), false)
         local gdl = imgui.GetWindowDrawList()
         local list = {}
         for idx, job in ipairs(AFH_JOB_BONUSES.DATA) do
@@ -24804,9 +33792,9 @@ function AFH_JOB_BONUSES.draw()
         end
 
         if #list == 0 then
-            imgui.TextDisabled(u8("Пока нет работ с отмеченными бонусами. Откройте любую работу и отметьте ваши бонусы."))
+            imgui.TextDisabled(u8("Нет работ с выбранными бонусами. Откройте любую работу и отметьте свой билд."))
         else
-            local cols, gap, cardH = 3, 12, 98
+            local cols, gap, cardH = 3, 12, 100
             local cardW = (w - 10 - gap * (cols - 1)) / cols
             local gp = imgui.GetCursorScreenPos()
             for i, it in ipairs(list) do
@@ -24815,49 +33803,46 @@ function AFH_JOB_BONUSES.draw()
                 local x = gp.x + col * (cardW + gap)
                 local y = gp.y + row * (cardH + gap)
                 local hov = (mp.x >= x and mp.x <= x + cardW and mp.y >= y and mp.y <= y + cardH)
-                local a = rhAnim("jbg_c_" .. it.idx, hov and 1 or 0, 15)
+                local a = rhAnim("jbg_c_" .. it.idx, hov and 1 or 0, 14)
                 local jIc, jCol = AFH_JOB_BONUSES.jobVisual(it.job.name)
-                local y0 = y - a * 2.0
+                local y0 = y - a * 1.5
                 rhCardBox(gdl, x, y0, cardW, cardH, rhLerpColor(bg, 0xFFFFFFFF, 0.035 * a), rhLerpColor(brd, jCol, 0.65 * a), 12)
                 gdl:AddRectFilled(P(x + 14, y0), P(x + cardW - 14, y0 + 2), rhAlpha(jCol, 0.35 + 0.55 * a), 1)
 
-                -- Icon chip
-                gdl:AddRectFilled(P(x + 12, y0 + 12), P(x + 42, y0 + 42), rhAlpha(jCol, 0.16 + 0.10 * a), 8)
-                gdl:AddRect(P(x + 12, y0 + 12), P(x + 42, y0 + 42), rhAlpha(jCol, 0.45 + 0.45 * a), 8, 15, 1.0)
+                -- Icon badge
+                gdl:AddRectFilled(P(x + 12, y0 + 13), P(x + 48, y0 + 49), rhAlpha(jCol, 0.16 + 0.08 * a), 10)
+                gdl:AddRect(P(x + 12, y0 + 13), P(x + 48, y0 + 49), rhAlpha(jCol, 0.45 + 0.35 * a), 10, 15, 1.0)
                 local isz = imgui.CalcTextSize(jIc)
-                gdl:AddText(P(x + 27 - isz.x / 2, y0 + 27 - isz.y / 2), jCol, jIc)
+                gdl:AddText(P(x + 30 - isz.x / 2, y0 + 31 - isz.y / 2), jCol, jIc)
 
-                -- Owned bonus pill top-right
                 local rEdge = x + cardW - 12
-                if it.ownPct > 0 then
-                    local bTxt = "+" .. it.ownPct .. "%"
-                    local bw2 = imgui.CalcTextSize(bTxt).x + 14
-                    rEdge = rEdge - bw2 - 4
-                    gdl:AddRectFilled(P(rEdge + 4, y0 + 12), P(rEdge + 4 + bw2, y0 + 30), rhAlpha(0xFF33DD77, 0.20), 7)
-                    gdl:AddRect(P(rEdge + 4, y0 + 12), P(rEdge + 4 + bw2, y0 + 30), rhAlpha(0xFF33DD77, 0.65), 7, 15, 1.0)
-                    gdl:AddText(P(rEdge + 11, y0 + 14), 0xFF33DD77, bTxt)
-                end
-
-                gdl:PushClipRect(P(x + 50, y0 + 10), P(rEdge, y0 + 46), true)
-                gdl:AddText(P(x + 50, y0 + 13), 0xFFFFFFFF, u8(it.job.name))
-                gdl:AddText(P(x + 50, y0 + 31), 0xFF7D8590, u8((it.job.cat == "sub" and "Подработка" or "Работа") .. "  •  " .. tostring(#it.job.bonuses) .. " бонусов"))
+                gdl:PushClipRect(P(x + 56, y0 + 10), P(rEdge, y0 + 50), true)
+                gdl:AddText(P(x + 56, y0 + 14), 0xFFF2F5F9, u8(it.job.name))
+                local metaTxt = u8(it.ownCnt .. " / " .. #it.job.bonuses .. " бонусов")
+                gdl:AddText(P(x + 56, y0 + 32), it.ownCnt > 0 and 0xFF33DD77 or 0xFF7B838E, metaTxt)
                 gdl:PopClipRect()
 
-                -- Bottom salary & progress bar
+                -- Effective $/h (clean formatting without `~`)
                 local effSal = math.floor(it.job.sal * (1 + it.ownPct / 100) + 0.5)
-                local salTxt = (it.ownPct > 0 and "~$" or "$") .. formatNumber(effSal) .. u8("/ч")
-                gdl:AddText(P(x + 12, y0 + 56), it.ownPct > 0 and accent or 0xFFD8DEE6, salTxt)
-                local openTxt = u8("Настроить  ") .. fa.ICON_ANGLE_RIGHT
+                local salTxt = "$" .. formatNumber(effSal) .. u8("/ч")
+                gdl:AddText(P(x + 12, y0 + 58), it.ownPct > 0 and 0xFF33DD77 or 0xFFE2E8F0, salTxt)
+                if it.ownPct > 0 then
+                    local pTxt = "+" .. tostring(it.ownPct) .. "%"
+                    local sw = imgui.CalcTextSize(salTxt).x
+                    gdl:AddText(P(x + 18 + sw, y0 + 58), accent, pTxt)
+                end
+                local openTxt = u8("Открыть >")
                 local osz = imgui.CalcTextSize(openTxt)
-                gdl:AddText(P(x + cardW - 12 - osz.x, y0 + 56), rhLerpColor(0xFF6B737E, jCol, a), openTxt)
+                gdl:AddText(P(x + cardW - 12 - osz.x, y0 + 58), rhLerpColor(0xFF6B737E, jCol, a), openTxt)
 
                 local ratio = (#it.job.bonuses > 0) and (it.ownCnt / #it.job.bonuses) or 0
-                AFH_UI.drawGradientBar(gdl, x + 12, y0 + cardH - 12, cardW - 24, 4, ratio, jCol, rhLerpColor(jCol, 0xFFFFFFFF, 0.25), false)
+                AFH_UI.drawGradientBar(gdl, x + 12, y0 + cardH - 13, cardW - 24, 4, ratio, jCol, rhLerpColor(jCol, 0xFFFFFFFF, 0.25), false)
 
                 imgui.SetCursorScreenPos(P(x, y))
                 if imgui.InvisibleButton("##jbg_open_" .. it.idx, P(cardW, cardH)) then
                     AFH_JOB_BONUSES.selectedIdx = it.idx
                     AFH_JOB_BONUSES.kindFilter = "all"
+                    AFH_JOB_BONUSES.searchBuf.v = ""
                 end
             end
             local rows = math.ceil(#list / cols)
@@ -24869,7 +33854,7 @@ function AFH_JOB_BONUSES.draw()
     end
 
     -- ========================================================================
-    -- VIEW 2: FULL-WIDTH 2-COLUMN BUILD CONSTRUCTOR FOR SELECTED JOB
+    -- VIEW 2: REDESIGNED 2-COLUMN BUILD CONSTRUCTOR WITH REAL ITEM ICONS
     -- ========================================================================
     local job = AFH_JOB_BONUSES.DATA[AFH_JOB_BONUSES.selectedIdx] or AFH_JOB_BONUSES.DATA[1]
     local ownPct, ownCnt = AFH_JOB_BONUSES.getOwnedPct(job)
@@ -24877,96 +33862,140 @@ function AFH_JOB_BONUSES.draw()
     local animTotalSal = (AFH_UI and AFH_UI.animNumber) and math.floor(AFH_UI.animNumber("jb_tot_" .. job.id, totalSal, 10) + 0.5) or totalSal
     local jIc, jCol = AFH_JOB_BONUSES.jobVisual(job.name)
 
-    -- Hero Header Bar (full width)
+    -- 1. HERO HEADER BAR
     local hp = imgui.GetCursorScreenPos()
-    local hh = 78
-    rhCardBox(dl, hp.x, hp.y, w, hh, bg, rhLerpColor(brd, accent, 0.35), 13)
-    dl:AddRectFilled(P(hp.x + 16, hp.y), P(hp.x + w - 16, hp.y + 2), rhAlpha(jCol, 0.85), 1)
+    local hh = 76
+    rhCardBox(dl, hp.x, hp.y, w, hh, bg, rhLerpColor(brd, jCol, 0.40), 13)
+    dl:AddRectFilled(P(hp.x + 16, hp.y), P(hp.x + w - 16, hp.y + 2), rhAlpha(jCol, 0.88), 1)
 
-    -- Back to Gallery button
-    local bkx, bky, bkw, bkh = hp.x + 14, hp.y + 14, 114, 28
+    -- Back button
+    local bkx, bky, bkw, bkh = hp.x + 14, hp.y + (hh - 32) / 2, 92, 32
     local bkHov = (mp.x >= bkx and mp.x <= bkx + bkw and mp.y >= bky and mp.y <= bky + bkh)
     local bka = rhAnim("jb_back", bkHov and 1 or 0)
-    dl:AddRectFilled(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF1A1D23, rhAlpha(accent, 0.24), bka), 8)
-    dl:AddRect(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF2D333B, rhAlpha(accent, 0.78), bka), 8, 15, 1.0)
-    local bkTxt = fa.ICON_ANGLE_LEFT .. u8("  Все работы")
+    dl:AddRectFilled(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF1A1E24, rhAlpha(accent, 0.22), bka), 8)
+    dl:AddRect(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF2D343E, rhAlpha(accent, 0.72), bka), 8, 15, 1.0)
+    local bkTxt = fa.ICON_ANGLE_LEFT .. u8("  Назад")
     local bksz = imgui.CalcTextSize(bkTxt)
-    dl:AddText(P(bkx + (bkw - bksz.x) / 2, bky + (bkh - bksz.y) / 2), rhLerpColor(0xFFC2C8D0, accent, bka), bkTxt)
+    dl:AddText(P(bkx + (bkw - bksz.x) / 2, bky + (bkh - bksz.y) / 2), bkHov and accent or 0xFFDCE2EA, bkTxt)
     imgui.SetCursorScreenPos(P(bkx, bky))
     if imgui.InvisibleButton("##jb_back_btn", P(bkw, bkh)) then
         AFH_JOB_BONUSES.selectedIdx = nil
+        return
     end
 
-    -- Job Title + Subtitle
-    dl:AddText(P(hp.x + 142, hp.y + 14), 0xFFFFFFFF, jIc .. "  " .. u8(job.name))
-    dl:AddText(P(hp.x + 142, hp.y + 36), 0xFF88909C, u8((job.cat == "sub" and "Подработка" or "Работа") .. "  •  Собрано бонусов: " .. tostring(ownCnt) .. " / " .. tostring(#job.bonuses)))
+    -- Job icon chip + title + progress bar
+    local jx = bkx + bkw + 14
+    local jy = hp.y + 18
+    dl:AddRectFilled(P(jx, jy), P(jx + 40, jy + 40), rhAlpha(jCol, 0.16), 10)
+    dl:AddRect(P(jx, jy), P(jx + 40, jy + 40), rhAlpha(jCol, 0.52), 10, 15, 1.0)
+    local jsz = imgui.CalcTextSize(jIc)
+    dl:AddText(P(jx + 20 - jsz.x / 2, jy + 20 - jsz.y / 2), jCol, jIc)
 
-    -- Right 3 Compact KPI Pills + Reset
-    local rx = hp.x + w - 14
+    local tx = jx + 52
+    local kpiRight = hp.x + w - 14
+    local kpis = {
+        { t = "Итого в час", v = "$" .. formatNumber(animTotalSal) .. "/ч", c = 0xFF33DD77, w = 148, bg = rhAlpha(0xFF33DD77, 0.08) },
+        { t = "Ваш бонус",   v = "+" .. tostring(ownPct) .. "%",            c = ownPct > 0 and accent or 0xFF9EA6B2, w = 96, bg = rhAlpha(0xFFFFFFFF, 0.03) },
+        { t = "База в час",  v = "$" .. formatNumber(job.sal) .. "/ч",      c = 0xFFD8DEE6, w = 134, bg = rhAlpha(0xFFFFFFFF, 0.03) },
+    }
+    local kx = kpiRight
+    for _, k in ipairs(kpis) do
+        kx = kx - k.w
+        dl:AddRectFilled(P(kx, hp.y + 13), P(kx + k.w, hp.y + hh - 13), k.bg, 9)
+        dl:AddRect(P(kx, hp.y + 13), P(kx + k.w, hp.y + hh - 13), rhAlpha(k.c, 0.25), 9, 15, 1.0)
+        dl:AddText(P(kx + 11, hp.y + 20), 0xFF7D8692, u8(k.t))
+        dl:AddText(P(kx + 11, hp.y + 39), k.c, u8(k.v))
+        kx = kx - 8
+    end
+    local resetBtnEnd = kx
     if ownCnt > 0 then
-        local rTxt = fa.ICON_REFRESH .. u8(" Сброс")
-        local rw = imgui.CalcTextSize(rTxt).x + 18
-        rx = rx - rw
-        local ry = hp.y + 24
-        local rHov = (mp.x >= rx and mp.x <= rx + rw and mp.y >= ry and mp.y <= ry + 28)
-        dl:AddRectFilled(P(rx, ry), P(rx + rw, ry + 28), rHov and 0x384646EB or 0xFF1B1E24, 8)
-        dl:AddRect(P(rx, ry), P(rx + rw, ry + 28), rHov and 0xDD4646EB or 0xFF2E333C, 8, 15, 1.0)
-        dl:AddText(P(rx + 9, ry + 7), rHov and 0xFFFF8888 or 0xFFA0A8B2, rTxt)
-        imgui.SetCursorScreenPos(P(rx, ry))
-        if imgui.InvisibleButton("##jb_reset", P(rw, 28)) then
+        local rbw, rbh = 74, 28
+        local rbx, rby = resetBtnEnd - rbw, hp.y + (hh - rbh) / 2
+        local rHov = (mp.x >= rbx and mp.x <= rbx + rbw and mp.y >= rby and mp.y <= rby + rbh)
+        dl:AddRectFilled(P(rbx, rby), P(rbx + rbw, rby + rbh), rHov and rhAlpha(0xFF5A5AF0, 0.25) or rhAlpha(0xFFFFFFFF, 0.04), 8)
+        dl:AddRect(P(rbx, rby), P(rbx + rbw, rby + rbh), rhAlpha(0xFF5A5AF0, rHov and 0.78 or 0.42), 8, 15, 1.0)
+        local rTxt = fa.ICON_UNDO .. u8(" Сброс")
+        local rsz = imgui.CalcTextSize(rTxt)
+        dl:AddText(P(rbx + (rbw - rsz.x) / 2, rby + (rbh - rsz.y) / 2), 0xFFFF8888, rTxt)
+        imgui.SetCursorScreenPos(P(rbx, rby))
+        if imgui.InvisibleButton("##jb_reset_btn", P(rbw, rbh)) then
             AFH_JOB_BONUSES.owned[job.id] = nil
             AFH_JOB_BONUSES.save()
         end
-        rx = rx - 10
+        resetBtnEnd = rbx - 12
     end
 
-    local kpiDefs = {
-        { t = "Итого в час", v = "~$" .. formatNumber(animTotalSal) .. "/ч", c = accent, w = 152 },
-        { t = "Ваш бонус",   v = "+" .. tostring(ownPct) .. "%",            c = ownPct > 0 and 0xFF33DD77 or 0xFF8B93A0, w = 104 },
-        { t = "База в час",  v = "$" .. formatNumber(job.sal) .. "/ч",      c = 0xFFD8DEE6, w = 138 },
-    }
-    for _, kd in ipairs(kpiDefs) do
-        rx = rx - kd.w
-        local ky = hp.y + 13
-        dl:AddRectFilled(P(rx, ky), P(rx + kd.w, ky + 52), 0x12FFFFFF, 9)
-        dl:AddText(P(rx + 10, ky + 8), 0xFF7D8590, u8(kd.t))
-        dl:AddText(P(rx + 10, ky + 28), kd.c, u8(kd.v))
-        rx = rx - 8
-    end
+    dl:PushClipRect(P(tx, hp.y + 8), P(math.max(tx + 40, resetBtnEnd), hp.y + hh - 8), true)
+    dl:AddText(P(tx, hp.y + 18), 0xFFFFFFFF, u8(job.name))
+    local subStr = u8((job.cat == "sub" and "Подработка" or "Работа") .. "  •  Собрано: " .. ownCnt .. " / " .. #job.bonuses)
+    dl:AddText(P(tx, hp.y + 37), 0xFF8B94A0, subStr)
+    dl:PopClipRect()
+    local barMaxW = math.max(60, math.min(220, resetBtnEnd - tx - 10))
+    local prog = (#job.bonuses > 0) and (ownCnt / #job.bonuses) or 0
+    AFH_UI.drawGradientBar(dl, tx, hp.y + 56, barMaxW, 4, prog, jCol, rhLerpColor(jCol, 0xFFFFFFFF, 0.25), false)
 
-    imgui.SetCursorScreenPos(P(hp.x, hp.y + hh + 10))
-
-    -- Filter Chips Row
-    local fp = imgui.GetCursorScreenPos()
+    -- 2. SMART TOOLBAR: FILTER PILLS + SEARCH + SORT
+    local fy = hp.y + hh + 10
     local kinds = {
-        { id = "all",     lbl = "Все бонусы" },
-        { id = "item",    lbl = "Предметы / Скины" },
+        { id = "all",     lbl = "Все" },
+        { id = "item",    lbl = "Предметы" },
         { id = "vehicle", lbl = "Транспорт" },
-        { id = "other",   lbl = "Улучшения / Прочее" },
-        { id = "mine",    lbl = "Только мой билд (" .. tostring(ownCnt) .. ")" },
+        { id = "other",   lbl = "Улучшения" },
+        { id = "mine",    lbl = "Мой билд (" .. ownCnt .. ")" },
     }
-    local fx = fp.x
+    local fx = hp.x
     for _, k in ipairs(kinds) do
-        local kt = u8(k.lbl)
-        local kbw = imgui.CalcTextSize(kt).x + 22
+        local txt = u8(k.lbl)
+        local kw = imgui.CalcTextSize(txt).x + 20
         local act = (AFH_JOB_BONUSES.kindFilter == k.id)
-        local hov = (mp.x >= fx and mp.x <= fx + kbw and mp.y >= fp.y and mp.y <= fp.y + 26)
-        dl:AddRectFilled(P(fx, fp.y), P(fx + kbw, fp.y + 26), act and rhAlpha(accent, 0.22) or (hov and 0xFF20242A or 0xFF15181D), 8)
-        dl:AddRect(P(fx, fp.y), P(fx + kbw, fp.y + 26), act and rhAlpha(accent, 0.75) or 0xFF282D34, 8, 15, 1.0)
-        dl:AddText(P(fx + 11, fp.y + 6), act and accent or 0xFFA6AEB8, kt)
-        imgui.SetCursorScreenPos(P(fx, fp.y))
-        if imgui.InvisibleButton("##jb_kf_" .. k.id, P(kbw, 26)) then
+        local hov = (mp.x >= fx and mp.x <= fx + kw and mp.y >= fy and mp.y <= fy + 28)
+        dl:AddRectFilled(P(fx, fy), P(fx + kw, fy + 28), act and rhAlpha(accent, 0.22) or (hov and 0xFF23272E or 0xFF181B20), 8)
+        dl:AddRect(P(fx, fy), P(fx + kw, fy + 28), act and rhAlpha(accent, 0.78) or (hov and 0xFF3E4652 or 0xFF272C34), 8, 15, 1.0)
+        dl:AddText(P(fx + 10, fy + 7), act and accent or (hov and 0xFFFFFFFF or 0xFFB0B8C4), txt)
+        imgui.SetCursorScreenPos(P(fx, fy))
+        if imgui.InvisibleButton("##jb_k_" .. k.id, P(kw, 28)) then
             AFH_JOB_BONUSES.kindFilter = k.id
         end
-        fx = fx + kbw + 8
+        fx = fx + kw + 6
     end
 
-    imgui.SetCursorScreenPos(P(fp.x, fp.y + 34))
+    -- Sort pill far right
+    local sTxt = (AFH_JOB_BONUSES.sortMode == "pct") and u8("По % (макс)") or u8("По имени")
+    local sW = imgui.CalcTextSize(sTxt).x + 22
+    local sX = hp.x + w - sW
+    local sHov = (mp.x >= sX and mp.x <= sX + sW and mp.y >= fy and mp.y <= fy + 28)
+    dl:AddRectFilled(P(sX, fy), P(sX + sW, fy + 28), sHov and 0xFF23272E or 0xFF181B20, 8)
+    dl:AddRect(P(sX, fy), P(sX + sW, fy + 28), sHov and rhAlpha(accent, 0.65) or 0xFF272C34, 8, 15, 1.0)
+    dl:AddText(P(sX + 11, fy + 7), sHov and accent or 0xFFC5CCD6, sTxt)
+    imgui.SetCursorScreenPos(P(sX, fy))
+    if imgui.InvisibleButton("##jb_sort_btn", P(sW, 28)) then
+        AFH_JOB_BONUSES.sortMode = (AFH_JOB_BONUSES.sortMode == "pct") and "name" or "pct"
+    end
 
-    -- 2-COLUMN BONUSES GRID (full width!)
-    imgui.BeginChild("##jb_blist", P(w, h - hh - 48), false)
-    local bdl = imgui.GetWindowDrawList()
+    -- Search box next to sort pill
+    local srW = math.max(120, math.min(220, sX - fx - 14))
+    if srW >= 110 then
+        local srX = sX - 8 - srW
+        imgui.SetCursorScreenPos(P(srX, fy))
+        imgui.PushItemWidth(srW)
+        imgui.PushStyleVar(imgui.StyleVar.FrameRounding, 8)
+        imgui.PushStyleVar(imgui.StyleVar.FramePadding, P(10, 6))
+        imgui.PushStyleColor(imgui.Col.FrameBg, imgui.ImVec4(0.09, 0.11, 0.13, 1.0))
+        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0.18, 0.21, 0.26, 1.0))
+        imgui.InputText("##jb_search", AFH_JOB_BONUSES.searchBuf)
+        imgui.PopStyleColor(2)
+        imgui.PopStyleVar(2)
+        imgui.PopItemWidth()
+        if AFH_JOB_BONUSES.searchBuf.v == "" then
+            dl:AddText(P(srX + 10, fy + 7), 0xFF606875, fa.ICON_SEARCH .. u8("  Поиск..."))
+        end
+    end
+
+    imgui.SetCursorScreenPos(P(hp.x, fy + 38))
+
+    -- 3. FILTER & SORT BONUSES
     local ownMap = AFH_JOB_BONUSES.owned[job.id] or {}
+    local query = u8:decode(AFH_JOB_BONUSES.searchBuf.v or ""):lower()
     local filtered = {}
     for bIdx, b in ipairs(job.bonuses) do
         local isOn = ownMap[tostring(bIdx)] == true
@@ -24975,64 +34004,153 @@ function AFH_JOB_BONUSES.draw()
             or (AFH_JOB_BONUSES.kindFilter == "item" and b.k == "item")
             or (AFH_JOB_BONUSES.kindFilter == "vehicle" and b.k == "vehicle")
             or (AFH_JOB_BONUSES.kindFilter == "other" and b.k ~= "item" and b.k ~= "vehicle")
-        if match then table.insert(filtered, { idx = bIdx, b = b, isOn = isOn }) end
-    end
-
-    if #filtered == 0 then
-        imgui.TextDisabled(u8("В этой категории нет бонусов."))
-    else
-        local bCols, bGap, bH = 2, 10, 62
-        local bW = (w - 10 - bGap) / bCols
-        local bgp = imgui.GetCursorScreenPos()
-        for i, item in ipairs(filtered) do
-            local col = (i - 1) % bCols
-            local row = math.floor((i - 1) / bCols)
-            local bx = bgp.x + col * (bW + bGap)
-            local by = bgp.y + row * (bH + bGap)
-            local hov = (mp.x >= bx and mp.x <= bx + bW and mp.y >= by and mp.y <= by + bH)
-            local kLbl, kCol = AFH_JOB_BONUSES.kindLabel(item.b.k)
-            local cBg = item.isOn and rhAlpha(accent, 0.14) or (hov and rhLerpColor(bg, 0xFFFFFFFF, 0.03) or bg)
-            local cBrd = item.isOn and rhAlpha(accent, 0.78) or (hov and rhLerpColor(brd, kCol, 0.55) or brd)
-            rhCardBox(bdl, bx, by, bW, bH, cBg, cBrd, 10)
-            -- Left vertical color strip by bonus kind
-            bdl:AddRectFilled(P(bx + 3, by + 10), P(bx + 6, by + bH - 10), item.isOn and accent or kCol, 2)
-
-            -- Value badge right
-            local vTxt = (item.b.v and item.b.v ~= "") and item.b.v or ("+" .. tostring(item.b.mx) .. "%")
-            local vW = imgui.CalcTextSize(vTxt).x + 18
-            local vx = bx + bW - 12 - vW
-            local vy = by + 10
-            bdl:AddRectFilled(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.18), 7)
-            bdl:AddRect(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.60), 7, 15, 1.0)
-            bdl:AddText(P(vx + 9, vy + 4), item.isOn and accent or kCol, vTxt)
-
-            -- Status tag bottom-right
-            local stTxt = item.isOn and (fa.ICON_CHECK .. u8(" В билде")) or u8(kLbl)
-            local stSz = imgui.CalcTextSize(stTxt)
-            bdl:AddText(P(bx + bW - 12 - stSz.x, by + 39), item.isOn and 0xFF33DD77 or 0xFF6F7782, stTxt)
-
-            -- Name & description left
-            local hasDesc = (item.b.d and item.b.d ~= "")
-            bdl:PushClipRect(P(bx + 14, by + 6), P(vx - 10, by + bH - 6), true)
-            bdl:AddText(P(bx + 16, hasDesc and (by + 11) or (by + 22)), 0xFFFFFFFF, u8(item.b.n))
-            if hasDesc then
-                bdl:AddText(P(bx + 16, by + 33), 0xFF828A96, u8(item.b.d))
-            end
-            bdl:PopClipRect()
-
-            imgui.SetCursorScreenPos(P(bx, by))
-            if imgui.InvisibleButton("##jb_b_" .. item.idx, P(bW, bH)) then
-                AFH_JOB_BONUSES.owned[job.id] = AFH_JOB_BONUSES.owned[job.id] or {}
-                if AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] then
-                    AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = nil
-                else
-                    AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = true
-                end
-                AFH_JOB_BONUSES.save()
+        if match and query ~= "" then
+            local nm = tostring(b.n or ""):lower()
+            local ds = tostring(b.d or ""):lower()
+            if not nm:find(query, 1, true) and not ds:find(query, 1, true) then
+                match = false
             end
         end
-        local bRows = math.ceil(#filtered / bCols)
-        imgui.SetCursorScreenPos(P(bgp.x, bgp.y + bRows * bH + math.max(0, bRows - 1) * bGap + 6))
+        if match then table.insert(filtered, { idx = bIdx, b = b, isOn = isOn }) end
+    end
+    if AFH_JOB_BONUSES.sortMode == "pct" then
+        table.sort(filtered, function(a, b)
+            local pa, pb = (a.b.mx or a.b.mn or 0), (b.b.mx or b.b.mn or 0)
+            if pa ~= pb then return pa > pb end
+            return tostring(a.b.n or "") < tostring(b.b.n or "")
+        end)
+    else
+        table.sort(filtered, function(a, b)
+            return tostring(a.b.n or "") < tostring(b.b.n or "")
+        end)
+    end
+
+    -- 4. DYNAMIC-HEIGHT 2-COLUMN CARDS WITH REAL ITEM ICONS BEFORE NAMES
+    imgui.BeginChild("##jb_blist", P(w, h - hh - 52), false)
+    local bdl = imgui.GetWindowDrawList()
+    if #filtered == 0 then
+        imgui.Dummy(P(1, 20))
+        local msg = u8("По вашему фильтру бонусов не найдено.")
+        local msz = imgui.CalcTextSize(msg)
+        bdl:AddText(P(imgui.GetCursorScreenPos().x + (w - msz.x) / 2, imgui.GetCursorScreenPos().y), 0xFF7B838E, msg)
+    else
+        local bCols, bGap = 2, 10
+        local bW = (w - 10 - bGap) / bCols
+        local rightColW = 104
+        local iconBox = 38
+        local leftStart = 12 + 20 + 10 + iconBox + 12 -- pad + checkbox + gap + icon + gap
+        local textMaxW = math.max(90, bW - leftStart - rightColW - 12)
+        local bgp = imgui.GetCursorScreenPos()
+        local yCur = bgp.y
+
+        for i = 1, #filtered, bCols do
+            -- Precompute wrapped lines & shared row height so nothing ever clips or overlaps!
+            local rowItems = {}
+            local rowH = 66
+            for c = 0, bCols - 1 do
+                local it = filtered[i + c]
+                if it then
+                    local dLines = (it.b.d and it.b.d ~= "") and jbWrapText(u8(it.b.d), textMaxW, 2) or {}
+                    local needH = (#dLines == 0) and 64 or ((#dLines == 1) and 70 or 84)
+                    if needH > rowH then rowH = needH end
+                    rowItems[c + 1] = { it = it, dLines = dLines }
+                end
+            end
+
+            for c = 1, bCols do
+                local pack = rowItems[c]
+                if pack then
+                    local item = pack.it
+                    local dLines = pack.dLines
+                    local bx = bgp.x + (c - 1) * (bW + bGap)
+                    local by = yCur
+                    local hov = (mp.x >= bx and mp.x <= bx + bW and mp.y >= by and mp.y <= by + rowH)
+                    local kLbl, kCol, kIc = AFH_JOB_BONUSES.kindLabel(item.b.k)
+                    local cBg = item.isOn and rhAlpha(accent, 0.12) or (hov and rhLerpColor(bg, 0xFFFFFFFF, 0.035) or bg)
+                    local cBrd = item.isOn and rhAlpha(accent, 0.78) or (hov and rhLerpColor(brd, kCol, 0.55) or brd)
+                    rhCardBox(bdl, bx, by, bW, rowH, cBg, cBrd, 11)
+
+                    -- Checkbox circle
+                    local cbx, cby = bx + 20, by + rowH / 2
+                    if item.isOn then
+                        bdl:AddCircleFilled(P(cbx, cby), 9.5, accent, 16)
+                        local csz = imgui.CalcTextSize(fa.ICON_CHECK)
+                        bdl:AddText(P(cbx - csz.x / 2, cby - csz.y / 2), 0xFF0A1410, fa.ICON_CHECK)
+                    else
+                        bdl:AddCircleFilled(P(cbx, cby), 9.5, 0xFF14181E, 16)
+                        bdl:AddCircle(P(cbx, cby), 9.5, hov and rhAlpha(kCol, 0.85) or 0xFF343B46, 16, 1.3)
+                    end
+
+                    -- 38x38 REAL ITEM ICON BOX right before the name!
+                    local ix, iy = bx + 40, by + (rowH - iconBox) / 2
+                    bdl:AddRectFilled(P(ix, iy), P(ix + iconBox, iy + iconBox), rhAlpha(item.isOn and accent or kCol, 0.12), 9)
+                    bdl:AddRect(P(ix, iy), P(ix + iconBox, iy + iconBox), rhAlpha(item.isOn and accent or kCol, 0.42), 9, 15, 1.0)
+                    local itemId = AFH_JOB_BONUSES.resolveItemId(item.b)
+                    local drawn = false
+                    if itemId and RHICON and RHICON.draw then
+                        local okI, dI = pcall(RHICON.draw, bdl, itemId, ix + 4, iy + 4, iconBox - 8)
+                        drawn = okI and dI == true
+                    end
+                    if not drawn then
+                        local isz = imgui.CalcTextSize(kIc)
+                        bdl:AddText(P(ix + (iconBox - isz.x) / 2, iy + (iconBox - isz.y) / 2), kCol, kIc)
+                    end
+
+                    -- Right metric column: % badge + exact extra +$/h
+                    local vTxt = (item.b.v and item.b.v ~= "") and item.b.v or ("+" .. tostring(item.b.mx) .. "%")
+                    local vW = math.max(54, imgui.CalcTextSize(vTxt).x + 16)
+                    local vx = bx + bW - 12 - vW
+                    local vy = by + 13
+                    bdl:AddRectFilled(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.18), 7)
+                    bdl:AddRect(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.62), 7, 15, 1.0)
+                    local vsz = imgui.CalcTextSize(vTxt)
+                    bdl:AddText(P(vx + (vW - vsz.x) / 2, vy + (22 - vsz.y) / 2), item.isOn and accent or kCol, vTxt)
+
+                    local pctVal = item.b.mx or item.b.mn or 0
+                    if pctVal > 0 then
+                        local addSal = math.floor(job.sal * (pctVal / 100) + 0.5)
+                        local addTxt = "+$" .. formatNumber(addSal)
+                        if imgui.CalcTextSize(addTxt).x > rightColW then
+                            addTxt = "+$" .. string.format("%.1fkk", addSal / 1000000)
+                        end
+                        local asz = imgui.CalcTextSize(addTxt)
+                        bdl:AddText(P(bx + bW - 12 - asz.x, by + 40), item.isOn and 0xFF33DD77 or 0xFF838C98, addTxt)
+                    end
+
+                    -- Middle block: title + category badge + wrapped description (clipped strictly before right col!)
+                    local tx0 = bx + leftStart
+                    local txR = bx + bW - rightColW - 14
+                    bdl:PushClipRect(P(tx0, by + 6), P(txR, by + rowH - 6), true)
+                    local hasD = (#dLines > 0)
+                    local nameY = hasD and (by + 11) or (by + 14)
+                    bdl:AddText(P(tx0, nameY), 0xFFFFFFFF, u8(item.b.n))
+                    local tagY = hasD and (by + 30) or (by + 36)
+                    if not hasD then
+                        bdl:AddText(P(tx0, tagY), item.isOn and 0xFF33DD77 or rhAlpha(kCol, 0.90), u8(item.isOn and (kLbl .. " • в билде") or kLbl))
+                    else
+                        local ly = by + 30
+                        for _, ln in ipairs(dLines) do
+                            bdl:AddText(P(tx0, ly), 0xFF858E9A, ln)
+                            ly = ly + 15
+                        end
+                    end
+                    bdl:PopClipRect()
+
+                    imgui.SetCursorScreenPos(P(bx, by))
+                    if imgui.InvisibleButton("##jb_b_" .. item.idx, P(bW, rowH)) then
+                        AFH_JOB_BONUSES.owned[job.id] = AFH_JOB_BONUSES.owned[job.id] or {}
+                        if AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] then
+                            AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = nil
+                        else
+                            AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = true
+                        end
+                        AFH_JOB_BONUSES.save()
+                    end
+                end
+            end
+            yCur = yCur + rowH + bGap
+        end
+        imgui.SetCursorScreenPos(P(bgp.x, yCur + 6))
         imgui.Dummy(P(w - 10, 4))
     end
     imgui.EndChild()
@@ -25101,6 +34219,7 @@ function main()
     loadOilConfig()
     loadTaxiStats()
     loadIncassStats()
+    loadRoadStats()
     loadStockStats()
     loadCaseConfig()
 	loadLbRowsLimit()
