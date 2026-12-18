@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.3")
+script_version("1.0.4")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -816,6 +816,10 @@ local THEMES = {
     ORANGE = 4,
     CYAN = 5,
     VICE = 6,
+    OBSIDIAN = 7,
+    MIDNIGHT = 8,
+    SLATE = 9,
+    LUXURY = 10,
 }
 local THEME_CONFIGS = {
     [THEMES.DEFAULT] = {
@@ -973,12 +977,105 @@ THEME_CONFIGS[THEMES.VICE] = {
     windowBg = 0xFFA8744A,
     childBg = 0xFFA8744A,
 }
+
+THEME_CONFIGS[THEMES.OBSIDIAN] = {
+    name = "Obsidian Neon",
+    accent = 0xFFA0F500,
+    accentHover = 0xFF7CE020,
+    leftPanelBg = 0xFF0E0B09,
+    rightPanelBg = 0xFF14110E,
+    rightPanelHeader = 0xFF14110E,
+    buttonNormal = 0x00000000,
+    buttonActive = 0xFF202B12,
+    buttonHover = 0xFF1E221D,
+    borderColor = 0xFF262A24,
+    borderActive = 0xFFA0F500,
+    borderHover = 0xFF3E4A3A,
+    textNormal = 0xFF9AA4A0,
+    textActive = 0xFFA0F500,
+    textHover = 0xFFFFFFFF,
+    headerTitle = 0xFFA0F500,
+    titleBg = 0xFF0E0B09,
+    rightTitleBg = 0xFF14110E,
+    windowBg = 0xFF14110E,
+    childBg = 0xFF14110E,
+}
+THEME_CONFIGS[THEMES.MIDNIGHT] = {
+    name = "Midnight Glass",
+    accent = 0xFFF8BD38,
+    accentHover = 0xFFFFCF66,
+    leftPanelBg = 0xFF180E09,
+    rightPanelBg = 0xFF22150D,
+    rightPanelHeader = 0xFF22150D,
+    buttonNormal = 0x00000000,
+    buttonActive = 0xFF422815,
+    buttonHover = 0xFF321E12,
+    borderColor = 0xFF442C1B,
+    borderActive = 0xFFF8BD38,
+    borderHover = 0xFF66442A,
+    textNormal = 0xFFB8A294,
+    textActive = 0xFFF8BD38,
+    textHover = 0xFFFFFFFF,
+    headerTitle = 0xFFF8BD38,
+    titleBg = 0xFF180E09,
+    rightTitleBg = 0xFF22150D,
+    windowBg = 0xFF22150D,
+    childBg = 0xFF22150D,
+}
+THEME_CONFIGS[THEMES.SLATE] = {
+    name = "Minimal Slate",
+    accent = 0xFFFA8BA7,
+    accentHover = 0xFFFFA5BD,
+    leftPanelBg = 0xFF161211,
+    rightPanelBg = 0xFF1E1917,
+    rightPanelHeader = 0xFF1E1917,
+    buttonNormal = 0x00000000,
+    buttonActive = 0xFF362426,
+    buttonHover = 0xFF2B2223,
+    borderColor = 0xFF362D2C,
+    borderActive = 0xFFFA8BA7,
+    borderHover = 0xFF524448,
+    textNormal = 0xFFB0A6A8,
+    textActive = 0xFFFA8BA7,
+    textHover = 0xFFFFFFFF,
+    headerTitle = 0xFFFA8BA7,
+    titleBg = 0xFF161211,
+    rightTitleBg = 0xFF1E1917,
+    windowBg = 0xFF1E1917,
+    childBg = 0xFF1E1917,
+}
+THEME_CONFIGS[THEMES.LUXURY] = {
+    name = "Gold Luxury",
+    accent = 0xFF2EB8F5,
+    accentHover = 0xFF55CDFF,
+    leftPanelBg = 0xFF0A0C0E,
+    rightPanelBg = 0xFF101316,
+    rightPanelHeader = 0xFF101316,
+    buttonNormal = 0x00000000,
+    buttonActive = 0xFF14242E,
+    buttonHover = 0xFF192026,
+    borderColor = 0xFF222E38,
+    borderActive = 0xFF2EB8F5,
+    borderHover = 0xFF32485C,
+    textNormal = 0xFF98AAB8,
+    textActive = 0xFF2EB8F5,
+    textHover = 0xFFFFFFFF,
+    headerTitle = 0xFF2EB8F5,
+    titleBg = 0xFF0A0C0E,
+    rightTitleBg = 0xFF101316,
+    windowBg = 0xFF101316,
+    childBg = 0xFF101316,
+}
 for _, t in pairs(THEME_CONFIGS) do
     t.accent = t.borderActive
     t.headerTitle = t.borderActive
 end
 local THEME_ORDER = {
     THEMES.DEFAULT,
+    THEMES.OBSIDIAN,
+    THEMES.MIDNIGHT,
+    THEMES.SLATE,
+    THEMES.LUXURY,
     THEMES.RED,
     THEMES.BLUE,
     THEMES.PURPLE,
@@ -1352,7 +1449,7 @@ local settings = {
     cryptoAutoScanEnabled = true, notifyOnlyImportant = false, notifyHideStartup = false,
     cryptoPricesLastFetch = 0,
     overlayHideOnHover = false, overlayAutoTimer = false,
-    smoothMenuEnabled = true, smoothWindowEnabled = true,
+    smoothMenuEnabled = true, smoothWindowEnabled = true, uiGlassEnabled = true, sidebarCompact = false, toastEnabled = true,
     menuKey = {17, 75},
     hiddenHomeTiles = {},
     homeShowLogo = false, homeShowSummary = true, homeShowTiles = true,
@@ -3864,6 +3961,9 @@ function saveConfig()
 	file:write("overlayAutoTimer=" .. (settings.overlayAutoTimer and "1" or "0") .. "\n")
 	file:write("smoothMenuEnabled=" .. (settings.smoothMenuEnabled and "1" or "0") .. "\n")
 	file:write("smoothWindowEnabled=" .. (settings.smoothWindowEnabled and "1" or "0") .. "\n")
+	file:write("uiGlassEnabled=" .. (settings.uiGlassEnabled ~= false and "1" or "0") .. "\n")
+	file:write("sidebarCompact=" .. (settings.sidebarCompact and "1" or "0") .. "\n")
+	file:write("toastEnabled=" .. (settings.toastEnabled ~= false and "1" or "0") .. "\n")
 	file:write("homeShowLogo=" .. (settings.homeShowLogo and "1" or "0") .. "\n")
 	file:write("homeShowSummary=" .. ((settings.homeShowSummary ~= false) and "1" or "0") .. "\n")
 	file:write("homeShowTiles=" .. ((settings.homeShowTiles ~= false) and "1" or "0") .. "\n")
@@ -3936,6 +4036,9 @@ function loadConfig()
 					elseif k == "overlayAutoTimer" then settings.overlayAutoTimer = (v == "1")
 					elseif k == "smoothMenuEnabled" then settings.smoothMenuEnabled = (v == "1")
 					elseif k == "smoothWindowEnabled" then settings.smoothWindowEnabled = (v == "1")
+					elseif k == "uiGlassEnabled" then settings.uiGlassEnabled = (v == "1")
+					elseif k == "sidebarCompact" then settings.sidebarCompact = (v == "1")
+					elseif k == "toastEnabled" then settings.toastEnabled = (v == "1")
 					elseif k == "homeShowLogo" then settings.homeShowLogo = (v == "1")
 					elseif k == "homeShowSummary" then settings.homeShowSummary = (v == "1")
 					elseif k == "homeShowTiles" then settings.homeShowTiles = (v == "1")
@@ -5343,7 +5446,7 @@ if not achievementUpdateTime or os.time() - achievementUpdateTime >= 60 then
         processTimer()
         processAutoAd()
         updateWindowAnim()
-        local needRender = mainWin.v or isWindowAnimating() or (GT and GT.isHudEnabled and GT.isHudEnabled()) or (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) or settings.farmOverlayEnabled or settings.mineOverlayEnabled or settings.sawmillOverlayEnabled or settings.oilOverlayEnabled or settings.taxiOverlayEnabled or settings.incassOverlayEnabled or (#achievementNotifications > 0) or (#devNotifications > 0) or (#devImportantQueue > 0) or devImportantCurrent or notifHistoryPopupOpen
+        local needRender = mainWin.v or isWindowAnimating() or (GT and GT.isHudEnabled and GT.isHudEnabled()) or (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) or (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) or settings.farmOverlayEnabled or settings.mineOverlayEnabled or settings.sawmillOverlayEnabled or settings.oilOverlayEnabled or settings.taxiOverlayEnabled or settings.incassOverlayEnabled or (#achievementNotifications > 0) or (#devNotifications > 0) or (#devImportantQueue > 0) or devImportantCurrent or notifHistoryPopupOpen
         if imgui.Process ~= needRender then imgui.Process = needRender end
     end
 end
@@ -5790,6 +5893,11 @@ AFH_LAVKA = (function()
         })
         while #rec.history > 60 do table.remove(rec.history) end
         M.save()
+        if AFH_UI and AFH_UI.pushToast then
+            local col = (key == "shop_sell") and 0xFF1AE591 or 0xFFF8BD38
+            local ic = (key == "shop_sell") and fa.ICON_SHOPPING_CART or fa.ICON_MONEY
+            AFH_UI.pushToast(label or "Продажа", "+" .. fmtNum(amount) .. "$  (сегодня: " .. fmtNum(rec.today.money or 0) .. "$)", col, ic, 3.8)
+        end
     end
 
     function M.onServerMessage(text)
@@ -7723,20 +7831,40 @@ function rhSetPageLook()
         useCustomTheme = cb_useCustomTheme.v; saveThemeConfig(); needSave = true
     end
     if not useCustomTheme then
-        local h = 92
-        local pos, w = rhSetCardBegin("themes", h, fa.ICON_STAR, u8("Цветовая схема"), u8("Акцентный цвет главного меню"))
+        local h = 134
+        local pos, w = rhSetCardBegin("themes", h, fa.ICON_PAINT_BRUSH, u8("Пресеты и цветовая схема"), u8("Классические и премиальные палитры (Obsidian, Midnight, Slate, Gold)"))
         local dl = imgui.GetWindowDrawList()
+        local perRow = 5
+        local cellW = math.min(138, (w - 32) / perRow)
         for i, tid in ipairs(THEME_ORDER) do
-            local cx, cy = pos.x + 32 + (i - 1) * 42, pos.y + 70
-            imgui.SetCursorScreenPos(imgui.ImVec2(cx - 16, cy - 16))
-            if imgui.InvisibleButton("##theme_sw" .. i, imgui.ImVec2(32, 32)) and not rhVcThemeActive then
+            local row = math.floor((i - 1) / perRow)
+            local col = (i - 1) % perRow
+            local bx = pos.x + 16 + col * cellW
+            local by = pos.y + 56 + row * 36
+            local bw, bh = cellW - 8, 30
+            local thCfg = THEME_CONFIGS[tid]
+            local isCur = (currentTheme == tid)
+            imgui.SetCursorScreenPos(imgui.ImVec2(bx, by))
+            if imgui.InvisibleButton("##theme_sw" .. i, imgui.ImVec2(bw, bh)) and not rhVcThemeActive then
                 selectedThemeIdx.v = i - 1; currentTheme = tid; saveThemeConfig(); needSave = true
+                if AFH_UI and AFH_UI.pushToast then
+                    AFH_UI.pushToast("Тема изменена", thCfg.name, thCfg.borderActive, fa.ICON_PAINT_BRUSH, 2.8)
+                end
             end
             local hov = imgui.IsItemHovered()
-            local a = rhAnim("thsw" .. i, hov and 1 or 0)
-            dl:AddCircleFilled(imgui.ImVec2(cx, cy), 11 + 2 * a, THEME_CONFIGS[tid].borderActive, 24)
-            if currentTheme == tid then dl:AddCircle(imgui.ImVec2(cx, cy), 16, 0xFFFFFFFF, 28, 2.0) end
-            if hov then rhTip(u8(THEME_CONFIGS[tid].name)) end
+            local a = rhAnim("thsw" .. i, (hov or isCur) and 1 or 0)
+            local pillBg = isCur and rhAlpha(thCfg.borderActive, 0.20) or rhLerpColor(0xFF17191D, rhAlpha(thCfg.borderActive, 0.14), a)
+            local pillBrd = isCur and rhAlpha(thCfg.borderActive, 0.85) or rhLerpColor(0xFF282B30, rhAlpha(thCfg.borderActive, 0.55), a)
+            dl:AddRectFilled(imgui.ImVec2(bx, by), imgui.ImVec2(bx + bw, by + bh), pillBg, 8)
+            dl:AddRect(imgui.ImVec2(bx, by), imgui.ImVec2(bx + bw, by + bh), pillBrd, 8, 15, isCur and 1.3 or 1.0)
+            dl:AddCircleFilled(imgui.ImVec2(bx + 14, by + bh / 2), 6 + 1.2 * a, thCfg.borderActive, 20)
+            if isCur then dl:AddCircle(imgui.ImVec2(bx + 14, by + bh / 2), 9, rhAlpha(thCfg.borderActive, 0.55), 20, 1.2) end
+            dl:PushClipRect(imgui.ImVec2(bx + 24, by), imgui.ImVec2(bx + bw - 6, by + bh), true)
+            local nm = u8(thCfg.name)
+            local nsz = imgui.CalcTextSize(nm)
+            dl:AddText(imgui.ImVec2(bx + 26, by + (bh - nsz.y) / 2), isCur and 0xFFFFFFFF or rhLerpColor(0xFFAEB4BC, 0xFFFFFFFF, a), nm)
+            dl:PopClipRect()
+            if hov then rhTip(u8("Применить тему: " .. thCfg.name)) end
         end
         rhSetCardEnd(pos, w, h)
     else
@@ -7769,10 +7897,28 @@ function rhSetPageLook()
         cb_smoothMenu.v = not cb_smoothMenu.v
         settings.smoothMenuEnabled = cb_smoothMenu.v; saveConfig(); needSave = true
     end
-    if rhSetToggle("smoothWindow", fa.ICON_DESKTOP, u8("Плавное открытие /rh"), u8("Окно и вкладки плавно появляются и исчезают"), cb_smoothWindow.v,
-        u8("Окно /rh и переключение вкладок будут плавно появляться и исчезать, а не мгновенно.")) then
+    if rhSetToggle("smoothWindow", fa.ICON_DESKTOP, u8("Плавное открытие /afh"), u8("Окно и вкладки плавно появляются и исчезают"), cb_smoothWindow.v,
+        u8("Окно /afh и переключение вкладок будут плавно появляться и исчезать, а не мгновенно.")) then
         cb_smoothWindow.v = not cb_smoothWindow.v
         settings.smoothWindowEnabled = cb_smoothWindow.v; saveConfig(); needSave = true
+    end
+    if rhSetToggle("uiGlass", fa.ICON_STAR, u8("Glass & Glow эффекты"), u8("Мягкие тени, световые блики, неоновые градиенты и spark-точки"), settings.uiGlassEnabled ~= false,
+        u8("Включает стеклянную глубину карточек, верхний блик, неоновое свечение и живые градиенты.")) then
+        settings.uiGlassEnabled = not (settings.uiGlassEnabled ~= false)
+        saveConfig(); needSave = true
+    end
+    if rhSetToggle("sidebarCompact", fa.ICON_TH, u8("Компактный сайдбар (Icon-rail)"), u8("Свернуть боковую панель до иконок для большего пространства"), settings.sidebarCompact == true,
+        u8("Также можно переключать кнопкой < прямо в левой панели.")) then
+        settings.sidebarCompact = not (settings.sidebarCompact == true)
+        saveConfig(); needSave = true
+    end
+    if rhSetToggle("toastEnabled", fa.ICON_BELL, u8("Тост-уведомления на экране"), u8("Стильные всплывающие карточки при доходе, продажах и целях"), settings.toastEnabled ~= false,
+        u8("Плавные карточки в правом нижнем углу экрана без перехвата кликов и спама в чат.")) then
+        settings.toastEnabled = not (settings.toastEnabled ~= false)
+        saveConfig(); needSave = true
+        if settings.toastEnabled and AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast("Тост-уведомления включены", "Здесь будут появляться доходы и цели", 0xFF1AE591, fa.ICON_CHECK_CIRCLE, 3.5)
+        end
     end
     rhSetCaption(u8("Главный экран"))
     local items = {
@@ -9090,17 +9236,20 @@ function rhTipEnd()
     RT.pending = {rows = rows, t = os.clock()}
 end
 function rhTipFlush()
+    -- Keep RT.pending intact until rhTipDrawOverlay() renders it on top of all child windows
+end
+function rhTipDrawOverlay()
     local pd = RT.pending
     RT.pending = nil
     if not pd or os.clock() - pd.t > 0.15 then return end
     local rows = pd.rows
     local P = imgui.ImVec2
-    local dl = imgui.GetWindowDrawList()
     local now = os.clock()
     if now - RT.last > 0.12 then rhAnimT["tipc"] = {v = 0, t = now} end
     RT.last = now
     local a = rhAnim("tipc", 1)
-    local accent = (PD.C and PD.C.green) or 0xFF91E51A
+    local th = useCustomTheme and CUSTOM_THEME or (THEME_CONFIGS and (THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT]))
+    local accent = (th and th.borderActive and (type(th.borderActive) == "number" and th.borderActive or imVec4ToHex(th.borderActive))) or (PD.C and PD.C.green) or 0xFF91E51A
 
     local lh = imgui.CalcTextSize("A").y
     local padX, padY, rowGap, sepH, joinGap = 14, 11, 4, 9, 6
@@ -9123,32 +9272,49 @@ function rhTipFlush()
 
     local mp = imgui.GetMousePos()
     local sw, sh = getScreenResolution()
-    local x, y = mp.x + 18, mp.y + 22
-    if x + w > sw - 6 then x = mp.x - w - 12 end
-    if y + h > sh - 6 then y = mp.y - h - 12 end
-    x, y = math.max(6, x), math.max(6, y)
-    y = y + (1 - a) * 6
+    local rightBound = sw - 10
+    if headerWinPos and headerWinSize then
+        rightBound = math.min(rightBound, headerWinPos.x + headerWinSize.x - 6)
+    end
+    local x, y = mp.x + 16, mp.y + 20
+    if x + w > rightBound then x = mp.x - w - 12 end
+    if x + w > sw - 10 then x = sw - w - 10 end
+    if y + h > sh - 10 then y = mp.y - h - 12 end
+    x, y = math.max(8, x), math.max(8, y)
+    y = y + (1 - a) * 5
 
-    dl:PushClipRect(P(0, 0), P(sw, sh), false)
-    dl:AddRectFilled(P(x - 1, y + 3), P(x + w + 1, y + h + 6), rhAlpha(0xFF000000, 0.35 * a), 14)
-    dl:AddRectFilled(P(x, y), P(x + w, y + h), rhAlpha(0xFF141414, 0.98 * a), 12)
-    dl:AddRect(P(x, y), P(x + w, y + h), rhAlpha(accent, 0.45 * a), 12, 15, 1.0)
+    imgui.SetNextWindowPos(P(x - 4, y - 4), imgui.Cond.Always)
+    imgui.SetNextWindowSize(P(w + 10, h + 12), imgui.Cond.Always)
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
+    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    local tFlags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar
+        + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoInputs + imgui.WindowFlags.NoFocusOnAppearing
+        + imgui.WindowFlags.NoSavedSettings
+    imgui.Begin("##afh_tip_overlay", nil, tFlags)
+    local dl = imgui.GetWindowDrawList()
+    dl:AddRectFilled(P(x - 1, y + 3), P(x + w + 1, y + h + 6), rhAlpha(0xFF000000, 0.38 * a), 13)
+    dl:AddRectFilled(P(x, y), P(x + w, y + h), rhAlpha(0xFF14161A, 0.98 * a), 11)
+    dl:AddLine(P(x + 11, y + 1), P(x + w - 11, y + 1), rhAlpha(0xFFFFFFFF, 0.12 * a), 1.0)
+    dl:AddRect(P(x, y), P(x + w, y + h), rhAlpha(accent, 0.55 * a), 11, 15, 1.0)
     local cy = y + padY
     for _, r in ipairs(rows) do
         if r.sep then
             local ly = cy + sepH / 2 - 2
-            dl:AddLine(P(x + 12, ly), P(x + w - 12, ly), rhAlpha(0xFF2A2A2A, a), 1.0)
+            dl:AddLine(P(x + 12, ly), P(x + w - 12, ly), rhAlpha(0xFF2A2E34, a), 1.0)
             cy = cy + sepH
         else
             local cx = x + padX
             for _, s in ipairs(r) do
-                dl:AddText(P(cx, cy), rhAlpha(s.c or 0xFFE6E6E6, a), s.t)
+                dl:AddText(P(cx, cy), rhAlpha(s.c or 0xFFE8ECF2, a), s.t)
                 cx = cx + s.w + joinGap
             end
             cy = cy + lh + rowGap
         end
     end
-    dl:PopClipRect()
+    imgui.End()
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(1)
 end
 function rhTip(text)
     rhTipBegin()
@@ -9249,6 +9415,7 @@ function drawJobsHubTab()
         {title = u8("Нефтевышки"), desc = u8("Доход и статистика с нефтевышек"), icon = fa.ICON_FIRE, accent = 0xFFFA8BA7, tab = 12},
         {title = u8("Такси"), desc = u8("Доход и статистика с работы на такси"), icon = fa.ICON_TAXI, accent = 0xFF15CCFA, tab = 21},
         {title = u8("Инкассатор"), desc = u8("Доход с банкоматов и акции"), icon = fa.ICON_MONEY, accent = 0xFFF8BD38, tab = 23, isIncass = true},
+        {title = u8("Бонусы к работам"), desc = u8("Справочник и калькулятор бонусов (18 работ)"), icon = fa.ICON_STAR, accent = 0xFF38BDF8, tab = 31},
     })
 end
 PD = PD or {}
@@ -13702,7 +13869,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.3"
+local SCRIPT_VERSION = "1.0.4"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
@@ -13806,7 +13973,7 @@ local DEFAULT_CONFIG = {
         week = os.date("%Y-%W"),
         month = os.date("%Y-%m")
     },
-    autoReset = true,
+    autoReset = false,
     autoUpdate = true,
     viewMode = "cards",
     incomeSources = {
@@ -14440,6 +14607,10 @@ local function notifyGoalProgress(goal, prevPct, newPct)
             formatNumber(goal.target) .. (goal.type == "auto" and "$" or (goal.type == "az" and " AZ" or ""))
         )
         sendTelegramAsync(msg)
+        if AFH_UI and AFH_UI.pushToast then
+            local u = goal.type == "auto" and "$" or (goal.type == "az" and " AZ" or "")
+            AFH_UI.pushToast("Цель выполнена!", tostring(goal.title) .. " (" .. formatNumber(goal.target) .. u .. ")", 0xFF33DD77, fa.ICON_TROPHY, 5.0)
+        end
         if cfg.ui and cfg.ui.soundEnabled ~= false then pcall(addOneOffSound, 0, 0, 0, 1057) end
         return
     end
@@ -14468,31 +14639,42 @@ local function notifyGoalProgress(goal, prevPct, newPct)
 end
 
 local function checkAutoReset()
-    if not cfg.autoReset then return end
     local mskTs = os.time() + 10800
     local curDay = os.date("!%Y-%m-%d", mskTs)
     local curWeek = os.date("!%Y-%W", mskTs)
     local curMonth = os.date("!%Y-%m", mskTs)
+    local changed = false
+
     if cfg.sessionDate ~= curDay then
         sessionIncome = 0; sessionAZ = 0
         cfg.sessionIncome = 0; cfg.sessionAZ = 0; cfg.sessionDate = curDay
         changed = true
     end
-    local changed = false
 
-    for _, g in ipairs(cfg.goals) do
-        if g.period == "day" and cfg.lastReset.day ~= curDay then
-            g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
-        elseif g.period == "week" and cfg.lastReset.week ~= curWeek then
-            g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
-        elseif g.period == "month" and cfg.lastReset.month ~= curMonth then
-            g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
+    cfg.lastReset = cfg.lastReset or { day = "", week = "", month = "" }
+    if cfg.autoReset == true then
+        local dayChanged = (cfg.lastReset.day and cfg.lastReset.day ~= "" and cfg.lastReset.day ~= curDay)
+        local weekChanged = (cfg.lastReset.week and cfg.lastReset.week ~= "" and cfg.lastReset.week ~= curWeek)
+        local monthChanged = (cfg.lastReset.month and cfg.lastReset.month ~= "" and cfg.lastReset.month ~= curMonth)
+        if dayChanged or weekChanged or monthChanged then
+            for _, g in ipairs(cfg.goals) do
+                if g.period == "day" and dayChanged then
+                    g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
+                elseif g.period == "week" and weekChanged then
+                    g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
+                elseif g.period == "month" and monthChanged then
+                    g.current = 0; g.pendingDeposit = 0; g.milestones = {}; g.history = {}; changed = true
+                end
+            end
         end
     end
 
-    cfg.lastReset.day = curDay
-    cfg.lastReset.week = curWeek
-    cfg.lastReset.month = curMonth
+    if cfg.lastReset.day ~= curDay or cfg.lastReset.week ~= curWeek or cfg.lastReset.month ~= curMonth then
+        cfg.lastReset.day = curDay
+        cfg.lastReset.week = curWeek
+        cfg.lastReset.month = curMonth
+        changed = true
+    end
     if changed then saveConfig() end
 end
 
@@ -14530,11 +14712,16 @@ local function addIncome(amount, source, sourceKey)
         end
         if #sessionEvents > 12 then table.remove(sessionEvents) end
 
-        if cfg.telegram.notifyBigIncome and amount >= (cfg.telegram.bigIncomeThreshold or 5000000) then
-            sendTelegramAsync(string.format(
-                "<b>Крупный заработок!</b>\nИсточник: <i>%s</i>\nСумма: <b>+%s$</b>",
-                source or "Доход", formatNumber(amount)
-            ))
+        if amount >= (cfg.telegram.bigIncomeThreshold or 5000000) then
+            if AFH_UI and AFH_UI.pushToast then
+                AFH_UI.pushToast("Крупный заработок!", tostring(source or "Доход") .. ": +" .. formatNumber(amount) .. "$", gtVec4ToU32(imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 1.0)), fa.ICON_MONEY, 4.5)
+            end
+            if cfg.telegram.notifyBigIncome then
+                sendTelegramAsync(string.format(
+                    "<b>Крупный заработок!</b>\nИсточник: <i>%s</i>\nСумма: <b>+%s$</b>",
+                    source or "Доход", formatNumber(amount)
+                ))
+            end
         end
     end
 
@@ -14903,6 +15090,11 @@ local function drawGradientBar(dl, pos, w, h, pct, c1, c2)
         else
             dl:AddRectFilledMultiColor(pos, imgui.ImVec2(pos.x + fillW, pos.y + h), c1, c2, c2, c1)
         end
+        if AFH_UI and AFH_UI.isGlass() and fillW < w - 2 and pct < 100 then
+            local sx, sy = pos.x + fillW, pos.y + h / 2
+            dl:AddCircleFilled(imgui.ImVec2(sx, sy), h * 0.9, rhAlpha(c2, 0.30), 14)
+            dl:AddCircleFilled(imgui.ImVec2(sx, sy), math.max(1.8, h * 0.42), 0xFFFFFFFF, 12)
+        end
     end
 end
 
@@ -14930,14 +15122,19 @@ end
 local function toggleSwitch(id, stateBool)
     local p = imgui.GetCursorScreenPos()
     local dl = imgui.GetWindowDrawList()
-    local w, h = 38, 20
+    local w, h = 40, 20
     local r = h / 2
     local clicked = imgui.InvisibleButton("##sw_" .. id, imgui.ImVec2(w, h))
     local on = stateBool.v
-    local bgCol = on and getAccentU32(1.0) or 0xFF333338
+    local t = rhAnim("gtsw_" .. id, on and 1 or 0, 16)
+    local bgCol = rhLerpColor(0xFF2E3138, getAccentU32(1.0), t)
+    if AFH_UI and AFH_UI.isGlass() and t > 0.05 then
+        dl:AddRectFilled(imgui.ImVec2(p.x - 1, p.y - 1), imgui.ImVec2(p.x + w + 1, p.y + h + 1), rhAlpha(getAccentU32(1.0), 0.22 * t), r + 1)
+    end
     dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), bgCol, r)
-    local knobX = on and (p.x + w - r) or (p.x + r)
-    dl:AddCircleFilled(imgui.ImVec2(knobX, p.y + r), r - 2.5, 0xFFFFFFFF, 20)
+    local knobX = p.x + r + (w - 2 * r) * t
+    local stretch = math.sin(t * math.pi) * 2.5
+    dl:AddRectFilled(imgui.ImVec2(knobX - (r - 2.5) - stretch, p.y + 2.5), imgui.ImVec2(knobX + (r - 2.5) + stretch, p.y + h - 2.5), 0xFFFFFFFF, r - 2.5)
     if clicked then
         stateBool.v = not stateBool.v
     end
@@ -16002,6 +16199,12 @@ local function renderStatisticsTab()
         imgui.SetCursorScreenPos(imgui.ImVec2(bx, baseLineY - maxBarH))
         imgui.InvisibleButton("##d7_" .. idx, imgui.ImVec2(barW, maxBarH + 22))
         if imgui.IsItemHovered() then
+            -- Crosshair vertical dashed guide + bar highlight glow
+            local cx7 = bx + barW / 2
+            for gy7 = baseLineY - maxBarH, baseLineY, 6 do
+                dl7:AddLine(imgui.ImVec2(cx7, gy7), imgui.ImVec2(cx7, math.min(baseLineY, gy7 + 3)), getAccentU32(0.40), 1.0)
+            end
+            dl7:AddRect(imgui.ImVec2(bx - 1, by - 1), imgui.ImVec2(bx + barW + 1, baseLineY + 1), getAccentU32(0.90), 3.0, 15, 1.4)
             imgui.BeginTooltip()
             imgui.Dummy(imgui.ImVec2(0, 4))
             imgui.Indent(10)
@@ -16025,7 +16228,7 @@ local function renderStatisticsTab()
     imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
     imgui.BeginChild("StatsSourcesBreakdown", imgui.ImVec2(0, 0), true)
     imgui.SetCursorPos(imgui.ImVec2(14, 10))
-    imgui.Text(u8(useAll and ("Заработок по источникам ? нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням ? нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
+    imgui.Text(u8(useAll and ("Заработок по источникам — нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням — нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
     imgui.Separator()
 
     local sdl = imgui.GetWindowDrawList()
@@ -16328,6 +16531,21 @@ local function renderSettingsTab()
     end
 
     imgui.Dummy(imgui.ImVec2(0, 6))
+    imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
+    imgui.BeginChild("SetAutoResetBar", imgui.ImVec2(0, 56), true)
+    imgui.SetCursorPos(imgui.ImVec2(14, 10))
+    imgui.Text(u8"Автосброс прогресса целей (00:00 МСК)")
+    imgui.SetCursorPos(imgui.ImVec2(14, 29))
+    imgui.TextDisabled(u8"Если выключено — прогресс целей на День/Неделю/Месяц сохраняется и не сбрасывается сам")
+    local cbAr = imgui.ImBool(cfg.autoReset == true)
+    imgui.SetCursorPos(imgui.ImVec2(imgui.GetWindowWidth() - 62, 18))
+    if toggleSwitch("gt_auto_reset", cbAr) then
+        cfg.autoReset = cbAr.v
+        saveConfig()
+    end
+    imgui.EndChild()
+    imgui.PopStyleColor()
+    imgui.Dummy(imgui.ImVec2(0, 4))
     imgui.BeginChild("SettingsBody", imgui.ImVec2(0, 0), false)
 
     if settingsSubTab == 1 then
@@ -17231,6 +17449,69 @@ end
         return cfg and cfg.ui and cfg.ui.hudEnabled == true
     end
 
+    GT.toggleHud = function()
+        if not cfg or not cfg.ui then return end
+        cfg.ui.hudEnabled = not (cfg.ui.hudEnabled == true)
+        saveConfig()
+        if AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast("HUD-оверлей целей", cfg.ui.hudEnabled and "Оверлей включён" or "Оверлей скрыт", getAccentU32(1.0), cfg.ui.hudEnabled and fa.ICON_EYE or fa.ICON_EYE_SLASH, 2.5)
+        end
+    end
+
+    GT.getPdTimerStr = function()
+        local s = getPayDayTimer()
+        return s or "--:--"
+    end
+
+    GT.onTabChanged = function(tabId)
+        if tabId == 25 then chartsAnimProgress = 0.0 end
+        if tabId == 26 then statsAnimProgress = 0.0 end
+    end
+
+    GT.getRecentEvents = function(limit)
+        local out = {}
+        local lim = limit or 4
+        if sessionEvents and #sessionEvents > 0 then
+            for i = 1, math.min(lim, #sessionEvents) do
+                local ev = sessionEvents[i]
+                table.insert(out, {
+                    time = tostring(ev.time or ""),
+                    source = tostring(ev.source or "Доход"),
+                    amount = tonumber(ev.amount) or 0,
+                    isAZ = ev.isAZ == true,
+                })
+            end
+            return out
+        end
+        local todayKey = os.date("%Y-%m-%d")
+        local dayRec = cfg and cfg.stats and cfg.stats.byDay and cfg.stats.byDay[todayKey]
+        if dayRec and dayRec.log then
+            for i = 1, math.min(lim, #dayRec.log) do
+                local ev = dayRec.log[i]
+                table.insert(out, {
+                    time = tostring(ev.time or ""),
+                    source = tostring(ev.source or "Доход"),
+                    amount = tonumber(ev.amount) or 0,
+                    isAZ = ev.isAZ == true,
+                })
+            end
+        end
+        return out
+    end
+
+    GT.getGoalsSummary = function()
+        local total, done = 0, 0
+        if cfg and cfg.goals then
+            for _, g in ipairs(cfg.goals) do
+                total = total + 1
+                if (tonumber(g.target) or 0) > 0 and (tonumber(g.current) or 0) >= (tonumber(g.target) or 0) then
+                    done = done + 1
+                end
+            end
+        end
+        return total, done
+    end
+
     GT.isUpdatePromptOpen = function()
         return showUpdatePrompt and showUpdatePrompt.v and updateAvailable ~= nil
     end
@@ -17380,13 +17661,22 @@ end
         gtEndThemedPage()
     end
 
+    local _lastAnimT = os.clock()
     GT.renderChartsPage = function()
+        local now = os.clock()
+        local dt = math.min(math.max(now - _lastAnimT, 0.001), 0.05)
+        _lastAnimT = now
+        chartsAnimProgress = math.min(1.0, chartsAnimProgress + dt * 2.6)
         gtBeginThemedPage()
         renderChartsTab()
         gtEndThemedPage()
     end
 
     GT.renderStatsPage = function()
+        local now = os.clock()
+        local dt = math.min(math.max(now - _lastAnimT, 0.001), 0.05)
+        _lastAnimT = now
+        statsAnimProgress = math.min(1.0, statsAnimProgress + dt * 2.8)
         gtBeginThemedPage()
         renderStatisticsTab()
         gtEndThemedPage()
@@ -17544,10 +17834,10 @@ function drawMainMenu()
     end
      
     local sw, sh = getScreenResolution()
-    imgui.SetNextWindowSize(imgui.ImVec2(1020, 620), imgui.Cond.Always)
+    imgui.SetNextWindowSize(imgui.ImVec2(1040, 636), imgui.Cond.Always)
     if not mainWinPosInitialized then
-        mainWinPos.x = sw / 2 - 510
-        mainWinPos.y = sh / 2 - 310
+        mainWinPos.x = sw / 2 - 520
+        mainWinPos.y = sh / 2 - 318
         mainWinPosInitialized = true
     end
     imgui.SetNextWindowPos(imgui.ImVec2(mainWinPos.x, mainWinPos.y), imgui.Cond.Always)
@@ -17582,24 +17872,65 @@ function drawMainMenu()
         dragStartPos = nil
     end
     
-    local leftPanelWidth = 190
-    local R = 14
+    local targetSbW = (settings and settings.sidebarCompact) and 66 or 196
+    local leftPanelWidth = math.floor(rhAnim("afh_sb_w", targetSbW, 14) + 0.5)
+    local sbCompact = leftPanelWidth < 115
+    local R = 16
     local mouse = imgui.GetMousePos()
     local function P(x, y) return imgui.ImVec2(x, y) end
     local accent = getColorHex(theme.accent)
     local borderCol = getColorHex(theme.borderColor)
+    if AFH_UI and AFH_UI.isGlass() then
+        AFH_UI.drawSoftShadow(drawList, winPos.x, winPos.y, winSize.x, winSize.y, R, 1.2)
+    end
     drawList:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), getColorHex(theme.windowBg), R)
     drawList:AddRectFilled(winPos, P(winPos.x + leftPanelWidth, winPos.y + winSize.y), getColorHex(theme.leftPanelBg), R, 9)
-    drawList:AddLine(P(winPos.x + leftPanelWidth, winPos.y + 16), P(winPos.x + leftPanelWidth, winPos.y + winSize.y - 16), borderCol, 1.0)
-    drawList:AddLine(P(winPos.x + leftPanelWidth + 16, winPos.y + 45), P(winPos.x + winSize.x - 16, winPos.y + 45), borderCol, 1.0)
-    drawList:AddRect(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), borderCol, R, 15, 1.0)
+    -- Subtle topbar tint & top accent gloss
+    if AFH_UI and AFH_UI.isGlass() then
+        drawList:AddRectFilled(P(winPos.x + leftPanelWidth, winPos.y), P(winPos.x + winSize.x, winPos.y + 46), rhAlpha(0xFFFFFFFF, 0.022), R, 2)
+        drawList:AddLine(P(winPos.x + R, winPos.y + 1), P(winPos.x + winSize.x - R, winPos.y + 1), rhAlpha(accent, 0.32), 1.2)
+    end
+    drawList:AddLine(P(winPos.x + leftPanelWidth, winPos.y + 12), P(winPos.x + leftPanelWidth, winPos.y + winSize.y - 12), rhAlpha(borderCol, 0.75), 1.0)
+    drawList:AddLine(P(winPos.x + leftPanelWidth + 12, winPos.y + 46), P(winPos.x + winSize.x - 14, winPos.y + 46), rhAlpha(borderCol, 0.75), 1.0)
+    drawList:AddRect(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), rhLerpColor(borderCol, accent, AFH_UI and AFH_UI.isGlass() and 0.22 or 0.0), R, 15, 1.0)
+    -- Brand logo + sidebar collapse toggle
     do
-        local lx, ly = winPos.x + 14, winPos.y + 9
-        drawList:AddRectFilled(P(lx, ly), P(lx + 28, ly + 28), rhAlpha(accent, 0.16), 9)
-        drawList:AddRect(P(lx, ly), P(lx + 28, ly + 28), rhAlpha(accent, 0.45), 9, 15, 1.0)
-        local wrSz = imgui.CalcTextSize(fa.ICON_WRENCH)
-        drawList:AddText(P(lx + 14 - wrSz.x / 2, ly + 14 - wrSz.y / 2), accent, fa.ICON_WRENCH)
-        drawList:AddText(P(lx + 38, ly + 7), accent, "ArzFinanceHub")
+        local lx = sbCompact and (winPos.x + (leftPanelWidth - 28) / 2) or (winPos.x + 12)
+        local ly = winPos.y + 9
+        if AFH_UI and AFH_UI.isGlass() then
+            drawList:AddRectFilled(P(lx - 2, ly - 2), P(lx + 30, ly + 30), rhAlpha(accent, 0.09), 11)
+        end
+        drawList:AddRectFilled(P(lx, ly), P(lx + 28, ly + 28), rhAlpha(accent, 0.18), 9)
+        drawList:AddRect(P(lx, ly), P(lx + 28, ly + 28), rhAlpha(accent, 0.55), 9, 15, 1.0)
+        local wrSz = imgui.CalcTextSize(fa.ICON_LINE_CHART)
+        drawList:AddText(P(lx + 14 - wrSz.x / 2, ly + 14 - wrSz.y / 2), accent, fa.ICON_LINE_CHART)
+        if not sbCompact then
+            drawList:PushClipRect(P(lx + 34, ly), P(winPos.x + leftPanelWidth - 32, ly + 28), true)
+            drawList:AddText(P(lx + 36, ly + 7), 0xFFFFFFFF, "ArzFinance")
+            local fW = imgui.CalcTextSize("ArzFinance").x
+            drawList:AddText(P(lx + 36 + fW, ly + 7), accent, "Hub")
+            drawList:PopClipRect()
+            -- Collapse button (<)
+            local cbx, cby, cbw, cbh = winPos.x + leftPanelWidth - 28, winPos.y + 12, 22, 22
+            local cbHov = (mouse.x >= cbx and mouse.x <= cbx + cbw and mouse.y >= cby and mouse.y <= cby + cbh)
+            local cba = rhAnim("sb_col_btn", cbHov and 1 or 0)
+            drawList:AddRectFilled(P(cbx, cby), P(cbx + cbw, cby + cbh), rhLerpColor(0xFF1A1C20, rhAlpha(accent, 0.22), cba), 6)
+            local cbi = fa.ICON_ANGLE_LEFT
+            local cbSz = imgui.CalcTextSize(cbi)
+            drawList:AddText(P(cbx + (cbw - cbSz.x) / 2, cby + (cbh - cbSz.y) / 2), rhLerpColor(0xFF7D8590, accent, cba), cbi)
+            imgui.SetCursorScreenPos(P(cbx, cby))
+            if imgui.InvisibleButton("##sb_collapse", P(cbw, cbh)) then
+                settings.sidebarCompact = true; saveConfig()
+            end
+            if cbHov then rhTip(u8("Свернуть боковую панель")) end
+        else
+            -- Clicking logo in compact mode expands sidebar
+            imgui.SetCursorScreenPos(P(lx, ly))
+            if imgui.InvisibleButton("##sb_expand", P(28, 28)) then
+                settings.sidebarCompact = false; saveConfig()
+            end
+            if imgui.IsItemHovered() then rhTip(u8("Развернуть боковую панель")) end
+        end
     end
     local function headerButton(id, cx, cy, icon, hoverCol, onClick)
         local r = 13
@@ -17699,14 +18030,29 @@ function drawMainMenu()
     local headerText = menuTitles[currentTab] or ""
     local headerIcon = menuIcons[currentTab] or fa.ICON_HOME
     local titleCol = useCustomTheme and imVec4ToHex(CUSTOM_THEME.contentText) or 0xFFFFFFFF
-    local tx0 = winPos.x + leftPanelWidth + 20
-    local hcy = winPos.y + 22
-    drawList:AddCircleFilled(P(tx0 + 13, hcy), 13, rhAlpha(accent, 0.16), 24)
-    drawList:AddCircle(P(tx0 + 13, hcy), 13, rhAlpha(accent, 0.5), 24, 1.0)
+    local tx0 = winPos.x + leftPanelWidth + 18
+    local hcy = winPos.y + 23
+    if AFH_UI and AFH_UI.isGlass() then
+        drawList:AddCircleFilled(P(tx0 + 13, hcy), 16, rhAlpha(accent, 0.08), 24)
+    end
+    drawList:AddCircleFilled(P(tx0 + 13, hcy), 13, rhAlpha(accent, 0.18), 24)
+    drawList:AddCircle(P(tx0 + 13, hcy), 13, rhAlpha(accent, 0.55), 24, 1.0)
     local hiSz = imgui.CalcTextSize(headerIcon)
     drawList:AddText(P(tx0 + 13 - hiSz.x / 2, hcy - hiSz.y / 2), accent, headerIcon)
+    -- Breadcrumb parent prefix
+    local bcRoot = (currentTab == 7 or currentTab == 25 or currentTab == 27 or currentTab == 28) and u8("Цели") or u8("Заработки")
+    local bcMid = nil
+    if currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 then bcMid = u8("Работы")
+    elseif currentTab == 16 or currentTab == 17 or currentTab == 18 or currentTab == 19 or currentTab == 20 or currentTab == 24 or currentTab == 29 or currentTab == 30 then bcMid = u8("Сторонний доход")
+    elseif currentTab == 9 or currentTab == 14 or currentTab == 15 then bcMid = u8("Функции") end
+    local curX = tx0 + 34
+    local bcPrefix = bcMid and (bcRoot .. "  >  " .. bcMid .. "  >  ") or (bcRoot .. "  >  ")
+    local bpSz = imgui.CalcTextSize(bcPrefix)
+    drawList:AddText(P(curX, hcy - bpSz.y / 2), 0xFF777E88, bcPrefix)
+    curX = curX + bpSz.x
     local htSz = imgui.CalcTextSize(headerText)
-    drawList:AddText(P(tx0 + 34, hcy - htSz.y / 2), titleCol, headerText)
+    drawList:AddText(P(curX, hcy - htSz.y / 2), titleCol, headerText)
+    local titleEndX = curX + htSz.x
     if currentTab == 9 or currentTab == 14 or currentTab == 15 or currentTab == 16 or currentTab == 17 or currentTab == 18 or currentTab == 19 or currentTab == 20
        or currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 or currentTab == 24 or currentTab == 29 or currentTab == 30 then
         local backTarget
@@ -17714,7 +18060,8 @@ function drawMainMenu()
         elseif currentTab == 2 or currentTab == 3 or currentTab == 4 or currentTab == 12 or currentTab == 21 or currentTab == 23 then backTarget = 22
         else backTarget = 5 end
         local bw, bh = 86, 26
-        local bx = tx0 + 34 + htSz.x + 18
+        local bx = titleEndX + 14
+        titleEndX = bx + bw
         local by = hcy - bh / 2
         local bHov = (mouse.x >= bx and mouse.x <= bx + bw and mouse.y >= by and mouse.y <= by + bh)
         local ba = rhAnim("hdr_back", bHov and 1 or 0)
@@ -17740,8 +18087,51 @@ function drawMainMenu()
     local tgOk = tgConfig.enabled and tgConfig.botToken ~= "" and tgConfig.chatId ~= ""
     local lbOk = lbEnabledCache
     
+    -- Quick HUD Overlay toggle button in Topbar
+    local hudCX, hudCY, hudR = winPos.x + winSize.x - 126, winPos.y + 23, 13
+    local hudOn = (GT and GT.isHudEnabled and GT.isHudEnabled()) == true
+    local hudHov = (mouse.x >= hudCX - hudR and mouse.x <= hudCX + hudR and mouse.y >= hudCY - hudR and mouse.y <= hudCY + hudR)
+    local huda = rhAnim("hdr_hud_btn", (hudHov or hudOn) and 1 or 0)
+    drawList:AddCircleFilled(P(hudCX, hudCY), hudR, rhLerpColor(0xFF1F2227, rhAlpha(accent, 0.25), huda), 24)
+    drawList:AddCircle(P(hudCX, hudCY), hudR, rhLerpColor(0xFF31363D, accent, 0.75 * huda), 24, 1.0)
+    local hudIc = hudOn and fa.ICON_EYE or fa.ICON_EYE_SLASH
+    local hudSz = imgui.CalcTextSize(hudIc)
+    drawList:AddText(P(hudCX - hudSz.x / 2, hudCY - hudSz.y / 2), hudOn and accent or rhLerpColor(0xFF9098A2, 0xFFFFFFFF, huda), hudIc)
+    imgui.SetCursorScreenPos(P(hudCX - hudR, hudCY - hudR))
+    if imgui.InvisibleButton("##hdr_hud_toggle", P(hudR * 2, hudR * 2)) then
+        if GT and GT.toggleHud then GT.toggleHud() end
+    end
+    if hudHov then rhTip(u8(hudOn and "HUD-оверлей целей: ВКЛ (нажмите, чтобы скрыть)" or "HUD-оверлей целей: ВЫКЛ (нажмите, чтобы показать)")) end
+
+    -- Live Glass Ticker capsule (Today + AZ + PD timer) if space allows
+    do
+        local dashTot = (homeDashCache and homeDashCache.total) or 0
+        local dashAz = (homeDashCache and ((homeDashCache.paydayAZ or 0) + (homeDashCache.oilAZ or 0))) or 0
+        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
+        local tickTxt = "+" .. formatNumber(dashTot) .. "$" .. (dashAz > 0 and (" | " .. formatNumber(dashAz) .. " AZ") or "") .. "  •  PD " .. pdStr
+        local tSz = imgui.CalcTextSize(tickTxt)
+        local pillW, pillH = tSz.x + 26, 26
+        local pillX = hudCX - hudR - 14 - pillW
+        local pillY = winPos.y + 10
+        if pillX > titleEndX + 16 then
+            local tHov = (mouse.x >= pillX and mouse.x <= pillX + pillW and mouse.y >= pillY and mouse.y <= pillY + pillH)
+            local ta = rhAnim("hdr_ticker", tHov and 1 or 0)
+            drawList:AddRectFilled(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(0xFF171A1E, rhAlpha(accent, 0.14), ta), 13)
+            drawList:AddRect(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(0xFF282D34, rhAlpha(accent, 0.55), ta), 13, 15, 1.0)
+            if AFH_UI and AFH_UI.drawGlowDot then
+                AFH_UI.drawGlowDot(drawList, pillX + 11, pillY + pillH / 2, 2.8, accent, 3.0)
+            end
+            drawList:AddText(P(pillX + 19, pillY + (pillH - tSz.y) / 2), 0xFFD8DEE6, tickTxt)
+            imgui.SetCursorScreenPos(P(pillX, pillY))
+            if imgui.InvisibleButton("##hdr_ticker_btn", P(pillW, pillH)) then
+                currentTab = 25; afhMainSection = "goals"
+            end
+            if tHov then rhTip(u8("Сводка дня и таймер PayDay — нажмите для графиков")) end
+        end
+    end
+
     local avatarCX = winPos.x + winSize.x - 92
-    local avatarCY = winPos.y + 22
+    local avatarCY = winPos.y + 23
     local avatarR = 14
     local avatarHovered = imgui.IsMouseHoveringRect(P(avatarCX - avatarR, avatarCY - avatarR), P(avatarCX + avatarR, avatarCY + avatarR), false)
     avatarHoveredGlobal = avatarHovered
@@ -17774,35 +18164,57 @@ function drawMainMenu()
 end
 afhMainSection = afhMainSection or "earnings"
 function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
-    -- Two-section switcher at top of sidebar: Трекер Целей | Заработки
+    -- Two-section sliding switcher at top of sidebar: Цели | Заработки (adapts to compact mode)
     local drawList = imgui.GetWindowDrawList()
     local function P(x, y) return imgui.ImVec2(x, y) end
     local accent = getColorHex(theme.accent)
-    local swX, swY = winPos.x + 10, winPos.y + 46
-    local swW, swH = leftPanelWidth - 20, 28
-    local halfW = (swW - 4) / 2
-    drawList:AddRectFilled(P(swX, swY), P(swX + swW, swY + swH), 0xFF141414, 7)
-    drawList:AddRect(P(swX, swY), P(swX + swW, swY + swH), 0xFF2B2B2B, 7)
-    local function drawSecBtn(id, label, bx)
-        local active = (afhMainSection == id)
-        if active then
-            drawList:AddRectFilled(P(bx, swY + 2), P(bx + halfW, swY + swH - 2), rhAlpha(accent, 0.22), 5)
-            drawList:AddRect(P(bx, swY + 2), P(bx + halfW, swY + swH - 2), rhAlpha(accent, 0.70), 5)
-        end
-        local ts = imgui.CalcTextSize(label)
-        drawList:AddText(P(bx + (halfW - ts.x) / 2, swY + (swH - ts.y) / 2), active and accent or 0xFFAAAAAA, label)
-        imgui.SetCursorScreenPos(P(bx, swY))
-        if imgui.InvisibleButton("##afh_sec_" .. id, P(halfW, swH)) then
-            afhMainSection = id
-            if id == "goals" and (currentTab ~= 7 and currentTab ~= 25 and currentTab ~= 27 and currentTab ~= 28) then
-                currentTab = 7; afhMainSection = "goals"
-            elseif id == "earnings" and (currentTab == 7 or currentTab == 25 or currentTab == 27 or currentTab == 28) then
-                currentTab = 1
+    local sbCompact = leftPanelWidth < 115
+    local swX, swY = winPos.x + 9, winPos.y + 46
+    local swW, swH = leftPanelWidth - 18, 28
+    if not sbCompact then
+        local halfW = (swW - 4) / 2
+        local slideT = rhAnim("afh_sec_slide", afhMainSection == "earnings" and 1 or 0, 15)
+        drawList:AddRectFilled(P(swX, swY), P(swX + swW, swY + swH), 0xFF131518, 8)
+        drawList:AddRect(P(swX, swY), P(swX + swW, swY + swH), 0xFF282C32, 8, 15, 1.0)
+        local pillX = swX + 2 + (halfW + 2) * slideT
+        drawList:AddRectFilled(P(pillX, swY + 2), P(pillX + halfW, swY + swH - 2), rhAlpha(accent, 0.24), 6)
+        drawList:AddRect(P(pillX, swY + 2), P(pillX + halfW, swY + swH - 2), rhAlpha(accent, 0.72), 6, 15, 1.0)
+        local function drawSecBtn(id, label, bx)
+            local active = (afhMainSection == id)
+            local ts = imgui.CalcTextSize(label)
+            drawList:AddText(P(bx + (halfW - ts.x) / 2, swY + (swH - ts.y) / 2), active and accent or 0xFF9EA6B0, label)
+            imgui.SetCursorScreenPos(P(bx, swY))
+            if imgui.InvisibleButton("##afh_sec_" .. id, P(halfW, swH)) then
+                afhMainSection = id
+                if id == "goals" and (currentTab ~= 7 and currentTab ~= 25 and currentTab ~= 27 and currentTab ~= 28) then
+                    currentTab = 7; afhMainSection = "goals"
+                elseif id == "earnings" and (currentTab == 7 or currentTab == 25 or currentTab == 27 or currentTab == 28) then
+                    currentTab = 1
+                end
             end
         end
+        drawSecBtn("goals", u8("Цели"), swX + 2)
+        drawSecBtn("earnings", u8("Заработки"), swX + 4 + halfW)
+    else
+        -- Compact mode: single toggle pill between Goals & Earnings
+        local isGoals = (afhMainSection == "goals")
+        drawList:AddRectFilled(P(swX, swY), P(swX + swW, swY + swH), rhAlpha(accent, 0.18), 8)
+        drawList:AddRect(P(swX, swY), P(swX + swW, swY + swH), rhAlpha(accent, 0.65), 8, 15, 1.0)
+        local ic = isGoals and fa.ICON_BULLSEYE or fa.ICON_BRIEFCASE
+        local isz = imgui.CalcTextSize(ic)
+        drawList:AddText(P(swX + (swW - isz.x) / 2, swY + (swH - isz.y) / 2), accent, ic)
+        imgui.SetCursorScreenPos(P(swX, swY))
+        if imgui.InvisibleButton("##afh_sec_compact", P(swW, swH)) then
+            if isGoals then
+                afhMainSection = "earnings"; currentTab = 1
+            else
+                afhMainSection = "goals"; currentTab = 7
+            end
+        end
+        if imgui.IsItemHovered() then
+            rhTip(u8(isGoals and "Раздел: Цели (нажмите, чтобы перейти в Заработки)" or "Раздел: Заработки (нажмите, чтобы перейти в Цели)"))
+        end
     end
-    drawSecBtn("goals", u8("Цели"), swX + 2)
-    drawSecBtn("earnings", u8("Заработки"), swX + 4 + halfW)
 
     local menuItems
     if afhMainSection == "goals" then
@@ -17878,49 +18290,69 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
             menuHighlightY = menuHighlightTargetY
         end
     end
+    local btnW = leftPanelWidth - 14
     if menuHighlightY then
         local hlX = winPos.x + 7
         local hlY = winPos.y + menuHighlightY
         local borderAct = imVec4ToHex(theme.borderActive)
-        drawList:AddRectFilled(P(hlX, hlY), P(hlX + 178, hlY + btnHeight), imVec4ToHex(theme.buttonActive), 10)
-        drawList:AddRect(P(hlX, hlY), P(hlX + 178, hlY + btnHeight), rhAlpha(borderAct, 0.55), 10, 15, 1.0)
-        drawList:AddRectFilled(P(hlX + 3, hlY + 9), P(hlX + 6, hlY + btnHeight - 9), borderAct, 2)
+        if AFH_UI and AFH_UI.isGlass() then
+            drawList:AddRectFilled(P(hlX, hlY), P(hlX + btnW, hlY + btnHeight), rhAlpha(borderAct, 0.13), 10)
+            drawList:AddRectFilled(P(hlX + 1, hlY + 2), P(hlX + math.min(btnW - 2, 34), hlY + btnHeight - 2), rhAlpha(borderAct, 0.10), 9)
+            drawList:AddLine(P(hlX + 10, hlY + 1), P(hlX + btnW - 10, hlY + 1), rhAlpha(0xFFFFFFFF, 0.10), 1.0)
+            drawList:AddRectFilled(P(hlX + 2, hlY + 7), P(hlX + 8, hlY + btnHeight - 7), rhAlpha(borderAct, 0.28), 3)
+        else
+            drawList:AddRectFilled(P(hlX, hlY), P(hlX + btnW, hlY + btnHeight), imVec4ToHex(theme.buttonActive), 10)
+        end
+        drawList:AddRect(P(hlX, hlY), P(hlX + btnW, hlY + btnHeight), rhAlpha(borderAct, 0.62), 10, 15, 1.0)
+        drawList:AddRectFilled(P(hlX + 3, hlY + 8), P(hlX + 6, hlY + btnHeight - 8), borderAct, 2)
     end
     actualBtnIdx = 0; headerOffset = 0
     for idx, item in ipairs(menuItems) do
         if item.header then
             local headerPosY = topAreaEnd + actualBtnIdx * (btnHeight + spacing) + headerOffset + 5
-            drawList:AddText(P(winPos.x + 16, headerPosY), 0x66FFFFFF, item.header)
-            local hw = imgui.CalcTextSize(item.header).x
-            drawList:AddLine(P(winPos.x + 16 + hw + 8, headerPosY + 7), P(winPos.x + leftPanelWidth - 14, headerPosY + 7), 0x1AFFFFFF, 1.0)
+            if not sbCompact then
+                drawList:AddText(P(winPos.x + 16, headerPosY), 0x66FFFFFF, item.header)
+                local hw = imgui.CalcTextSize(item.header).x
+                drawList:AddLine(P(winPos.x + 16 + hw + 8, headerPosY + 7), P(winPos.x + leftPanelWidth - 14, headerPosY + 7), 0x1AFFFFFF, 1.0)
+            else
+                drawList:AddLine(P(winPos.x + 14, headerPosY + 7), P(winPos.x + leftPanelWidth - 14, headerPosY + 7), 0x22FFFFFF, 1.0)
+            end
             headerOffset = headerOffset + headerHeight + 6
         else
             local isActive = isTabActive(item.id)
             local btnPosX = winPos.x + 7
             local btnPosY = topAreaEnd + actualBtnIdx * (btnHeight + spacing) + headerOffset
-            local btnHovered = (mouse.x >= btnPosX and mouse.x <= btnPosX + 178 and mouse.y >= btnPosY and mouse.y <= btnPosY + btnHeight)
+            local btnHovered = (mouse.x >= btnPosX and mouse.x <= btnPosX + btnW and mouse.y >= btnPosY and mouse.y <= btnPosY + btnHeight)
             local hTarget = (btnHovered and not isActive) and 1 or 0
             local ha = settings.smoothMenuEnabled and rhAnim("nav_" .. item.id, hTarget, 16) or hTarget
             if ha > 0.01 then
                 local hb = imVec4ToHex(theme.buttonHover)
                 local hbA = (math.floor(hb / 16777216) % 256) / 255
-                drawList:AddRectFilled(P(btnPosX, btnPosY), P(btnPosX + 178, btnPosY + btnHeight), rhAlpha(hb, hbA * ha), 10)
+                drawList:AddRectFilled(P(btnPosX, btnPosY), P(btnPosX + btnW, btnPosY + btnHeight), rhAlpha(hb, hbA * ha), 10)
                 local barH = (btnHeight - 18) * ha
                 local barY = btnPosY + (btnHeight - barH) / 2
                 drawList:AddRectFilled(P(btnPosX + 3, barY), P(btnPosX + 6, barY + barH), rhAlpha(imVec4ToHex(theme.borderActive), ha), 2)
             end
             local colN, colH, colA = imVec4ToHex(theme.textNormal), imVec4ToHex(theme.textHover), imVec4ToHex(theme.textActive)
             local textColHex = isActive and colA or rhLerpColor(colN, colH, ha)
-            local iconColHex = isActive and colA or rhLerpColor(textColHex, imVec4ToHex(theme.borderActive), 0.8 * ha)
-            local iconH = 14
+            local iconColHex = isActive and colA or rhLerpColor(textColHex, imVec4ToHex(theme.borderActive), 0.85 * ha)
+            local iconSz = imgui.CalcTextSize(item.icon)
             local textH = imgui.CalcTextSize(item.title).y
             local sTarget = (btnHovered and not isActive) and 1 or 0
-            local sa = settings.smoothMenuEnabled and rhAnim("navs_" .. item.id, sTarget, 7) or sTarget
+            local sa = settings.smoothMenuEnabled and rhAnim("navs_" .. item.id, sTarget, 8) or sTarget
             sa = sa * sa * (3 - 2 * sa)
-            local iconX = math.floor(btnPosX + 14 + 3 * sa + 0.5)
-            local textX = math.floor(btnPosX + 46 + 4 * sa + 0.5)
-            drawList:AddText(P(iconX, btnPosY + (btnHeight - iconH) / 2), iconColHex, item.icon)
-            drawList:AddText(P(textX, btnPosY + (btnHeight - textH) / 2), textColHex, item.title)
+            if sbCompact then
+                local icX = math.floor(btnPosX + (btnW - iconSz.x) / 2 + 0.5)
+                drawList:AddText(P(icX, btnPosY + (btnHeight - iconSz.y) / 2), iconColHex, item.icon)
+                if btnHovered then rhTip(item.title) end
+            else
+                local iconX = math.floor(btnPosX + 14 + 3 * sa + 0.5)
+                local textX = math.floor(btnPosX + 44 + 4 * sa + 0.5)
+                drawList:PushClipRect(P(btnPosX, btnPosY), P(btnPosX + btnW - 4, btnPosY + btnHeight), true)
+                drawList:AddText(P(iconX, btnPosY + (btnHeight - iconSz.y) / 2), iconColHex, item.icon)
+                drawList:AddText(P(textX, btnPosY + (btnHeight - textH) / 2), textColHex, item.title)
+                drawList:PopClipRect()
+            end
             if btnHovered and imgui.IsMouseClicked(0) then
                 if not scanState.active or scanState.isTalonScan then
                     currentTab = item.id
@@ -17939,26 +18371,42 @@ function drawMenuButtons(winPos, winSize, leftPanelWidth, theme)
             actualBtnIdx = actualBtnIdx + 1
         end
     end
+    local fx, fy, fw, fh = winPos.x + 10, winPos.y + winSize.y - 36, leftPanelWidth - 20, 26
     if GT and GT.hasUpdate and GT.hasUpdate() then
-        local ux, uy, uw, uh = winPos.x + 10, winPos.y + winSize.y - 36, leftPanelWidth - 20, 26
-        local uHov = (mouse.x >= ux and mouse.x <= ux + uw and mouse.y >= uy and mouse.y <= uy + uh)
+        local uHov = (mouse.x >= fx and mouse.x <= fx + fw and mouse.y >= fy and mouse.y <= fy + fh)
         local ua = rhAnim("nav_update", uHov and 1 or 0)
-        drawList:AddRectFilled(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.16 + 0.14 * ua), 13)
-        drawList:AddRect(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.55 + 0.35 * ua), 13, 15, 1.0)
-        local ut = (fa.ICON_DOWNLOAD or fa.ICON_REFRESH) .. u8("  Обновить v") .. GT.getUpdateVersion()
+        drawList:AddRectFilled(P(fx, fy), P(fx + fw, fy + fh), rhAlpha(accent, 0.18 + 0.16 * ua), 13)
+        drawList:AddRect(P(fx, fy), P(fx + fw, fy + fh), rhAlpha(accent, 0.60 + 0.35 * ua), 13, 15, 1.1)
+        local ut = sbCompact and (fa.ICON_DOWNLOAD or fa.ICON_REFRESH) or ((fa.ICON_DOWNLOAD or fa.ICON_REFRESH) .. u8("  Обновить v") .. GT.getUpdateVersion())
         local usz = imgui.CalcTextSize(ut)
-        drawList:AddText(P(ux + (uw - usz.x) / 2, uy + (uh - usz.y) / 2), accent, ut)
-        if uHov and imgui.IsMouseClicked(0) then GT.openUpdatePrompt() end
+        drawList:AddText(P(fx + (fw - usz.x) / 2, fy + (fh - usz.y) / 2), accent, ut)
+        if uHov then
+            if sbCompact then rhTip(u8("Доступно обновление v" .. GT.getUpdateVersion())) end
+            if imgui.IsMouseClicked(0) then GT.openUpdatePrompt() end
+        end
+    elseif sbCompact then
+        local bHov = (mouse.x >= fx and mouse.x <= fx + fw and mouse.y >= fy and mouse.y <= fy + fh)
+        local ba = rhAnim("nav_upd_chk", bHov and 1 or 0)
+        drawList:AddRectFilled(P(fx, fy), P(fx + fw, fy + fh), rhLerpColor(0xFF15171A, rhAlpha(accent, 0.22), ba), 13)
+        drawList:AddRect(P(fx, fy), P(fx + fw, fy + fh), rhLerpColor(0xFF262A2E, rhAlpha(accent, 0.65), ba), 13, 15, 1.0)
+        local bt = fa.ICON_REFRESH
+        local bsz = imgui.CalcTextSize(bt)
+        drawList:AddText(P(fx + (fw - bsz.x) / 2, fy + (fh - bsz.y) / 2), rhLerpColor(0xFF9AA2AC, accent, ba), bt)
+        if bHov then
+            rhTip(u8("v" .. scr.version .. " — проверить обновления на GitHub"))
+            if imgui.IsMouseClicked(0) and GT and GT.checkUpdates then GT.checkUpdates(true) end
+        end
     else
-        local fx, fy, fw, fh = winPos.x + 10, winPos.y + winSize.y - 36, leftPanelWidth - 20, 26
-        drawList:AddRectFilled(P(fx, fy), P(fx + fw, fy + fh), 0xFF151719, 13)
+        drawList:AddRectFilled(P(fx, fy), P(fx + fw, fy + fh), 0xFF15171A, 13)
         drawList:AddRect(P(fx, fy), P(fx + fw, fy + fh), 0xFF262A2E, 13, 15, 1.0)
-        -- Left: status dot + version aligned on exact center Y
-        drawList:AddCircleFilled(P(fx + 13, fy + fh / 2), 3, accent, 12)
+        if AFH_UI and AFH_UI.drawGlowDot then
+            AFH_UI.drawGlowDot(drawList, fx + 13, fy + fh / 2, 3.0, accent, 2.8)
+        else
+            drawList:AddCircleFilled(P(fx + 13, fy + fh / 2), 3, accent, 12)
+        end
         local vt = "v" .. scr.version
         local vsz = imgui.CalcTextSize(vt)
-        drawList:AddText(P(fx + 22, fy + (fh - vsz.y) / 2), 0xFFB0B5BC, vt)
-        -- Right: compact "Проверить" pill button inside the bar
+        drawList:AddText(P(fx + 23, fy + (fh - vsz.y) / 2), 0xFFB0B5BC, vt)
         local bw, bh = 28, 20
         local bx, by = fx + fw - bw - 3, fy + (fh - bh) / 2
         local bHov = (mouse.x >= bx and mouse.x <= bx + bw and mouse.y >= by and mouse.y <= by + bh)
@@ -18025,8 +18473,13 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
     if currentTab ~= lastTabValue then
         lastTabValue = currentTab
         tabSwitchTime = os.clock()
+        if GT and GT.onTabChanged then GT.onTabChanged(currentTab) end
     end
-    local tabFadeAlpha = settings.smoothWindowEnabled and math.min((os.clock() - tabSwitchTime) / 0.18, 1.0) or 1.0
+    local tabFadeAlpha = settings.smoothWindowEnabled and math.min((os.clock() - tabSwitchTime) / 0.20, 1.0) or 1.0
+    if tabFadeAlpha < 1.0 then
+        local slideOff = math.floor((1 - tabFadeAlpha) * (1 - tabFadeAlpha) * 10)
+        if slideOff > 0 then imgui.Dummy(imgui.ImVec2(1, slideOff)) end
+    end
     local rightPanelAlpha = math.min(tabFadeAlpha, windowAnimAlpha)
     
     if currentTab == 1 then drawHomeTab()
@@ -18058,7 +18511,8 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
     elseif currentTab == 30 then AFH_LAVKA.draw("buyer_sell")
     elseif currentTab == 21 then drawTaxiTab()
     elseif currentTab == 23 then drawIncassTab()
-    elseif currentTab == 22 then drawJobsHubTab() end
+    elseif currentTab == 22 then drawJobsHubTab()
+    elseif currentTab == 31 then AFH_JOB_BONUSES.draw() end
     
     if rightPanelAlpha < 1.0 then
         local maskColor = applyAlpha(imVec4ToHex(theme.childBg), 1.0 - rightPanelAlpha)
@@ -18176,16 +18630,184 @@ function refreshHomeDashboard()
     checkTotalIncomeGoal()
     pcall(checkIncomeGoals, homeDashCache)
 end
+
+-- ============================================================================
+-- AFH_UI: GLASS / GLOW ENGINE, COUNT-UP NUMBERS & TOAST NOTIFICATIONS
+-- ============================================================================
+AFH_UI = AFH_UI or {}
+AFH_UI._nums = AFH_UI._nums or {}
+AFH_UI._toasts = AFH_UI._toasts or {}
+
+function AFH_UI.isGlass()
+    return settings == nil or settings.uiGlassEnabled ~= false
+end
+
+function AFH_UI.animNumber(key, target, speed)
+    target = tonumber(target) or 0
+    local now = os.clock()
+    local st = AFH_UI._nums[key]
+    if not st then
+        AFH_UI._nums[key] = { v = target, t = now }
+        return target
+    end
+    local dt = math.min(math.max(now - st.t, 0.001), 0.05)
+    st.t = now
+    if settings and settings.smoothWindowEnabled == false then
+        st.v = target
+        return target
+    end
+    local diff = target - st.v
+    if math.abs(diff) < 0.5 then
+        st.v = target
+    else
+        st.v = st.v + diff * math.min(1.0, dt * (speed or 9.0))
+    end
+    return st.v
+end
+
+function AFH_UI.drawSoftShadow(dl, x, y, w, h, r, strength)
+    if not AFH_UI.isGlass() then return end
+    local s = strength or 1.0
+    local P = imgui.ImVec2
+    dl:AddRectFilled(P(x - 1, y + 2), P(x + w + 1, y + h + 4), rhAlpha(0xFF000000, 0.16 * s), r + 1)
+    dl:AddRectFilled(P(x - 3, y + 4), P(x + w + 3, y + h + 7), rhAlpha(0xFF000000, 0.09 * s), r + 3)
+end
+
+function AFH_UI.drawGlowDot(dl, cx, cy, r, col, pulse)
+    local P = imgui.ImVec2
+    local p = 0.5 + 0.5 * math.sin(os.clock() * (pulse or 3.4))
+    if AFH_UI.isGlass() then
+        dl:AddCircleFilled(P(cx, cy), r + 2.5 + p * 2.0, rhAlpha(col, 0.14 + 0.12 * p), 18)
+        dl:AddCircleFilled(P(cx, cy), r + 1.0 + p * 0.8, rhAlpha(col, 0.28 + 0.15 * p), 16)
+    end
+    dl:AddCircleFilled(P(cx, cy), r, col, 14)
+end
+
+function AFH_UI.drawGradientBar(dl, x, y, w, h, pct, colA, colB, showSpark)
+    local P = imgui.ImVec2
+    local r = h / 2
+    dl:AddRectFilled(P(x, y), P(x + w, y + h), rhTrack(0xFF222226), r)
+    local p = math.max(0, math.min(1, tonumber(pct) or 0))
+    local fillW = w * p
+    if fillW >= 2 then
+        local c2 = colB or rhLerpColor(colA, 0xFFFFFFFF, 0.22)
+        if AFH_UI.isGlass() and fillW >= 4 then
+            dl:AddRectFilledMultiColor(P(x, y), P(x + fillW, y + h), colA, c2, c2, colA)
+            if showSpark ~= false then
+                local sx, sy = x + fillW, y + h / 2
+                dl:AddCircleFilled(P(sx, sy), h * 0.95, rhAlpha(c2, 0.30), 14)
+                dl:AddCircleFilled(P(sx, sy), math.max(2.0, h * 0.45), 0xFFFFFFFF, 12)
+            end
+        else
+            dl:AddRectFilled(P(x, y), P(x + math.max(fillW, 3), y + h), colA, r)
+        end
+    end
+end
+
+function AFH_UI.pushToast(title, subtitle, accentHex, icon, duration)
+    if settings and settings.toastEnabled == false then return end
+    table.insert(AFH_UI._toasts, 1, {
+        title = tostring(title or "Уведомление"),
+        sub = tostring(subtitle or ""),
+        col = accentHex or 0xFF1AE591,
+        icon = icon or fa.ICON_STAR,
+        created = os.clock(),
+        dur = duration or 4.2,
+    })
+    while #AFH_UI._toasts > 4 do table.remove(AFH_UI._toasts) end
+end
+
+function AFH_UI.hasToasts()
+    return AFH_UI._toasts and #AFH_UI._toasts > 0
+end
+
+function AFH_UI.drawToasts()
+    if not AFH_UI._toasts or #AFH_UI._toasts == 0 then return end
+    local now = os.clock()
+    local sw, sh = getScreenResolution()
+    local P = imgui.ImVec2
+    local tw, th = 318, 66
+    local gap = 10
+    local idx = 0
+    for i = #AFH_UI._toasts, 1, -1 do
+        local t = AFH_UI._toasts[i]
+        local el = now - t.created
+        if el >= t.dur then
+            table.remove(AFH_UI._toasts, i)
+        else
+            idx = idx + 1
+            local fadeIn = math.min(1.0, el / 0.24)
+            local fadeOut = math.min(1.0, (t.dur - el) / 0.35)
+            local easeIn = 1 - (1 - fadeIn) * (1 - fadeIn) * (1 - fadeIn)
+            local alpha = math.min(easeIn, fadeOut)
+            local slideX = (1 - easeIn) * 46 + (1 - fadeOut) * 28
+            local wx = sw - tw - 20 + slideX
+            local wy = sh - 36 - idx * (th + gap)
+
+            imgui.SetNextWindowPos(P(wx, wy), imgui.Cond.Always)
+            imgui.SetNextWindowSize(P(tw, th), imgui.Cond.Always)
+            imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 12.0)
+            imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
+            imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.06, 0.068, 0.078, 0.94 * alpha))
+            imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+            local flags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar
+                + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoInputs + imgui.WindowFlags.NoBringToFrontOnFocus
+                + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoSavedSettings
+            imgui.Begin("##afh_toast_" .. i, nil, flags)
+            local dl = imgui.GetWindowDrawList()
+            local wp = imgui.GetWindowPos()
+            -- Soft border + top gloss + left glow strip
+            dl:AddRect(wp, P(wp.x + tw, wp.y + th), rhAlpha(t.col, 0.55 * alpha), 12, 15, 1.2)
+            dl:AddLine(P(wp.x + 14, wp.y + 1), P(wp.x + tw - 14, wp.y + 1), rhAlpha(0xFFFFFFFF, 0.12 * alpha), 1.0)
+            dl:AddRectFilled(P(wp.x + 4, wp.y + 10), P(wp.x + 7, wp.y + th - 14), rhAlpha(t.col, 0.95 * alpha), 2)
+            -- Icon badge
+            local icx, icy = wp.x + 30, wp.y + (th - 4) / 2
+            dl:AddCircleFilled(P(icx, icy), 16, rhAlpha(t.col, 0.16 * alpha), 24)
+            dl:AddCircle(P(icx, icy), 16, rhAlpha(t.col, 0.55 * alpha), 24, 1.0)
+            local isz = imgui.CalcTextSize(t.icon)
+            dl:AddText(P(icx - isz.x / 2, icy - isz.y / 2), rhAlpha(t.col, alpha), t.icon)
+            -- Texts
+            dl:PushClipRect(P(wp.x + 54, wp.y), P(wp.x + tw - 12, wp.y + th - 6), true)
+            dl:AddText(P(wp.x + 56, wp.y + 12), rhAlpha(0xFFFFFFFF, alpha), u8(t.title))
+            dl:AddText(P(wp.x + 56, wp.y + 33), rhAlpha(0xFFB8C0CC, alpha), u8(t.sub))
+            dl:PopClipRect()
+            -- Remaining life bar at bottom
+            local rem = math.max(0, 1 - el / t.dur)
+            dl:AddRectFilled(P(wp.x + 12, wp.y + th - 5), P(wp.x + tw - 12, wp.y + th - 2), rhAlpha(0xFFFFFFFF, 0.08 * alpha), 2)
+            if rem > 0.01 then
+                dl:AddRectFilled(P(wp.x + 12, wp.y + th - 5), P(wp.x + 12 + (tw - 24) * rem, wp.y + th - 2), rhAlpha(t.col, 0.90 * alpha), 2)
+            end
+            imgui.End()
+            imgui.PopStyleColor(2)
+            imgui.PopStyleVar(2)
+        end
+    end
+end
+
 function rhCardBox(drawList, x, y, w, h, bg, border, radius)
+    if AFH_UI and AFH_UI.isGlass() then
+        AFH_UI.drawSoftShadow(drawList, x, y, w, h, radius, 0.85)
+    end
     drawList:AddRectFilled(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + h), bg, radius)
-    drawList:AddLine(imgui.ImVec2(x + radius, y + 1), imgui.ImVec2(x + w - radius, y + 1), rhAlpha(0xFFFFFFFF, 0.05), 1.0)
+    if AFH_UI and AFH_UI.isGlass() then
+        drawList:AddLine(imgui.ImVec2(x + radius, y + 1), imgui.ImVec2(x + w - radius, y + 1), rhAlpha(0xFFFFFFFF, 0.10), 1.0)
+        drawList:AddLine(imgui.ImVec2(x + radius, y + h - 1), imgui.ImVec2(x + w - radius, y + h - 1), rhAlpha(0xFF000000, 0.24), 1.0)
+    else
+        drawList:AddLine(imgui.ImVec2(x + radius, y + 1), imgui.ImVec2(x + w - radius, y + 1), rhAlpha(0xFFFFFFFF, 0.05), 1.0)
+    end
     drawList:AddRect(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + h), border, radius, 15, 1.0)
 end
 function rhIconBadge(drawList, cx, cy, r, icon, accent, bg, ha)
     ha = ha or 0
-    drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r + 5, rhAlpha(accent, 0.03 + 0.04 * ha), 32)
-    drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r, rhLerpColor(bg, accent, 0.16 + 0.14 * ha), 32)
-    drawList:AddCircle(imgui.ImVec2(cx, cy), r, rhAlpha(accent, 0.35 + 0.5 * ha), 32, 1.0)
+    local glass = AFH_UI and AFH_UI.isGlass()
+    if glass then
+        drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r + 7, rhAlpha(accent, 0.025 + 0.045 * ha), 32)
+        drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r + 3.5, rhAlpha(accent, 0.05 + 0.06 * ha), 32)
+    else
+        drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r + 5, rhAlpha(accent, 0.03 + 0.04 * ha), 32)
+    end
+    drawList:AddCircleFilled(imgui.ImVec2(cx, cy), r, rhLerpColor(bg, accent, 0.16 + 0.16 * ha), 32)
+    drawList:AddCircle(imgui.ImVec2(cx, cy), r, rhAlpha(accent, 0.38 + 0.52 * ha), 32, 1.0)
     local sz = imgui.CalcTextSize(icon)
     drawList:AddText(imgui.ImVec2(cx - sz.x / 2, cy - sz.y / 2), accent, icon)
 end
@@ -18352,7 +18974,8 @@ function drawHomeTab()
     if settings.homeShowSummary ~= false then
     rhCardBox(drawList, hx, hy, cw, hh, bgCol, goalDone and rhLerpColor(borderCol, 0xFF33DD77, 0.45) or borderCol, 14)
     drawList:AddText(P(hx + 22, hy + 14), rhDim(0xFF8A8A8A), u8("Доход за сегодня"))
-    local bigStr = formatNumber(total) .. "$"
+    local animTotal = (AFH_UI and AFH_UI.animNumber) and math.floor(AFH_UI.animNumber("home_total", total, 8.5) + 0.5) or total
+    local bigStr = formatNumber(animTotal) .. "$"
     if rhBigFont then
         imgui.PushFont(rhBigFont)
         imgui.SetCursorScreenPos(P(hx + 22, hy + 32))
@@ -18447,9 +19070,13 @@ function drawHomeTab()
         drawList:AddText(P(tx2 + 54, ty + 28), 0xFFFFFFFF, valueStr)
         drawList:PopClipRect()
         local mx0, mx1 = tx2 + 54, tx2 + tileW - 14
-        drawList:AddRectFilled(P(mx0, ty + tileH - 12), P(mx1, ty + tileH - 9), rhTrack(0xFF242424), 2)
-        if share > 0 then
-            drawList:AddRectFilled(P(mx0, ty + tileH - 12), P(mx0 + math.max(3, (mx1 - mx0) * share), ty + tileH - 9), accent, 2)
+        if AFH_UI and AFH_UI.drawGradientBar then
+            AFH_UI.drawGradientBar(drawList, mx0, ty + tileH - 12, mx1 - mx0, 4, share, accent, rhLerpColor(accent, 0xFFFFFFFF, 0.28), hovered)
+        else
+            drawList:AddRectFilled(P(mx0, ty + tileH - 12), P(mx1, ty + tileH - 9), rhTrack(0xFF242424), 2)
+            if share > 0 then
+                drawList:AddRectFilled(P(mx0, ty + tileH - 12), P(mx0 + math.max(3, (mx1 - mx0) * share), ty + tileH - 9), accent, 2)
+            end
         end
         imgui.SetCursorScreenPos(P(tx2, ty))
         if imgui.InvisibleButton("##dash_tile_" .. tile.key, imgui.ImVec2(tileW, tileH)) then
@@ -18502,12 +19129,17 @@ function drawHomeTab()
                 local r = goalRows[i]
                 local y = ry + 50 + (i - 1) * 26
                 local p = r.goal > 0 and math.min(r.cur / r.goal, 1) or 0
+                local animP = (AFH_UI and AFH_UI.animNumber) and AFH_UI.animNumber("home_goal_p_" .. i, p * 100, 9.0) / 100 or p
                 local done = r.cur >= r.goal
                 local barCol = done and 0xFF33DD77 or r.col
-                drawList:AddText(P(rx + 16, y), 0xFFBBBBBB, r.name)
+                drawList:AddText(P(rx + 16, y), 0xFFCCD2DA, r.name)
                 local barX0, barX1 = rx + 130, rx + leftW - 78
-                drawList:AddRectFilled(P(barX0, y + 5), P(barX1, y + 11), rhTrack(0xFF222222), 3)
-                if p > 0 then drawList:AddRectFilled(P(barX0, y + 5), P(barX0 + (barX1 - barX0) * p, y + 11), barCol, 3) end
+                if AFH_UI and AFH_UI.drawGradientBar then
+                    AFH_UI.drawGradientBar(drawList, barX0, y + 5, barX1 - barX0, 6, animP, barCol, rhLerpColor(barCol, 0xFFFFFFFF, 0.25), not done and animP > 0.02)
+                else
+                    drawList:AddRectFilled(P(barX0, y + 5), P(barX1, y + 11), rhTrack(0xFF222222), 3)
+                    if p > 0 then drawList:AddRectFilled(P(barX0, y + 5), P(barX0 + (barX1 - barX0) * p, y + 11), barCol, 3) end
+                end
                 local vStr = done and u8("Готово") or (math.floor(p * 100) .. "%")
                 drawList:AddText(P(rx + leftW - 16 - imgui.CalcTextSize(vStr).x, y), done and 0xFF33DD77 or rhDim(0xFF8A8A8A), vStr)
             end
@@ -22784,7 +23416,7 @@ if not RH_DL_ORIG then
     end
 end
 function imgui.OnDrawFrame()
-    if not mainWin.v and not isWindowAnimating() and not (GT and GT.isHudEnabled and GT.isHudEnabled()) and not (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) and not settings.farmOverlayEnabled and not settings.mineOverlayEnabled and not settings.sawmillOverlayEnabled and not settings.oilOverlayEnabled and not settings.taxiOverlayEnabled and not settings.incassOverlayEnabled and #achievementNotifications == 0 and #devNotifications == 0 and #devImportantQueue == 0 and not devImportantCurrent and not notifHistoryPopupOpen then return end
+    if not mainWin.v and not isWindowAnimating() and not (GT and GT.isHudEnabled and GT.isHudEnabled()) and not (GT and GT.isUpdatePromptOpen and GT.isUpdatePromptOpen()) and not (AFH_UI and AFH_UI.hasToasts and AFH_UI.hasToasts()) and not settings.farmOverlayEnabled and not settings.mineOverlayEnabled and not settings.sawmillOverlayEnabled and not settings.oilOverlayEnabled and not settings.taxiOverlayEnabled and not settings.incassOverlayEnabled and #achievementNotifications == 0 and #devNotifications == 0 and #devImportantQueue == 0 and not devImportantCurrent and not notifHistoryPopupOpen then return end
     
     if settings.farmOverlayEnabled then drawFarmOverlay() end
     if settings.mineOverlayEnabled then drawMineOverlay() end
@@ -22803,6 +23435,8 @@ function imgui.OnDrawFrame()
     drawDevNotifications()
     drawDevImportantPopup()
     drawNotificationHistoryPopup()
+    if rhTipDrawOverlay then rhTipDrawOverlay() end
+    if AFH_UI and AFH_UI.drawToasts then AFH_UI.drawToasts() end
 end
 function saveOverlayConfig()
     local file = io.open(configDir .. "overlay_config.ini", "w")
@@ -22893,6 +23527,1517 @@ function urlEncode(str)
     end
     return result
 end
+
+-- ============================================================================
+-- ARZFINANCEHUB 2.0 — COMMAND DECK & BENTO DASHBOARD OVERHAUL
+-- Completely original layout: 2-row Topbar (no left sidebar), Bento Home,
+-- Modern 3-col Hub Cards, Top-Right Dropdown Profile, 2-col Showcase About.
+-- ============================================================================
+AFH_V2 = AFH_V2 or {}
+
+AFH_V2.TOP_NAV = {
+    { id = "home",  label = "Обзор",       icon = fa.ICON_HOME,          tab = 1,  tabs = {1} },
+    { id = "goals", label = "Цели",        icon = fa.ICON_BULLSEYE,      tab = 7,  tabs = {7, 25, 27, 28} },
+    { id = "jobs",  label = "Работы",      icon = fa.ICON_BRIEFCASE,     tab = 22, tabs = {22, 2, 3, 4, 12, 21, 23, 31} },
+    { id = "side",  label = "Доход",       icon = fa.ICON_SHOPPING_CART, tab = 5,  tabs = {5, 16, 17, 18, 19, 20, 24, 29, 30} },
+    { id = "stats", label = "Статистика",  icon = fa.ICON_LINE_CHART,    tab = 26, tabs = {26} },
+    { id = "tools", label = "Инструменты", icon = fa.ICON_COG,           tab = 13, tabs = {13, 9, 14, 15, 10, 11} },
+}
+
+AFH_V2.SUB_NAV = {
+    goals = {
+        { label = "Мои цели",   icon = fa.ICON_BULLSEYE,  tab = 7  },
+        { label = "Графики",    icon = fa.ICON_BAR_CHART, tab = 25 },
+        { label = "Источники",  icon = fa.ICON_SLIDERS,   tab = 27 },
+        { label = "Настройки",  icon = fa.ICON_COG,       tab = 28 },
+    },
+    jobs = {
+        { label = "Все",        icon = fa.ICON_TH,        tab = 22 },
+        { label = "Ферма",      icon = fa.ICON_LEAF,      tab = 2,  workType = WORK_TYPES.FARM },
+        { label = "Шахта",      icon = fa.ICON_GAVEL,     tab = 3,  workType = WORK_TYPES.MINE },
+        { label = "Лесопилка",  icon = fa.ICON_TREE,      tab = 4,  workType = WORK_TYPES.SAWMILL },
+        { label = "Нефть",      icon = fa.ICON_FIRE,      tab = 12 },
+        { label = "Такси",      icon = fa.ICON_TAXI,      tab = 21 },
+        { label = "Инкассатор", icon = fa.ICON_MONEY,     tab = 23, isIncass = true },
+        { label = "Бонусы",     icon = fa.ICON_STAR,      tab = 31 },
+    },
+    side = {
+        { label = "Все",        icon = fa.ICON_TH,            tab = 5  },
+        { label = "Пейдеи",     icon = fa.ICON_MONEY,         tab = 16 },
+        { label = "Аренда",     icon = fa.ICON_SHOPPING_CART, tab = 17 },
+        { label = "Осколки",    icon = fa.ICON_STAR,          tab = 18 },
+        { label = "Кейсы",      icon = fa.ICON_BRIEFCASE,     tab = 19 },
+        { label = "Крипта",     icon = fa.ICON_USD,           tab = 20 },
+        { label = "NFT",        icon = fa.ICON_TROPHY,        tab = 24 },
+        { label = "Лавка",      icon = fa.ICON_SHOPPING_CART, tab = 29 },
+        { label = "Скупу",      icon = fa.ICON_MONEY,         tab = 30 },
+    },
+    tools = {
+        { label = "Обзор",       icon = fa.ICON_TH,          tab = 13 },
+        { label = "Биндер",      icon = fa.ICON_KEYBOARD_O,  tab = 9  },
+        { label = "Автопиар",    icon = fa.ICON_BULLHORN,    tab = 14 },
+        { label = "Фильтр чата", icon = fa.ICON_FILTER,      tab = 15 },
+        { label = "Настройки",   icon = fa.ICON_WRENCH,      tab = 10 },
+        { label = "О скрипте",   icon = fa.ICON_INFO_CIRCLE, tab = 11 },
+    },
+    home = {
+        { label = "Цели",        icon = fa.ICON_BULLSEYE,    tab = 7  },
+        { label = "Графики",     icon = fa.ICON_BAR_CHART,   tab = 25 },
+        { label = "Настройки",   icon = fa.ICON_WRENCH,      tab = 10 },
+        { label = "О скрипте",   icon = fa.ICON_INFO_CIRCLE, tab = 11 },
+    },
+    stats = {
+        { label = "Статистика",  icon = fa.ICON_LINE_CHART,  tab = 26 },
+        { label = "Графики",     icon = fa.ICON_BAR_CHART,   tab = 25 },
+        { label = "Мои цели",    icon = fa.ICON_BULLSEYE,    tab = 7  },
+    },
+}
+
+function AFH_V2.getActiveGroup()
+    for _, grp in ipairs(AFH_V2.TOP_NAV) do
+        for _, tid in ipairs(grp.tabs) do
+            if tid == currentTab then return grp.id end
+        end
+    end
+    return "home"
+end
+
+function AFH_V2.switchTab(tabId, workType, isIncass)
+    if scanState and scanState.active and not scanState.isTalonScan then return end
+    currentTab = tabId
+    if tabId == 7 or tabId == 25 or tabId == 27 or tabId == 28 then
+        afhMainSection = "goals"
+    else
+        afhMainSection = "earnings"
+    end
+    if isIncass and not stockScannedThisSession then pendingStockScan = true end
+    if workType then
+        switchWorkType(workType); workTypeSelected = true
+        if not scannedThisSession[workType] then pendingScan = workType end
+    end
+end
+
+function AFH_V2.getTheme()
+    local theme
+    if useCustomTheme then
+        theme = CUSTOM_THEME
+    else
+        theme = THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT]
+    end
+    return theme or THEME_CONFIGS[THEMES.DEFAULT]
+end
+
+function AFH_V2.colHex(v)
+    if type(v) == "number" then return v end
+    if v and imVec4ToHex then return imVec4ToHex(v) end
+    return 0xFF1AE591
+end
+
+-- Override drawMainMenu with Command Deck 2.0 (2-row Topbar + full-width Content + Telemetry Footer)
+function drawMainMenu()
+    local theme = AFH_V2.getTheme()
+    function getColorHex(colorValue) return AFH_V2.colHex(colorValue) end
+
+    local sw, sh = getScreenResolution()
+    local winW, winH = 1080, 668
+    imgui.SetNextWindowSize(imgui.ImVec2(winW, winH), imgui.Cond.Always)
+    if not mainWinPosInitialized then
+        mainWinPos.x = math.floor((sw - winW) / 2)
+        mainWinPos.y = math.floor((sh - winH) / 2)
+        mainWinPosInitialized = true
+    end
+    imgui.SetNextWindowPos(imgui.ImVec2(mainWinPos.x, mainWinPos.y), imgui.Cond.Always)
+
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
+
+    local title = u8("ArzFinanceHub v" .. scr.version)
+    imgui.Begin(title, mainWin, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoBringToFrontOnFocus)
+
+    local winPos = imgui.GetWindowPos()
+    local winSize = imgui.GetWindowSize()
+    local dl = imgui.GetWindowDrawList()
+    local mouse = imgui.GetMousePos()
+    local P = imgui.ImVec2
+    headerWinPos = winPos
+    headerWinSize = winSize
+
+    local accent = AFH_V2.colHex(theme.accent)
+    local bgMain = AFH_V2.colHex(theme.windowBg)
+    local bgHeader = AFH_V2.colHex(theme.leftPanelBg)
+    local borderCol = AFH_V2.colHex(theme.borderColor)
+    local R = 16
+    local glass = AFH_UI and AFH_UI.isGlass()
+
+    -- Window shell: soft shadow, dark surface, header surface, bottom footer strip, accent top hairline
+    if glass then
+        AFH_UI.drawSoftShadow(dl, winPos.x, winPos.y, winSize.x, winSize.y, R, 1.35)
+    end
+    dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), bgMain, R)
+    -- Top command deck header band (92px total: 54px primary + 38px subnav)
+    dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + 54), bgHeader, R, 3)
+    dl:AddRectFilled(P(winPos.x, winPos.y + 54), P(winPos.x + winSize.x, winPos.y + 92), rhLerpColor(bgHeader, bgMain, 0.42), 0)
+    -- Bottom telemetry bar (28px)
+    dl:AddRectFilled(P(winPos.x, winPos.y + winSize.y - 28), P(winPos.x + winSize.x, winPos.y + winSize.y), bgHeader, R, 12)
+    -- Hairlines & outer border
+    if glass then
+        dl:AddLine(P(winPos.x + R, winPos.y + 1), P(winPos.x + winSize.x - R, winPos.y + 1), rhAlpha(accent, 0.45), 1.4)
+    end
+    dl:AddLine(P(winPos.x + 12, winPos.y + 54), P(winPos.x + winSize.x - 12, winPos.y + 54), rhAlpha(borderCol, 0.55), 1.0)
+    dl:AddLine(P(winPos.x + 12, winPos.y + 92), P(winPos.x + winSize.x - 12, winPos.y + 92), rhAlpha(borderCol, 0.70), 1.0)
+    dl:AddLine(P(winPos.x + 12, winPos.y + winSize.y - 28), P(winPos.x + winSize.x - 12, winPos.y + winSize.y - 28), rhAlpha(borderCol, 0.55), 1.0)
+    dl:AddRect(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), rhLerpColor(borderCol, accent, glass and 0.25 or 0.0), R, 15, 1.0)
+
+    if not homeDashCache or os.clock() - homeDashCacheTime > 15 then
+        refreshHomeDashboard()
+    end
+    if not lbEnabledCacheTime or os.clock() - lbEnabledCacheTime > 15 then
+        lbEnabledCache = getLbEnabled()
+        lbEnabledCacheTime = os.clock()
+    end
+
+    -- ROW 1 LEFT: Brand Mark
+    do
+        local lx, ly = winPos.x + 16, winPos.y + 12
+        if glass then
+            dl:AddRectFilled(P(lx - 2, ly - 2), P(lx + 32, ly + 32), rhAlpha(accent, 0.11), 11)
+        end
+        dl:AddRectFilled(P(lx, ly), P(lx + 30, ly + 30), rhAlpha(accent, 0.20), 9)
+        dl:AddRect(P(lx, ly), P(lx + 30, ly + 30), rhAlpha(accent, 0.65), 9, 15, 1.1)
+        local icSz = imgui.CalcTextSize(fa.ICON_LINE_CHART)
+        dl:AddText(P(lx + 15 - icSz.x / 2, ly + 15 - icSz.y / 2), accent, fa.ICON_LINE_CHART)
+        dl:AddText(P(lx + 40, ly + 2), 0xFFFFFFFF, "ArzFinance")
+        local fW = imgui.CalcTextSize("ArzFinance").x
+        dl:AddText(P(lx + 40 + fW, ly + 2), accent, "Hub")
+        dl:AddText(P(lx + 40, ly + 17), 0xFF7B838E, u8("Финансовая панель"))
+    end
+
+    -- ROW 1 CENTER: Floating Segmented Pill Navigation (6 top-level modules)
+    local activeGrp = AFH_V2.getActiveGroup()
+    do
+        local navItems = AFH_V2.TOP_NAV
+        local itemPadX = 14
+        local itemGap = 4
+        local totalNavW = 8
+        local widths = {}
+        for i, it in ipairs(navItems) do
+            local txt = it.icon .. "  " .. u8(it.label)
+            local w = math.floor(imgui.CalcTextSize(txt).x + itemPadX * 2)
+            widths[i] = w
+            totalNavW = totalNavW + w + (i < #navItems and itemGap or 0)
+        end
+        local navH = 34
+        local navX = winPos.x + math.floor((winSize.x - totalNavW) / 2) + 8
+        local navY = winPos.y + 10
+        -- Outer glass capsule
+        dl:AddRectFilled(P(navX, navY), P(navX + totalNavW, navY + navH), rhLerpColor(bgMain, 0xFF000000, 0.25), 11)
+        dl:AddRect(P(navX, navY), P(navX + totalNavW, navY + navH), rhAlpha(borderCol, 0.70), 11, 15, 1.0)
+
+        -- Compute active pill target X & W for smooth sliding highlight
+        local curX = navX + 4
+        local tgtX, tgtW = curX, widths[1]
+        local itemPos = {}
+        for i, it in ipairs(navItems) do
+            itemPos[i] = { x = curX, w = widths[i] }
+            if it.id == activeGrp then tgtX, tgtW = curX, widths[i] end
+            curX = curX + widths[i] + itemGap
+        end
+        local slX = rhAnim("v2_nav_x", tgtX - winPos.x, 16) + winPos.x
+        local slW = rhAnim("v2_nav_w", tgtW, 16)
+        -- Sliding active highlight pill
+        dl:AddRectFilled(P(slX, navY + 3), P(slX + slW, navY + navH - 3), rhAlpha(accent, 0.20), 8)
+        dl:AddRect(P(slX, navY + 3), P(slX + slW, navY + navH - 3), rhAlpha(accent, 0.72), 8, 15, 1.0)
+        if glass then
+            dl:AddLine(P(slX + 8, navY + 4), P(slX + slW - 8, navY + 4), rhAlpha(0xFFFFFFFF, 0.16), 1.0)
+        end
+
+        for i, it in ipairs(navItems) do
+            local ix, iw = itemPos[i].x, itemPos[i].w
+            local isAct = (it.id == activeGrp)
+            local hov = (mouse.x >= ix and mouse.x <= ix + iw and mouse.y >= navY + 2 and mouse.y <= navY + navH - 2)
+            local ha = rhAnim("v2_top_" .. it.id, (hov and not isAct) and 1 or 0, 14)
+            if ha > 0.02 then
+                dl:AddRectFilled(P(ix, navY + 3), P(ix + iw, navY + navH - 3), rhAlpha(0xFFFFFFFF, 0.05 * ha), 8)
+            end
+            local txt = it.icon .. "  " .. u8(it.label)
+            local tsz = imgui.CalcTextSize(txt)
+            local col = isAct and accent or rhLerpColor(0xFF9EA6B2, 0xFFFFFFFF, ha)
+            dl:AddText(P(ix + (iw - tsz.x) / 2, navY + (navH - tsz.y) / 2), col, txt)
+            imgui.SetCursorScreenPos(P(ix, navY + 2))
+            if imgui.InvisibleButton("##v2_topbtn_" .. it.id, P(iw, navH - 4)) then
+                AFH_V2.switchTab(it.tab)
+            end
+        end
+    end
+
+    -- ROW 1 RIGHT: Compact Action Cluster (HUD, Settings, Profile, Reload, Close)
+    local function topIconBtn(id, cx, cy, icon, colHover, activeOn, tipText, onClick)
+        local r = 14
+        local hov = (mouse.x >= cx - r and mouse.x <= cx + r and mouse.y >= cy - r and mouse.y <= cy + r)
+        local a = rhAnim("v2_act_" .. id, (hov or activeOn) and 1 or 0, 15)
+        dl:AddCircleFilled(P(cx, cy), r, rhLerpColor(0xFF1B1E23, rhAlpha(colHover, 0.24), a), 24)
+        dl:AddCircle(P(cx, cy), r, rhLerpColor(0xFF2C313A, rhAlpha(colHover, 0.80), a), 24, 1.0)
+        local sz = imgui.CalcTextSize(icon)
+        dl:AddText(P(cx - sz.x / 2, cy - sz.y / 2), activeOn and colHover or rhLerpColor(0xFF9AA2AC, 0xFFFFFFFF, a), icon)
+        imgui.SetCursorScreenPos(P(cx - r, cy - r))
+        if imgui.InvisibleButton("##v2_actbtn_" .. id, P(r * 2, r * 2)) then onClick() end
+        if hov and tipText then rhTip(u8(tipText)) end
+        return hov
+    end
+
+    local actY = winPos.y + 27
+    local hudOn = (GT and GT.isHudEnabled and GT.isHudEnabled()) == true
+    topIconBtn("hud", winPos.x + winSize.x - 160, actY, hudOn and fa.ICON_EYE or fa.ICON_EYE_SLASH, accent, hudOn,
+        hudOn and "HUD-оверлей целей: ВКЛ" or "HUD-оверлей целей: ВЫКЛ",
+        function() if GT and GT.toggleHud then GT.toggleHud() end end)
+
+    topIconBtn("cfg", winPos.x + winSize.x - 126, actY, fa.ICON_WRENCH, accent, currentTab == 10,
+        "Настройки оформления и скрипта",
+        function() AFH_V2.switchTab(10) end)
+
+    local profHov = topIconBtn("prof", winPos.x + winSize.x - 92, actY, fa.ICON_USER, accent, profilePopupOpen,
+        "Профиль игрока",
+        function() profilePopupOpen = not profilePopupOpen end)
+    avatarHoveredGlobal = profHov
+    local tgOk = tgConfig.enabled and tgConfig.botToken ~= "" and tgConfig.chatId ~= ""
+    local dotCol = (tgOk or lbEnabledCache) and 0xFF33DD77 or 0xFF6A727C
+    dl:AddCircleFilled(P(winPos.x + winSize.x - 92 + 10, actY + 10), 4, bgHeader, 12)
+    dl:AddCircleFilled(P(winPos.x + winSize.x - 92 + 10, actY + 10), 2.8, dotCol, 12)
+
+    topIconBtn("rld", winPos.x + winSize.x - 58, actY, fa.ICON_REPEAT, accent, false,
+        "Перезагрузить скрипт",
+        function() consumeWindowMessage(true, false); showCursor(false); scr:reload() end)
+
+    topIconBtn("cls", winPos.x + winSize.x - 24, actY, fa.ICON_TIMES, 0xFF4A4AE0, false,
+        "Закрыть меню (ESC)",
+        function() mainWin.v = false; imgui.ShowCursor = false end)
+
+    -- ROW 2: Contextual Sub-Navigation Pills (Left) + Live Telemetry Pill (Right)
+    do
+        local subList = AFH_V2.SUB_NAV[activeGrp] or {}
+        local sx = winPos.x + 16
+        local sy = winPos.y + 60
+        local shSub = 26
+        for idx, sub in ipairs(subList) do
+            local isAct = (sub.tab == currentTab)
+            local lbl = sub.icon .. "  " .. u8(sub.label)
+            local swBtn = math.floor(imgui.CalcTextSize(lbl).x + 22)
+            local hov = (mouse.x >= sx and mouse.x <= sx + swBtn and mouse.y >= sy and mouse.y <= sy + shSub)
+            local a = rhAnim("v2_sub_" .. activeGrp .. "_" .. idx, (hov or isAct) and 1 or 0, 15)
+            local pBg = isAct and rhAlpha(accent, 0.18) or rhAlpha(0xFFFFFFFF, 0.035 * a)
+            local pBrd = isAct and rhAlpha(accent, 0.65) or rhAlpha(borderCol, 0.45 * a)
+            if isAct or a > 0.02 then
+                dl:AddRectFilled(P(sx, sy), P(sx + swBtn, sy + shSub), pBg, 7)
+                dl:AddRect(P(sx, sy), P(sx + swBtn, sy + shSub), pBrd, 7, 15, 1.0)
+            end
+            local tsz = imgui.CalcTextSize(lbl)
+            dl:AddText(P(sx + (swBtn - tsz.x) / 2, sy + (shSub - tsz.y) / 2), isAct and accent or rhLerpColor(0xFF969EA8, 0xFFFFFFFF, a), lbl)
+            imgui.SetCursorScreenPos(P(sx, sy))
+            if imgui.InvisibleButton("##v2_subbtn_" .. activeGrp .. "_" .. idx, P(swBtn, shSub)) then
+                AFH_V2.switchTab(sub.tab, sub.workType, sub.isIncass)
+            end
+            sx = sx + swBtn + 6
+        end
+
+        -- Right: Live Telemetry Capsule (if doesn't collide with sub-nav)
+        local dashTot = (homeDashCache and homeDashCache.total) or 0
+        local dashAz = (homeDashCache and ((homeDashCache.paydayAZ or 0) + (homeDashCache.oilAZ or 0))) or 0
+        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
+        local tickTxt = "+" .. formatNumber(dashTot) .. "$" .. (dashAz > 0 and (" | " .. formatNumber(dashAz) .. " AZ") or "") .. "  •  PD " .. pdStr
+        local tSz = imgui.CalcTextSize(tickTxt)
+        local pillW, pillH = tSz.x + 26, 24
+        local pillX = winPos.x + winSize.x - 16 - pillW
+        local pillY = winPos.y + 61
+        if pillX > sx + 12 then
+            local tHov = (mouse.x >= pillX and mouse.x <= pillX + pillW and mouse.y >= pillY and mouse.y <= pillY + pillH)
+            local ta = rhAnim("v2_ticker", tHov and 1 or 0)
+            dl:AddRectFilled(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(bgMain, rhAlpha(accent, 0.14), ta), 12)
+            dl:AddRect(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(borderCol, rhAlpha(accent, 0.65), ta), 12, 15, 1.0)
+            if AFH_UI and AFH_UI.drawGlowDot then
+                AFH_UI.drawGlowDot(dl, pillX + 11, pillY + pillH / 2, 2.6, accent, 3.0)
+            end
+            dl:AddText(P(pillX + 19, pillY + (pillH - tSz.y) / 2), 0xFFDCE2EA, tickTxt)
+            imgui.SetCursorScreenPos(P(pillX, pillY))
+            if imgui.InvisibleButton("##v2_ticker_btn", P(pillW, pillH)) then
+                AFH_V2.switchTab(25)
+            end
+            if tHov then rhTip(u8("Живая сводка дня и таймер до PayDay — нажмите для графиков")) end
+        end
+    end
+
+    -- CONTENT AREA (Full width!)
+    drawRightPanelContent(winPos, 0, winSize, theme)
+
+    -- BOTTOM TELEMETRY STATUS BAR (28px)
+    do
+        local fy = winPos.y + winSize.y - 28
+        local fcy = fy + 14
+        local _, ppid = sampGetPlayerIdByCharHandle(PLAYER_PED)
+        local nick = (sampGetPlayerNickname and ppid and sampGetPlayerNickname(ppid)) or "Player"
+        local srvName = (getRealServer and getRealServer()) or "Arizona RP"
+        local sessionSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+        local timeStr = string.format("%02d:%02d:%02d", math.floor(sessionSec / 3600), math.floor((sessionSec % 3600) / 60), sessionSec % 60)
+
+        if AFH_UI and AFH_UI.drawGlowDot then
+            AFH_UI.drawGlowDot(dl, winPos.x + 18, fcy, 2.8, 0xFF33DD77, 2.5)
+        end
+        local leftTxt = u8(nick .. "  •  " .. srvName .. "  •  В игре " .. timeStr)
+        local lsz = imgui.CalcTextSize(leftTxt)
+        dl:AddText(P(winPos.x + 28, fcy - lsz.y / 2), 0xFF8C94A0, leftTxt)
+
+        -- Right: Update button or Version + Check Updates button
+        if GT and GT.hasUpdate and GT.hasUpdate() then
+            local ut = fa.ICON_DOWNLOAD .. u8("  Доступно обновление v") .. GT.getUpdateVersion()
+            local uw = imgui.CalcTextSize(ut).x + 22
+            local ux, uy, uh = winPos.x + winSize.x - 14 - uw, fy + 4, 20
+            local uHov = (mouse.x >= ux and mouse.x <= ux + uw and mouse.y >= uy and mouse.y <= uy + uh)
+            local ua = rhAnim("v2_upd_btn", uHov and 1 or 0)
+            dl:AddRectFilled(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.18 + 0.16 * ua), 10)
+            dl:AddRect(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.65 + 0.30 * ua), 10, 15, 1.0)
+            local usz = imgui.CalcTextSize(ut)
+            dl:AddText(P(ux + (uw - usz.x) / 2, uy + (uh - usz.y) / 2), accent, ut)
+            imgui.SetCursorScreenPos(P(ux, uy))
+            if imgui.InvisibleButton("##v2_upd_open", P(uw, uh)) then GT.openUpdatePrompt() end
+        else
+            local chkTxt = fa.ICON_REFRESH .. u8(" Проверить")
+            local cw2 = imgui.CalcTextSize(chkTxt).x + 16
+            local cx2, cy2, ch2 = winPos.x + winSize.x - 14 - cw2, fy + 4, 20
+            local cHov = (mouse.x >= cx2 and mouse.x <= cx2 + cw2 and mouse.y >= cy2 and mouse.y <= cy2 + ch2)
+            local ca = rhAnim("v2_upd_chk", cHov and 1 or 0)
+            dl:AddRectFilled(P(cx2, cy2), P(cx2 + cw2, cy2 + ch2), rhLerpColor(0xFF1A1D22, rhAlpha(accent, 0.22), ca), 10)
+            dl:AddRect(P(cx2, cy2), P(cx2 + cw2, cy2 + ch2), rhLerpColor(0xFF2A2F37, rhAlpha(accent, 0.70), ca), 10, 15, 1.0)
+            local csz = imgui.CalcTextSize(chkTxt)
+            dl:AddText(P(cx2 + (cw2 - csz.x) / 2, cy2 + (ch2 - csz.y) / 2), rhLerpColor(0xFF8E96A0, accent, ca), chkTxt)
+            imgui.SetCursorScreenPos(P(cx2, cy2))
+            if imgui.InvisibleButton("##v2_upd_chkbtn", P(cw2, ch2)) and GT and GT.checkUpdates then
+                GT.checkUpdates(true)
+            end
+            if cHov then rhTip(u8("Проверить наличие обновлений на GitHub")) end
+
+            local verTxt = "ArzFinanceHub v" .. scr.version
+            local vsz = imgui.CalcTextSize(verTxt)
+            dl:AddText(P(cx2 - vsz.x - 12, fcy - vsz.y / 2), 0xFF6B737E, verTxt)
+        end
+    end
+
+    -- Drag window cleanly by empty areas of the top header bar
+    local inDragBar = imgui.IsMouseHoveringRect(winPos, P(winPos.x + winSize.x, winPos.y + 54), false)
+    if (dragStartPos or (inDragBar and not imgui.IsAnyItemHovered())) and imgui.IsMouseDown(0) then
+        if not dragStartPos then
+            dragStartPos = { x = mouse.x - winPos.x, y = mouse.y - winPos.y }
+        end
+        mainWinPos.x = mouse.x - dragStartPos.x
+        mainWinPos.y = mouse.y - dragStartPos.y
+    else
+        dragStartPos = nil
+    end
+
+    if windowAnimAlpha < 1.0 then
+        local maskColor = applyAlpha(bgMain, 1.0 - windowAnimAlpha)
+        dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), maskColor, R)
+    end
+
+    imgui.End()
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(1)
+end
+
+-- Override drawRightPanelContent for full-width Command Deck workspace
+function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
+    local padX = 14
+    local topY = 98
+    local botPad = 34
+    imgui.SetCursorPos(imgui.ImVec2(padX, topY))
+    local childX = winPos.x + padX
+    local childY = winPos.y + topY
+    local childW = winSize.x - padX * 2
+    local childH = winSize.y - topY - botPad
+    local rpFlags = imgui.WindowFlags.NoScrollbar
+    if RI and RI.tableHover then rpFlags = rpFlags + (imgui.WindowFlags.NoScrollWithMouse or 0) end
+    if RI then RI.tableHover = false end
+    imgui.BeginChild("right_panel", imgui.ImVec2(childW, childH), false, rpFlags)
+
+    if useCustomTheme then
+        local style = imgui.GetStyle(); local colors = style.Colors; local clr = imgui.Col
+        colors[clr.Text] = CUSTOM_THEME.contentText; colors[clr.Button] = CUSTOM_THEME.imguiButton
+        colors[clr.ButtonHovered] = CUSTOM_THEME.imguiButtonHovered; colors[clr.ButtonActive] = CUSTOM_THEME.imguiButtonActive
+        colors[clr.Header] = CUSTOM_THEME.collapsingHeader; colors[clr.HeaderHovered] = CUSTOM_THEME.collapsingHeaderHovered
+        colors[clr.HeaderActive] = CUSTOM_THEME.collapsingHeaderActive; colors[clr.Separator] = CUSTOM_THEME.separatorColor
+        colors[clr.CheckMark] = CUSTOM_THEME.checkMark; colors[clr.SliderGrab] = CUSTOM_THEME.sliderGrab
+        colors[clr.SliderGrabActive] = CUSTOM_THEME.sliderGrabActive; colors[clr.FrameBg] = CUSTOM_THEME.frameBg
+        colors[clr.FrameBgHovered] = CUSTOM_THEME.frameBgHovered; colors[clr.FrameBgActive] = CUSTOM_THEME.frameBgActive
+        colors[clr.TitleBgActive] = CUSTOM_THEME.titleBgActive; colors[clr.TitleBgCollapsed] = CUSTOM_THEME.titleBgCollapsed
+        colors[clr.PopupBg] = CUSTOM_THEME.childBg
+    end
+    if rhVc() then
+        local colors = imgui.GetStyle().Colors; local clr = imgui.Col
+        colors[clr.FrameBg] = imgui.ImVec4(0.31, 0.49, 0.71, 1.0)
+        colors[clr.FrameBgHovered] = imgui.ImVec4(0.38, 0.57, 0.80, 1.0)
+        colors[clr.FrameBgActive] = imgui.ImVec4(0.66, 0.44, 0.65, 0.90)
+        colors[clr.CheckMark] = imgui.ImVec4(1.0, 0.56, 0.78, 1.0)
+        colors[clr.SliderGrab] = imgui.ImVec4(1.0, 0.56, 0.78, 1.0)
+        colors[clr.SliderGrabActive] = imgui.ImVec4(1.0, 0.70, 0.85, 1.0)
+        colors[clr.PopupBg] = imgui.ImVec4(0.20, 0.36, 0.56, 0.98)
+        colors[clr.Border] = imgui.ImVec4(0.61, 0.77, 0.93, 0.60)
+        colors[clr.Button] = imgui.ImVec4(0.40, 0.58, 0.82, 0.85)
+        colors[clr.ButtonHovered] = imgui.ImVec4(1.0, 0.56, 0.78, 0.40)
+        colors[clr.ButtonActive] = imgui.ImVec4(1.0, 0.56, 0.78, 0.60)
+        colors[clr.Header] = imgui.ImVec4(0.31, 0.49, 0.71, 0.50)
+        colors[clr.HeaderHovered] = imgui.ImVec4(1.0, 0.56, 0.78, 0.40)
+        colors[clr.HeaderActive] = imgui.ImVec4(1.0, 0.56, 0.78, 0.60)
+        RH_VC_STYLE = true
+    elseif RH_VC_STYLE then
+        RH_VC_STYLE = false
+        pcall(styleWin)
+    end
+
+    lastTabValue = lastTabValue or currentTab
+    tabSwitchTime = tabSwitchTime or os.clock()
+    if currentTab ~= lastTabValue then
+        lastTabValue = currentTab
+        tabSwitchTime = os.clock()
+        if GT and GT.onTabChanged then GT.onTabChanged(currentTab) end
+    end
+    local tabFadeAlpha = settings.smoothWindowEnabled and math.min((os.clock() - tabSwitchTime) / 0.18, 1.0) or 1.0
+    if tabFadeAlpha < 1.0 then
+        local slideOff = math.floor((1 - tabFadeAlpha) * (1 - tabFadeAlpha) * 8)
+        if slideOff > 0 then imgui.Dummy(imgui.ImVec2(1, slideOff)) end
+    end
+    local rightPanelAlpha = math.min(tabFadeAlpha, windowAnimAlpha)
+
+    if currentTab == 1 then drawHomeTab()
+    elseif currentTab == 2 then drawFarmTab()
+    elseif currentTab == 3 then drawMineTab()
+    elseif currentTab == 4 then drawSawmillTab()
+    elseif currentTab == 5 then drawSideIncomeHubTab()
+    elseif currentTab == 6 then drawLeaderboardTab()
+    elseif currentTab == 7 then GT.renderGoalsPage()
+    elseif currentTab == 25 then GT.renderChartsPage()
+    elseif currentTab == 26 then GT.renderStatsPage()
+    elseif currentTab == 27 then GT.renderSourcesPage()
+    elseif currentTab == 28 then GT.renderSettingsPage()
+    elseif currentTab == 8 then drawAchievementsTab()
+    elseif currentTab == 9 then drawBinderTab()
+    elseif currentTab == 10 then drawSettingsTab()
+    elseif currentTab == 11 then drawAboutTab()
+    elseif currentTab == 12 then drawOilTab()
+    elseif currentTab == 13 then drawFuncHubTab()
+    elseif currentTab == 14 then drawAutoAdTab()
+    elseif currentTab == 15 then drawChatFilterTab()
+    elseif currentTab == 16 then drawPaydayTab()
+    elseif currentTab == 17 then drawRentTab()
+    elseif currentTab == 18 then drawShardTab()
+    elseif currentTab == 19 then drawInvestmentTab()
+    elseif currentTab == 20 then drawCryptoTab()
+    elseif currentTab == 24 then drawNftTab()
+    elseif currentTab == 29 then AFH_LAVKA.draw("shop_sell")
+    elseif currentTab == 30 then AFH_LAVKA.draw("buyer_sell")
+    elseif currentTab == 21 then drawTaxiTab()
+    elseif currentTab == 23 then drawIncassTab()
+    elseif currentTab == 22 then drawJobsHubTab()
+    elseif currentTab == 31 then AFH_JOB_BONUSES.draw() end
+
+    if rightPanelAlpha < 1.0 then
+        local maskColor = applyAlpha(AFH_V2.colHex(theme.childBg), 1.0 - rightPanelAlpha)
+        imgui.GetWindowDrawList():AddRectFilled(imgui.ImVec2(childX, childY), imgui.ImVec2(childX + childW, childY + childH), maskColor, 4)
+    end
+    imgui.EndChild()
+end
+
+-- Override drawHomeTab with completely original Asymmetric Bento Dashboard
+function drawHomeTab()
+    local dl = imgui.GetWindowDrawList()
+    local cw = imgui.GetWindowWidth() - 12
+    local mp = imgui.GetMousePos()
+    local P = imgui.ImVec2
+    local bgCol, borderCol, iconCol = homeCardColors()
+    local theme = AFH_V2.getTheme()
+    local accent = AFH_V2.colHex(theme.accent)
+    local glass = AFH_UI and AFH_UI.isGlass()
+
+    if not homeDashCache or os.clock() - homeDashCacheTime > 15 then refreshHomeDashboard() end
+    local dash = homeDashCache or {}
+    if not settings.hiddenHomeTiles then settings.hiddenHomeTiles = {} end
+
+    local accentOf = {
+        payday = 0xFF33DD77, farm = 0xFF1AE591, mine = 0xFF28AAFF, sawmill = 0xFF99D334,
+        oil = 0xFFFA8BA7, taxi = 0xFF15CCFA, incass = 0xFFF8BD38, other = 0xFFB672F4
+    }
+    local labelOf = {
+        payday = "Пейдей", farm = "Ферма", mine = "Шахта", sawmill = "Лесопилка",
+        oil = "Нефть", taxi = "Такси", incass = "Инкассатор", other = "Сторонний"
+    }
+    local valueOf = {
+        payday = dash.payday or 0, farm = dash.farm or 0, mine = dash.mine or 0, sawmill = dash.sawmill or 0,
+        oil = dash.oil or 0, taxi = dash.taxi or 0, incass = dash.incass or 0, other = dash.other or 0
+    }
+    local barOrder = {"payday", "other", "farm", "mine", "sawmill", "oil", "taxi", "incass"}
+    local total = dash.total or 0
+    local totalAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
+
+    -- ROW 1: ASYMMETRIC BENTO HERO (60% Balance & Shares | 40% Active Goals)
+    local r1Pos = imgui.GetCursorScreenPos()
+    local r1H = 170
+    local gap = 12
+    local leftW = math.floor((cw - gap) * 0.59)
+    local rightW = cw - gap - leftW
+
+    -- Left Hero Balance Card
+    do
+        local hx, hy = r1Pos.x, r1Pos.y
+        rhCardBox(dl, hx, hy, leftW, r1H, bgCol, rhLerpColor(borderCol, accent, 0.30), 14)
+        if glass then
+            dl:AddRectFilled(P(hx + 16, hy), P(hx + leftW - 16, hy + 2), rhAlpha(accent, 0.85), 1)
+            dl:AddRectFilled(P(hx + 2, hy + 2), P(hx + leftW - 2, hy + 52), rhAlpha(accent, 0.04), 12, 3)
+        end
+        dl:AddText(P(hx + 20, hy + 14), 0xFF8B93A0, u8("ФИНАНСОВЫЙ ИТОГ ДНЯ"))
+
+        -- Top-right badges: AZ-Coins + PayDay timer
+        local rxBadge = hx + leftW - 18
+        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
+        local pdTxt = "PD " .. pdStr
+        local pdW = imgui.CalcTextSize(pdTxt).x + 18
+        rxBadge = rxBadge - pdW
+        dl:AddRectFilled(P(rxBadge, hy + 11), P(rxBadge + pdW, hy + 31), rhAlpha(0xFF38BDF8, 0.14), 10)
+        dl:AddRect(P(rxBadge, hy + 11), P(rxBadge + pdW, hy + 31), rhAlpha(0xFF38BDF8, 0.45), 10, 15, 1.0)
+        dl:AddText(P(rxBadge + 9, hy + 14), 0xFF38BDF8, pdTxt)
+
+        if totalAZ > 0 then
+            local azTxt = formatNumber(totalAZ) .. " AZ"
+            local azW = imgui.CalcTextSize(azTxt).x + 18
+            rxBadge = rxBadge - azW - 8
+            dl:AddRectFilled(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.16), 10)
+            dl:AddRect(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.55), 10, 15, 1.0)
+            dl:AddText(P(rxBadge + 9, hy + 14), 0xFFF5B82E, azTxt)
+        end
+
+        -- Big Animated Income Counter
+        local animTotal = (AFH_UI and AFH_UI.animNumber) and math.floor(AFH_UI.animNumber("v2_home_tot", total, 8.5) + 0.5) or total
+        local bigStr = "+" .. formatNumber(animTotal) .. "$"
+        if rhBigFont then
+            imgui.PushFont(rhBigFont)
+            imgui.SetCursorScreenPos(P(hx + 20, hy + 38))
+            imgui.TextColored(imgui.ImVec4(0.96, 0.98, 1.0, 1.0), bigStr)
+            imgui.PopFont()
+        else
+            dl:AddText(P(hx + 20, hy + 44), 0xFFFFFFFF, bigStr)
+        end
+
+        local sessionSec = math.max(60, (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time())))
+        local rateHr = math.floor(total / (sessionSec / 3600))
+        dl:AddText(P(hx + 20, hy + 84), accent, u8("Средний темп: ~" .. formatNumber(rateHr) .. "$ / час"))
+
+        -- Segmented Structure Bar
+        local bx0, bx1, by = hx + 20, hx + leftW - 20, hy + 114
+        dl:AddRectFilled(P(bx0, by), P(bx1, by + 9), rhTrack(0xFF1F2228), 4.5)
+        local rankedShares = {}
+        if total > 0 then
+            for _, k in ipairs(barOrder) do
+                if (valueOf[k] or 0) > 0 then
+                    table.insert(rankedShares, { key = k, val = valueOf[k], col = accentOf[k], name = labelOf[k] })
+                end
+            end
+            table.sort(rankedShares, function(a, b) return a.val > b.val end)
+            local sgGap = 2
+            local usable = (bx1 - bx0) - sgGap * math.max(0, #rankedShares - 1)
+            local cx = bx0
+            for _, item in ipairs(rankedShares) do
+                local w = math.max(4, usable * (item.val / total))
+                dl:AddRectFilled(P(cx, by), P(math.min(bx1, cx + w), by + 9), item.col, 4)
+                cx = cx + w + sgGap
+            end
+        end
+
+        -- Top-3 Share Legend below bar
+        local lx = bx0
+        local ly = hy + 136
+        if #rankedShares == 0 then
+            dl:AddText(P(lx, ly), 0xFF6B737E, u8("Заработки за сегодня автоматически отобразятся здесь"))
+        else
+            for i = 1, math.min(3, #rankedShares) do
+                local item = rankedShares[i]
+                local pct = math.floor((item.val / total) * 100 + 0.5)
+                local txt = u8(item.name .. " " .. pct .. "%")
+                dl:AddCircleFilled(P(lx + 4, ly + 7), 3.5, item.col, 12)
+                dl:AddText(P(lx + 13, ly), 0xFFB8C0CC, txt)
+                lx = lx + 13 + imgui.CalcTextSize(txt).x + 18
+            end
+        end
+    end
+
+    -- Right Active Goals Bento Card
+    do
+        local gx, gy = r1Pos.x + leftW + gap, r1Pos.y
+        local hov = (mp.x >= gx and mp.x <= gx + rightW and mp.y >= gy and mp.y <= gy + r1H)
+        local ga = rhAnim("v2_home_goals", hov and 1 or 0)
+        rhCardBox(dl, gx, gy, rightW, r1H, rhLerpColor(bgCol, 0xFFFFFFFF, 0.02 * ga), rhLerpColor(borderCol, accent, 0.45 * ga), 14)
+        dl:AddText(P(gx + 18, gy + 14), 0xFF8B93A0, u8("АКТИВНЫЕ ЦЕЛИ"))
+        local allStr = u8("Открыть  ") .. fa.ICON_ANGLE_RIGHT
+        local asz = imgui.CalcTextSize(allStr)
+        dl:AddText(P(gx + rightW - 18 - asz.x, gy + 14), rhLerpColor(0xFF7B838E, accent, ga), allStr)
+
+        local goalRows = (GT and GT.getHomeGoals) and GT.getHomeGoals(4) or {}
+        if #goalRows == 0 then
+            dl:AddText(P(gx + 18, gy + 66), 0xFF8C94A0, u8("Цели ещё не созданы"))
+            dl:AddText(P(gx + 18, gy + 86), accent, u8("Нажмите, чтобы добавить первую цель"))
+        else
+            for i, r in ipairs(goalRows) do
+                local ry = gy + 44 + (i - 1) * 30
+                local p = r.goal > 0 and math.min(r.cur / r.goal, 1) or 0
+                local animP = (AFH_UI and AFH_UI.animNumber) and AFH_UI.animNumber("v2_hg_" .. i, p * 100, 9.0) / 100 or p
+                local done = r.cur >= r.goal
+                local barCol = done and 0xFF33DD77 or r.col
+                dl:PushClipRect(P(gx + 18, ry - 2), P(gx + rightW - 68, ry + 16), true)
+                dl:AddText(P(gx + 18, ry), 0xFFE2E6EC, r.name)
+                dl:PopClipRect()
+                local vStr = done and u8("100%") or (math.floor(p * 100) .. "%")
+                local vsz = imgui.CalcTextSize(vStr)
+                dl:AddText(P(gx + rightW - 18 - vsz.x, ry), done and 0xFF33DD77 or 0xFF9EA6B2, vStr)
+                AFH_UI.drawGradientBar(dl, gx + 18, ry + 17, rightW - 36, 5, animP, barCol, rhLerpColor(barCol, 0xFFFFFFFF, 0.25), not done and animP > 0.02)
+            end
+        end
+        imgui.SetCursorScreenPos(P(gx, gy))
+        if imgui.InvisibleButton("##v2_home_goals_btn", P(rightW, r1H)) then
+            AFH_V2.switchTab(7)
+        end
+    end
+
+    imgui.SetCursorScreenPos(P(r1Pos.x, r1Pos.y + r1H + gap))
+
+    -- ROW 2: 2x4 VERTICAL FINTECH SOURCE CARDS
+    if settings.homeShowTiles ~= false then
+        local sources = {
+            {key = "payday",  label = u8("Пейдей"),     value = dash.payday or 0,  az = dash.paydayAZ, icon = fa.ICON_MONEY,         tab = 16},
+            {key = "farm",    label = u8("Ферма"),      value = dash.farm or 0,    icon = fa.ICON_LEAF,          tab = 2,  workType = WORK_TYPES.FARM},
+            {key = "mine",    label = u8("Шахта"),      value = dash.mine or 0,    icon = fa.ICON_GAVEL,         tab = 3,  workType = WORK_TYPES.MINE},
+            {key = "sawmill", label = u8("Лесопилка"),  value = dash.sawmill or 0, icon = fa.ICON_TREE,          tab = 4,  workType = WORK_TYPES.SAWMILL},
+            {key = "oil",     label = u8("Нефтевышка"), value = dash.oil or 0,     az = dash.oilAZ, icon = fa.ICON_FIRE,          tab = 12},
+            {key = "taxi",    label = u8("Такси"),      value = dash.taxi or 0,    icon = fa.ICON_TAXI,          tab = 21},
+            {key = "incass",  label = u8("Инкассатор"), value = dash.incass or 0,  icon = fa.ICON_MONEY,         tab = 23, isIncass = true},
+            {key = "other",   label = u8("Сторонний"),  value = dash.other or 0,   icon = fa.ICON_SHOPPING_CART, tab = 5},
+        }
+        local vis = {}
+        for _, t in ipairs(sources) do
+            if not settings.hiddenHomeTiles[t.key] then table.insert(vis, t) end
+        end
+        local cols, tGap, tileH = 4, 10, 74
+        local tileW = (cw - tGap * (cols - 1)) / cols
+        local rows = math.ceil(#vis / cols)
+        local gp = imgui.GetCursorScreenPos()
+        for i, tile in ipairs(vis) do
+            local col = (i - 1) % cols
+            local row = math.floor((i - 1) / cols)
+            local tx = gp.x + col * (tileW + tGap)
+            local ty = gp.y + row * (tileH + tGap)
+            local hov = (mp.x >= tx and mp.x <= tx + tileW and mp.y >= ty and mp.y <= ty + tileH)
+            local ha = rhAnim("v2_tile_" .. tile.key, hov and 1 or 0, 15)
+            local tAcc = useCustomTheme and iconCol or accentOf[tile.key]
+            local bgT = rhLerpColor(bgCol, 0xFFFFFFFF, 0.035 * ha)
+            rhCardBox(dl, tx, ty - ha * 1.5, tileW, tileH, bgT, rhLerpColor(borderCol, tAcc, 0.60 * ha), 12)
+            -- Square rounded icon chip top-left
+            local iy = ty - ha * 1.5 + 10
+            dl:AddRectFilled(P(tx + 12, iy), P(tx + 38, iy + 26), rhAlpha(tAcc, 0.16 + 0.10 * ha), 7)
+            dl:AddRect(P(tx + 12, iy), P(tx + 38, iy + 26), rhAlpha(tAcc, 0.45 + 0.40 * ha), 7, 15, 1.0)
+            local isz = imgui.CalcTextSize(tile.icon)
+            dl:AddText(P(tx + 25 - isz.x / 2, iy + 13 - isz.y / 2), tAcc, tile.icon)
+            -- Label next to icon
+            dl:PushClipRect(P(tx + 44, iy), P(tx + tileW - 44, iy + 26), true)
+            dl:AddText(P(tx + 46, iy + 6), 0xFF9EA6B2, tile.label)
+            dl:PopClipRect()
+            -- Share % top-right
+            local share = total > 0 and (tile.value / total) or 0
+            local sTxt = math.floor(share * 100 + 0.5) .. "%"
+            local ssz = imgui.CalcTextSize(sTxt)
+            dl:AddText(P(tx + tileW - 12 - ssz.x, iy + 6), rhLerpColor(0xFF68707A, tAcc, 0.45 + 0.55 * ha), sTxt)
+            -- Value bottom-left
+            local vTxt = formatNumber(tile.value) .. "$" .. ((tile.az and tile.az > 0) and (" | " .. formatNumber(tile.az) .. " AZ") or "")
+            dl:PushClipRect(P(tx + 12, iy + 30), P(tx + tileW - 12, ty + tileH - 6), true)
+            dl:AddText(P(tx + 12, iy + 34), 0xFFFFFFFF, vTxt)
+            dl:PopClipRect()
+            -- Bottom accent edge progress strip
+            local barW = tileW - 24
+            local by = ty - ha * 1.5 + tileH - 5
+            dl:AddRectFilled(P(tx + 12, by), P(tx + 12 + barW, by + 2.5), rhTrack(0xFF20242A), 1)
+            if share > 0 then
+                dl:AddRectFilled(P(tx + 12, by), P(tx + 12 + math.max(5, barW * share), by + 2.5), tAcc, 1)
+            end
+            imgui.SetCursorScreenPos(P(tx, ty))
+            if imgui.InvisibleButton("##v2_tbtn_" .. tile.key, P(tileW, tileH)) then
+                AFH_V2.switchTab(tile.tab, tile.workType, tile.isIncass)
+            end
+            if hov and imgui.IsMouseClicked(1) then imgui.OpenPopup("##v2_tctx_" .. tile.key) end
+            if imgui.BeginPopup("##v2_tctx_" .. tile.key) then
+                if imgui.Button(fa.ICON_TIMES .. u8("  Скрыть с обзора"), P(170, 26)) then
+                    settings.hiddenHomeTiles[tile.key] = true; saveConfig(); imgui.CloseCurrentPopup()
+                end
+                imgui.EndPopup()
+            end
+        end
+        imgui.SetCursorScreenPos(P(gp.x, gp.y + rows * tileH + math.max(0, rows - 1) * tGap + gap))
+    end
+
+    -- ROW 3: QUICK LAUNCH WORK (46%) + LIVE RECENT FEED (54%)
+    local r3Pos = imgui.GetCursorScreenPos()
+    local r3H = 140
+    local wLeft = math.floor((cw - gap) * 0.45)
+    local wRight = cw - gap - wLeft
+
+    -- Left: Work Status + 4 Quick Launch Buttons
+    do
+        local wx, wy = r3Pos.x, r3Pos.y
+        rhCardBox(dl, wx, wy, wLeft, r3H, bgCol, borderCol, 14)
+        dl:AddText(P(wx + 18, wy + 13), 0xFF8B93A0, u8("РЕЖИМ РАБОТЫ И БЫСТРЫЙ СТАРТ"))
+        local activeWorkName = (config and currentWork) and config.name or "Работа не выбрана"
+        dl:AddText(P(wx + 18, wy + 36), 0xFFFFFFFF, u8(activeWorkName))
+        if config and currentWork then
+            dl:AddText(P(wx + 18, wy + 55), accent, u8("За сессию: +" .. formatNumber(sessionTotal) .. "$"))
+        else
+            dl:AddText(P(wx + 18, wy + 55), 0xFF6B737E, u8("Выберите направление одним кликом ниже"))
+        end
+
+        local quick = {
+            { lbl = "Ферма",  ic = fa.ICON_LEAF,          tab = 2,  wt = WORK_TYPES.FARM, col = 0xFF1AE591 },
+            { lbl = "Шахта",  ic = fa.ICON_GAVEL,         tab = 3,  wt = WORK_TYPES.MINE, col = 0xFF28AAFF },
+            { lbl = "Такси",  ic = fa.ICON_TAXI,          tab = 21, col = 0xFF15CCFA },
+            { lbl = "Лавка",  ic = fa.ICON_SHOPPING_CART, tab = 29, col = 0xFFF8BD38 },
+        }
+        local qGap = 8
+        local qW = (wLeft - 36 - qGap * 3) / 4
+        local qY = wy + r3H - 44
+        for idx, q in ipairs(quick) do
+            local qx = wx + 18 + (idx - 1) * (qW + qGap)
+            local qHov = (mp.x >= qx and mp.x <= qx + qW and mp.y >= qY and mp.y <= qY + 30)
+            local qa = rhAnim("v2_q_" .. idx, qHov and 1 or 0)
+            dl:AddRectFilled(P(qx, qY), P(qx + qW, qY + 30), rhLerpColor(0xFF181B20, rhAlpha(q.col, 0.22), qa), 8)
+            dl:AddRect(P(qx, qY), P(qx + qW, qY + 30), rhLerpColor(0xFF2B3038, rhAlpha(q.col, 0.78), qa), 8, 15, 1.0)
+            local qt = q.ic .. " " .. u8(q.lbl)
+            local qsz = imgui.CalcTextSize(qt)
+            dl:AddText(P(qx + (qW - qsz.x) / 2, qY + (30 - qsz.y) / 2), rhLerpColor(0xFFC2C8D0, q.col, qa), qt)
+            imgui.SetCursorScreenPos(P(qx, qY))
+            if imgui.InvisibleButton("##v2_qbtn_" .. idx, P(qW, 30)) then
+                AFH_V2.switchTab(q.tab, q.wt)
+            end
+        end
+    end
+
+    -- Right: Live Recent Operations Feed
+    do
+        local fx, fy = r3Pos.x + wLeft + gap, r3Pos.y
+        rhCardBox(dl, fx, fy, wRight, r3H, bgCol, borderCol, 14)
+        dl:AddText(P(fx + 18, fy + 13), 0xFF8B93A0, u8("ПОСЛЕДНИЕ НАЧИСЛЕНИЯ"))
+        local stStr = u8("Статистика  ") .. fa.ICON_ANGLE_RIGHT
+        local stSz = imgui.CalcTextSize(stStr)
+        local stHov = (mp.x >= fx + wRight - 22 - stSz.x and mp.x <= fx + wRight - 10 and mp.y >= fy + 8 and mp.y <= fy + 30)
+        dl:AddText(P(fx + wRight - 18 - stSz.x, fy + 13), stHov and accent or 0xFF7B838E, stStr)
+        imgui.SetCursorScreenPos(P(fx + wRight - 22 - stSz.x, fy + 8))
+        if imgui.InvisibleButton("##v2_feed_all", P(stSz.x + 12, 22)) then AFH_V2.switchTab(26) end
+
+        local evs = (GT and GT.getRecentEvents) and GT.getRecentEvents(4) or {}
+        if #evs == 0 then
+            dl:AddText(P(fx + 18, fy + 60), 0xFF6B737E, u8("Новые доходы, PayDay и продажи появятся здесь в реальном времени"))
+        else
+            for i, ev in ipairs(evs) do
+                local ey = fy + 38 + (i - 1) * 24
+                if i % 2 == 1 then
+                    dl:AddRectFilled(P(fx + 12, ey - 2), P(fx + wRight - 12, ey + 19), 0x0AFFFFFF, 5)
+                end
+                dl:AddText(P(fx + 18, ey + 1), 0xFF6F7782, ev.time)
+                dl:PushClipRect(P(fx + 86, ey - 2), P(fx + wRight - 125, ey + 19), true)
+                dl:AddText(P(fx + 88, ey + 1), 0xFFDCE2EA, u8(ev.source))
+                dl:PopClipRect()
+                local amtStr = "+" .. formatNumber(ev.amount) .. (ev.isAZ and " AZ" or "$")
+                local asz = imgui.CalcTextSize(amtStr)
+                dl:AddText(P(fx + wRight - 18 - asz.x, ey + 1), ev.isAZ and 0xFFF5B82E or 0xFF33DD77, amtStr)
+            end
+        end
+    end
+
+    imgui.SetCursorScreenPos(P(r3Pos.x, r3Pos.y + r3H + 10))
+    if settings.homeShowHotkey ~= false then
+        local hkx, hky = imgui.GetCursorScreenPos().x, imgui.GetCursorScreenPos().y
+        local fh = drawHomeHotkeyBar(dl, hkx, hky, cw, bgCol, borderCol, iconCol)
+        imgui.SetCursorScreenPos(P(hkx, hky + fh + 6))
+    end
+    local hasHidden = false
+    for _, v in pairs(settings.hiddenHomeTiles or {}) do if v then hasHidden = true; break end end
+    if hasHidden and settings.homeShowTiles ~= false then
+        local rTxt = fa.ICON_REFRESH .. u8("  Показать скрытые плитки")
+        local rW = imgui.CalcTextSize(rTxt).x
+        local rp = imgui.GetCursorScreenPos()
+        local rHov = (mp.x >= rp.x and mp.x <= rp.x + rW and mp.y >= rp.y and mp.y <= rp.y + 18)
+        dl:AddText(rp, rHov and accent or 0xFF7B838E, rTxt)
+        imgui.SetCursorScreenPos(rp)
+        if imgui.InvisibleButton("##v2_restore_tiles", P(rW, 18)) then
+            settings.hiddenHomeTiles = {}; saveConfig()
+        end
+    end
+    imgui.Dummy(P(cw, 8))
+end
+
+-- Override drawHubTiles with Modern 3-Column Bento Cards (no ResHelper concentric circles!)
+function drawHubTiles(idPrefix, cards)
+    local dl = imgui.GetWindowDrawList()
+    local listW = imgui.GetWindowWidth() - 14
+    local gap = 12
+    local cols = (listW >= 820) and 3 or 2
+    local tileW = (listW - gap * (cols - 1)) / cols
+    local tileH = 112
+    local P = imgui.ImVec2
+    local bgBase, brdBase = homeCardColors()
+    imgui.Dummy(P(1, 2))
+    local pos = imgui.GetCursorScreenPos()
+
+    for i, card in ipairs(cards) do
+        local col = (i - 1) % cols
+        local row = math.floor((i - 1) / cols)
+        local tx = pos.x + col * (tileW + gap)
+        local ty = pos.y + row * (tileH + gap)
+        imgui.SetCursorScreenPos(P(tx, ty))
+        local clicked = imgui.InvisibleButton("##v2_hub_" .. idPrefix .. "_" .. i, P(tileW, tileH))
+        local hovered = imgui.IsItemHovered()
+        local a = rhAnim("v2_hub_" .. idPrefix .. "_" .. i, hovered and 1 or 0, 15)
+        local acc = useCustomTheme and imVec4ToHex(CUSTOM_THEME.cardIcon) or card.accent
+        local lift = -2.0 * a
+        local y0 = ty + lift
+        rhCardBox(dl, tx, y0, tileW, tileH, rhLerpColor(bgBase, 0xFFFFFFFF, 0.035 * a), rhLerpColor(brdBase, acc, 0.65 * a), 13)
+        -- Top accent bar
+        dl:AddRectFilled(P(tx + 16, y0), P(tx + tileW - 16, y0 + 2.2), rhAlpha(acc, 0.35 + 0.60 * a), 1)
+        -- Square rounded icon chip
+        dl:AddRectFilled(P(tx + 16, y0 + 16), P(tx + 52, y0 + 52), rhAlpha(acc, 0.16 + 0.12 * a), 10)
+        dl:AddRect(P(tx + 16, y0 + 16), P(tx + 52, y0 + 52), rhAlpha(acc, 0.45 + 0.45 * a), 10, 15, 1.0)
+        local isz = imgui.CalcTextSize(card.icon)
+        dl:AddText(P(tx + 34 - isz.x / 2, y0 + 34 - isz.y / 2), acc, card.icon)
+        -- Title & Description
+        dl:PushClipRect(P(tx + 62, y0 + 12), P(tx + tileW - 14, y0 + 78), true)
+        dl:AddText(P(tx + 64, y0 + 16), 0xFFFFFFFF, card.title)
+        dl:AddText(P(tx + 64, y0 + 38), rhLerpColor(0xFF8C94A0, 0xFFC2C8D0, a), card.desc)
+        dl:PopClipRect()
+        -- Bottom action pill
+        local actTxt = u8("Открыть  ") .. fa.ICON_ANGLE_RIGHT
+        local asz = imgui.CalcTextSize(actTxt)
+        local pw, ph = asz.x + 18, 22
+        local px, py = tx + tileW - pw - 14, y0 + tileH - ph - 12
+        dl:AddRectFilled(P(px, py), P(px + pw, py + ph), rhLerpColor(0xFF191C22, rhAlpha(acc, 0.24), a), 11)
+        dl:AddRect(P(px, py), P(px + pw, py + ph), rhLerpColor(0xFF2B3038, rhAlpha(acc, 0.78), a), 11, 15, 1.0)
+        dl:AddText(P(px + 9 + a * 2, py + (ph - asz.y) / 2), rhLerpColor(0xFF9EA6B2, acc, a), actTxt)
+
+        if clicked then
+            AFH_V2.switchTab(card.tab, card.workType, card.isIncass)
+        end
+    end
+    local rows = math.ceil(#cards / cols)
+    imgui.SetCursorScreenPos(P(pos.x, pos.y + rows * tileH + math.max(0, rows - 1) * gap + 8))
+    imgui.Dummy(P(listW, 4))
+end
+
+-- Override drawProfileCard: Top-Right Dropdown Glass Card (no longer floating outside right edge!)
+function drawProfileCard()
+    if not profilePopupOpen then return end
+    if not headerWinPos or not headerWinSize then return end
+    local P = imgui.ImVec2
+    local theme = AFH_V2.getTheme()
+    local accent = AFH_V2.colHex(theme.accent)
+    local bgCard = AFH_V2.colHex(theme.leftPanelBg)
+    local brdCard = AFH_V2.colHex(theme.borderColor)
+    local cardW, cardH = 304, 296
+    local sw, sh = getScreenResolution()
+    local cardX = math.min(sw - cardW - 10, math.max(10, headerWinPos.x + headerWinSize.x - cardW - 14))
+    local cardY = math.min(sh - cardH - 10, headerWinPos.y + 52)
+
+    imgui.SetNextWindowPos(P(cardX, cardY), imgui.Cond.Always)
+    imgui.SetNextWindowSize(P(cardW, cardH), imgui.Cond.Always)
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
+    imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14)
+    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    imgui.Begin("##v2_profile_drop", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+
+    local wp = imgui.GetWindowPos()
+    local dl = imgui.GetWindowDrawList()
+    local mp = imgui.GetMousePos()
+    if imgui.IsMouseClicked(0) and not avatarHoveredGlobal
+        and not imgui.IsMouseHoveringRect(wp, P(wp.x + cardW, wp.y + cardH), false) then
+        profilePopupOpen = false
+    end
+
+    rhCardBox(dl, wp.x, wp.y, cardW, cardH, rhAlpha(bgCard, 0.98), rhLerpColor(brdCard, accent, 0.45), 14)
+    -- Accent banner strip at top
+    dl:AddRectFilled(P(wp.x + 1, wp.y + 1), P(wp.x + cardW - 1, wp.y + 72), rhAlpha(accent, 0.12), 13, 3)
+    dl:AddLine(P(wp.x + 14, wp.y + 72), P(wp.x + cardW - 14, wp.y + 72), rhAlpha(brdCard, 0.60), 1.0)
+
+    local _, ppid = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    local nick = (sampGetPlayerNickname and ppid and sampGetPlayerNickname(ppid)) or "Player"
+    local srv = (getRealServer and getRealServer()) or "Arizona RP"
+    local dash = homeDashCache or {}
+    local totalAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
+    local gTot, gDone = (GT and GT.getGoalsSummary) and GT.getGoalsSummary() or 0, 0
+
+    -- Avatar
+    local av = P(wp.x + 38, wp.y + 37)
+    dl:AddCircleFilled(av, 21, rhAlpha(accent, 0.22), 28)
+    dl:AddCircle(av, 21, rhAlpha(accent, 0.80), 28, 1.4)
+    local usz = imgui.CalcTextSize(fa.ICON_USER)
+    dl:AddText(P(av.x - usz.x / 2, av.y - usz.y / 2), accent, fa.ICON_USER)
+    if AFH_UI and AFH_UI.drawGlowDot then AFH_UI.drawGlowDot(dl, av.x + 15, av.y + 15, 3.5, 0xFF33DD77, 2.5) end
+
+    dl:PushClipRect(P(wp.x + 68, wp.y + 12), P(wp.x + cardW - 14, wp.y + 66), true)
+    dl:AddText(P(wp.x + 68, wp.y + 18), 0xFFFFFFFF, u8(nick))
+    local sIcon = getServerIcon and getServerIcon(srv)
+    local sx = wp.x + 68
+    if sIcon then
+        dl:AddImage(sIcon, P(sx, wp.y + 40), P(sx + 15, wp.y + 55))
+        sx = sx + 20
+    end
+    dl:AddText(P(sx, wp.y + 40), 0xFF9EA6B2, u8(srv))
+    dl:PopClipRect()
+
+    -- Two KPI mini-cards
+    local kw = (cardW - 40) / 2
+    local ky = wp.y + 84
+    dl:AddRectFilled(P(wp.x + 16, ky), P(wp.x + 16 + kw, ky + 56), 0x12FFFFFF, 10)
+    dl:AddText(P(wp.x + 26, ky + 9), 0xFF8B93A0, u8("За сегодня"))
+    dl:AddText(P(wp.x + 26, ky + 30), 0xFF33DD77, "+" .. formatNumber(dash.total or 0) .. "$")
+
+    local kx2 = wp.x + 24 + kw
+    dl:AddRectFilled(P(kx2, ky), P(kx2 + kw, ky + 56), 0x12FFFFFF, 10)
+    dl:AddText(P(kx2 + 10, ky + 9), 0xFF8B93A0, u8("AZ-Coins"))
+    dl:AddText(P(kx2 + 10, ky + 30), 0xFFF5B82E, "+" .. formatNumber(totalAZ) .. " AZ")
+
+    -- Session & Goals pills
+    local sessionSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+    local timeStr = string.format("%02d:%02d:%02d", math.floor(sessionSec / 3600), math.floor((sessionSec % 3600) / 60), sessionSec % 60)
+    local iy = ky + 68
+    dl:AddRectFilled(P(wp.x + 16, iy), P(wp.x + cardW - 16, iy + 30), 0x0EFFFFFF, 8)
+    dl:AddText(P(wp.x + 26, iy + 8), 0xFF9EA6B2, u8("В игре: " .. timeStr))
+    local gStr = u8("Цели: " .. gDone .. "/" .. gTot)
+    local gsz = imgui.CalcTextSize(gStr)
+    dl:AddText(P(wp.x + cardW - 26 - gsz.x, iy + 8), accent, gStr)
+
+    local tgOk = tgConfig.enabled and tgConfig.botToken ~= "" and tgConfig.chatId ~= ""
+    local ty2 = iy + 38
+    dl:AddRectFilled(P(wp.x + 16, ty2), P(wp.x + cardW - 16, ty2 + 28), 0x0EFFFFFF, 8)
+    dl:AddText(P(wp.x + 26, ty2 + 7), 0xFF9EA6B2, u8("Telegram-уведомления"))
+    local tgTxt = u8(tgOk and "Активно" or "Выкл")
+    local tsz = imgui.CalcTextSize(tgTxt)
+    dl:AddText(P(wp.x + cardW - 26 - tsz.x, ty2 + 7), tgOk and 0xFF33DD77 or 0xFF707882, tgTxt)
+
+    -- 3 Bottom Quick Action Buttons
+    local by = wp.y + cardH - 44
+    local bw = (cardW - 44) / 3
+    local acts = {
+        { lbl = "Цели",       tab = 7  },
+        { lbl = "Статистика", tab = 26 },
+        { lbl = "Настройки",  tab = 10 },
+    }
+    for i, act in ipairs(acts) do
+        local bx = wp.x + 16 + (i - 1) * (bw + 6)
+        local hov = (mp.x >= bx and mp.x <= bx + bw and mp.y >= by and mp.y <= by + 30)
+        local ha = rhAnim("v2_pf_" .. i, hov and 1 or 0)
+        dl:AddRectFilled(P(bx, by), P(bx + bw, by + 30), rhLerpColor(0xFF1A1D23, rhAlpha(accent, 0.25), ha), 8)
+        dl:AddRect(P(bx, by), P(bx + bw, by + 30), rhLerpColor(0xFF2D333B, rhAlpha(accent, 0.80), ha), 8, 15, 1.0)
+        local t = u8(act.lbl)
+        local sz = imgui.CalcTextSize(t)
+        dl:AddText(P(bx + (bw - sz.x) / 2, by + (30 - sz.y) / 2), rhLerpColor(0xFFD0D6DE, accent, ha), t)
+        imgui.SetCursorScreenPos(P(bx, by))
+        if imgui.InvisibleButton("##v2_pfbtn_" .. i, P(bw, 30)) then
+            AFH_V2.switchTab(act.tab)
+            profilePopupOpen = false
+        end
+    end
+
+    imgui.End()
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+end
+
+-- Override drawAboutTab with original 2-column Showcase
+function drawAboutTab()
+    local dl = imgui.GetWindowDrawList()
+    local w = imgui.GetWindowWidth() - 14
+    local mp = imgui.GetMousePos()
+    local P = imgui.ImVec2
+    local bg, brd = homeCardColors()
+    local theme = AFH_V2.getTheme()
+    local accent = AFH_V2.colHex(theme.accent)
+
+    local sp = imgui.GetCursorScreenPos()
+    local x, y = sp.x, sp.y + 4
+
+    -- Hero Banner with Brand + Developer + Telegram & FunPay action buttons
+    local heroH = 144
+    rhCardBox(dl, x, y, w, heroH, bg, rhLerpColor(brd, accent, 0.35), 14)
+    dl:AddRectFilled(P(x + 2, y + 2), P(x + w - 2, y + 66), rhAlpha(accent, 0.06), 12, 3)
+    dl:AddRectFilled(P(x + 20, y), P(x + w - 20, y + 2.5), rhAlpha(accent, 0.85), 1)
+
+    dl:AddRectFilled(P(x + 22, y + 22), P(x + 74, y + 74), rhAlpha(accent, 0.18), 14)
+    dl:AddRect(P(x + 22, y + 22), P(x + 74, y + 74), rhAlpha(accent, 0.65), 14, 15, 1.2)
+    local isz = imgui.CalcTextSize(fa.ICON_LINE_CHART)
+    dl:AddText(P(x + 48 - isz.x / 2, y + 48 - isz.y / 2), accent, fa.ICON_LINE_CHART)
+
+    dl:AddText(P(x + 90, y + 22), 0xFFFFFFFF, "ArzFinanceHub")
+    dl:AddText(P(x + 90, y + 44), 0xFF9EA6B2, u8("Единая финансовая экосистема для Arizona RP: цели, аналитика, работы и доходы"))
+    rhPill(dl, x + 90, y + 70, "v" .. scr.version .. " Command Deck", accent)
+
+    -- Developer row inside hero bottom
+    dl:AddLine(P(x + 20, y + 102), P(x + w - 20, y + 102), rhAlpha(brd, 0.55), 1.0)
+    dl:AddText(P(x + 22, y + 114), 0xFF8B93A0, u8("Разработчик:"))
+    dl:AddText(P(x + 112, y + 114), 0xFFFFFFFF, "Alexsander_Bogatov")
+    local srv = "Show-Low"
+    local sIcon = getServerIcon and getServerIcon(srv)
+    local bx = x + 112 + imgui.CalcTextSize("Alexsander_Bogatov").x + 12
+    local bw = 18 + (sIcon and 20 or 0) + imgui.CalcTextSize(srv).x
+    dl:AddRectFilled(P(bx, y + 111), P(bx + bw, y + 131), 0xFF1F2329, 6)
+    local ix = bx + 8
+    if sIcon then dl:AddImage(sIcon, P(ix, y + 113), P(ix + 16, y + 129)); ix = ix + 20 end
+    dl:AddText(P(ix, y + 114), 0xFFB8C0CC, srv)
+
+    -- Telegram & FunPay Buttons on Hero Right
+    local links = {
+        { id = "tg", lbl = fa.ICON_PAPER_PLANE .. "  Telegram", url = "https://t.me/alexsandrov2007", col = 0xFFEEAB2A, tip = "Связаться в Telegram (@alexsandrov2007)" },
+        { id = "fp", lbl = fa.ICON_SHOPPING_CART .. "  FunPay",  url = "https://funpay.com/users/5986058/", col = 0xFF55C1FF, tip = "Открыть профиль на FunPay" },
+    }
+    local lx = x + w - 20
+    for i = #links, 1, -1 do
+        local lk = links[i]
+        local lw = imgui.CalcTextSize(lk.lbl).x + 28
+        lx = lx - lw
+        local ly = y + 109
+        local hov = (mp.x >= lx and mp.x <= lx + lw and mp.y >= ly and mp.y <= ly + 26)
+        local ha = rhAnim("v2_ab_" .. lk.id, hov and 1 or 0)
+        dl:AddRectFilled(P(lx, ly), P(lx + lw, ly + 26), rhLerpColor(rhAlpha(lk.col, 0.14), rhAlpha(lk.col, 0.30), ha), 8)
+        dl:AddRect(P(lx, ly), P(lx + lw, ly + 26), rhAlpha(lk.col, 0.55 + 0.40 * ha), 8, 15, 1.0)
+        local tsz = imgui.CalcTextSize(lk.lbl)
+        dl:AddText(P(lx + (lw - tsz.x) / 2, ly + (26 - tsz.y) / 2), lk.col, lk.lbl)
+        imgui.SetCursorScreenPos(P(lx, ly))
+        if imgui.InvisibleButton("##v2_abbtn_" .. lk.id, P(lw, 26)) then
+            if ABOUT and ABOUT.url then ABOUT.url(lk.url) else setClipboardText(lk.url) end
+        end
+        if hov then rhTip(u8(lk.tip)) end
+        lx = lx - 10
+    end
+
+    -- 3x2 Modules Grid
+    local my = y + heroH + 18
+    dl:AddText(P(x + 4, my), 0xFF8B93A0, u8("КЛЮЧЕВЫЕ МОДУЛИ ПЛАТФОРМЫ"))
+    my = my + 24
+    local mods = {
+        { ic = fa.ICON_BULLSEYE,      col = 0xFF1AE591, t = "Трекер Целей",       d = "Цели на день/неделю/месяц, AZ, HUD-оверлей и личные счета", tab = 7  },
+        { ic = fa.ICON_BRIEFCASE,     col = 0xFF28AAFF, t = "Все Работы",         d = "Ферма, Шахта, Лесопилка, Нефть, Такси, Инкассатор + оверлеи", tab = 22 },
+        { ic = fa.ICON_SHOPPING_CART, col = 0xFFF8BD38, t = "Сторонний доход",    d = "Пейдеи, Аренда, Осколки, Кейсы, Крипта, NFT, Лавка и Скуп",  tab = 5  },
+        { ic = fa.ICON_BAR_CHART,     col = 0xFFFA8BA7, t = "Графики и Аналитика",d = "Кольца прогресса, доли доходов, 7-дневная динамика",          tab = 25 },
+        { ic = fa.ICON_LINE_CHART,    col = 0xFF15CCFA, t = "Детальная Статистика",d = "Фильтрация по источникам, периодам и история операций",      tab = 26 },
+        { ic = fa.ICON_COG,           col = 0xFFB672F4, t = "Инструменты и Темы", d = "Биндер, Автопиар, Фильтр чата, 10 тем, Telegram и GitHub",    tab = 13 },
+    }
+    local cols, gap, mh = 3, 12, 92
+    local mw = (w - gap * (cols - 1)) / cols
+    for i, m in ipairs(mods) do
+        local c = (i - 1) % cols
+        local r = math.floor((i - 1) / cols)
+        local mx = x + c * (mw + gap)
+        local mcy = my + r * (mh + gap)
+        local hov = (mp.x >= mx and mp.x <= mx + mw and mp.y >= mcy and mp.y <= mcy + mh)
+        local ha = rhAnim("v2_mod_" .. i, hov and 1 or 0)
+        rhCardBox(dl, mx, mcy - ha * 1.5, mw, mh, rhLerpColor(bg, 0xFFFFFFFF, 0.03 * ha), rhLerpColor(brd, m.col, 0.60 * ha), 12)
+        dl:AddRectFilled(P(mx + 14, mcy - ha * 1.5 + 14), P(mx + 44, mcy - ha * 1.5 + 44), rhAlpha(m.col, 0.16 + 0.10 * ha), 8)
+        dl:AddRect(P(mx + 14, mcy - ha * 1.5 + 14), P(mx + 44, mcy - ha * 1.5 + 44), rhAlpha(m.col, 0.50 + 0.40 * ha), 8, 15, 1.0)
+        local msz = imgui.CalcTextSize(m.ic)
+        dl:AddText(P(mx + 29 - msz.x / 2, mcy - ha * 1.5 + 29 - msz.y / 2), m.col, m.ic)
+        dl:PushClipRect(P(mx + 54, mcy + 10), P(mx + mw - 12, mcy + mh - 10), true)
+        dl:AddText(P(mx + 54, mcy - ha * 1.5 + 16), 0xFFFFFFFF, u8(m.t))
+        local wrapped = rhWrapLines and rhWrapLines(u8(m.d), mw - 68) or {u8(m.d)}
+        for li = 1, math.min(2, #wrapped) do
+            dl:AddText(P(mx + 54, mcy - ha * 1.5 + 38 + (li - 1) * 16), 0xFF8C94A0, wrapped[li])
+        end
+        dl:PopClipRect()
+        imgui.SetCursorScreenPos(P(mx, mcy))
+        if imgui.InvisibleButton("##v2_modbtn_" .. i, P(mw, mh)) then AFH_V2.switchTab(m.tab) end
+    end
+    imgui.SetCursorScreenPos(P(x, my + 2 * mh + gap + 12))
+    imgui.Dummy(P(w, 6))
+end
+
+
+-- ============================================================================
+-- MODULE: БОИУСЫ К РАБОТАМ (18 работ + интерактивный калькулятор с wiki.arz-mcr.ru)
+-- ============================================================================
+AFH_JOB_BONUSES = AFH_JOB_BONUSES or {}
+AFH_JOB_BONUSES.DATA = {
+    {id="17",name="Доставка бочек с наземных нефтевышек",cat="job",sal=18500000,maxB=45,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+28 %",mn=28,mx=28,k="item"},{n="Аппа",d="",v="+4 %",mn=4,mx=4,k="item"},{n="ТВ Робот",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Усилитель Дирижабля Tier 1",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+1 %",mn=1,mx=1,k="item"},{n="Усилитель Дирижабля Tier 2",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+5 %",mn=5,mx=5,k="item"},{n="Усилитель Черной жемчужины Tier 3",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+9 %",mn=9,mx=9,k="item"},{n="Ван Хельсинг",d="",v="+$40.000",mn=0,mx=0,k="item"},{n="Воинственная нежить",d="",v="+$40.000",mn=0,mx=0,k="item"},{n="Оптовая декларация",d="От 4 до 35 процента к прибыли в виртах при продаже бочек От 1 до 5 AZ-Coins за каждую проданную бочку",v="+4 - 35 %",mn=4,mx=35,k="item"},{n="Peterbilt 359 (1103)",d="",v="+25 %",mn=25,mx=25,k="vehicle"},{n="Магнат Tier 1 (1300)",d="",v="+3 %",mn=3,mx=3,k="vehicle"},{n="Магнат Tier 2 (1301)",d="",v="+8 %",mn=8,mx=8,k="vehicle"},{n="Жемчужина Tier 3 (1305)",d="",v="+13 %",mn=13,mx=13,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Семейный флаг",d="",v="+12 %",mn=12,mx=12,k="other"},{n="Проживание в ЖК Mason Tower",d="Иметь или снимать жилье в ЖК MasonTower.",v="+18 %",mn=18,mx=18,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="18",name="Доставка бочек с водных нефтевышек",cat="job",sal=18500000,maxB=45,bonuses={{n="Усилитель Дирижабля Tier 1",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+1 %",mn=1,mx=1,k="item"},{n="Усилитель Дирижабля Tier 2",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+5 %",mn=5,mx=5,k="item"},{n="Усилитель Черной жемчужины Tier 3",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+9 %",mn=9,mx=9,k="item"},{n="Аппа",d="",v="+4 %",mn=4,mx=4,k="item"},{n="ТВ Робот",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Ван Хельсинг",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Воинственная нежить",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Оптовая декларация",d="От 4 до 35 процента к прибыли в виртах при продаже бочек От 1 до 5 AZ-Coins за каждую проданную бочку",v="+4 - 35 %",mn=4,mx=35,k="item"},{n="Магнат Tier 1 (1300)",d="",v="+3 %",mn=3,mx=3,k="vehicle"},{n="Магнат Tier 2 (1301)",d="",v="+8 %",mn=8,mx=8,k="vehicle"},{n="Жемчужина Tier 3 (1305)",d="",v="+13 %",mn=13,mx=13,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Семейный флаг",d="",v="+12 %",mn=12,mx=12,k="other"},{n="Проживание в ЖК Mason Tower",d="Иметь или снимать жилье в ЖК MasonTower.",v="+18 %",mn=18,mx=18,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="2",name="Дальнобойщик",cat="job",sal=18135000,maxB=100,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Тюнинг-пак для Фура Зверя Tier 1",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+10 %",mn=10,mx=10,k="item"},{n="Тюнинг-пак для Фура Зверя Tier 2",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+20 %",mn=20,mx=20,k="item"},{n="Тюнинг-пак для Фура Зверя Tier 3",d="Тюнинг-деталь, которая дает преимущество при установке на транспортное средство.",v="+35 %",mn=35,mx=35,k="item"},{n="Шляпа Вин-Пикселя",d="",v="+11 %",mn=11,mx=11,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир дальнобойщика",d="",v="+25 %",mn=25,mx=25,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="Зверь Tier 1 (1296)",d="",v="+40 %",mn=40,mx=40,k="vehicle"},{n="Зверь Tier 2 (1297)",d="",v="+55 %",mn=55,mx=55,k="vehicle"},{n="Зверь Tier 3 (1303)",d="",v="+100 %",mn=100,mx=100,k="vehicle"},{n="Optimus Prime (1047)",d="",v="+40 %",mn=40,mx=40,k="vehicle"},{n="Volvo FH 12 (1001)",d="",v="+20 %",mn=20,mx=20,k="vehicle"},{n="Tesla Semi (1003)",d="",v="+20 %",mn=20,mx=20,k="vehicle"},{n="Western Star (1004)",d="",v="+20 %",mn=20,mx=20,k="vehicle"},{n="Madcar (1028)",d="",v="+20 %",mn=20,mx=20,k="vehicle"},{n="Scania Chimera (1163)",d="",v="+70 %",mn=70,mx=70,k="vehicle"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Семейный флаг",d="",v="+15 %",mn=15,mx=15,k="other"},{n="Номер в отеле",d="",v="+5 %",mn=5,mx=5,k="other"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 35 %",mn=20,mx=35,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Рабочий навык",d="Прибавка зависит от уровня рабочего навыка.",v="",mn=0,mx=0,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Улучшение сервера",d="Уникальные, индивидуальные улучшения сервера.",v="",mn=0,mx=0,k="other"}}},
+    {id="6",name="Пилот гражданской авиации",cat="job",sal=17200000,maxB=65,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="FireCube крылья",d="",v="+11 %",mn=11,mx=11,k="item"},{n="Руки сэта",d="",v="+20 %",mn=20,mx=20,k="item"},{n="Сноуборд Протокола",d="",v="+8 %",mn=8,mx=8,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Документ пилота",d="",v="",mn=0,mx=0,k="item"},{n="Проживание в Dark Village",d="Иметь или снимать жилье в Dark Village.",v="+35 %",mn=35,mx=35,k="item"},{n="Luxor Deluxe (833)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Nimbus (834)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Vestra (835)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Business Jet (1005)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Learjet 60 (1006)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Spaceflight (1007)",d="",v="+20 %",mn=20,mx=20,k="vehicle"},{n="Aerostar 700 (1081)",d="",v="+12 %",mn=12,mx=12,k="vehicle"},{n="Гена 003 (1244)",d="",v="+65 %",mn=65,mx=65,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Семейный флаг",d="",v="+8 %",mn=8,mx=8,k="other"},{n="Номер в отеле",d="",v="+4 %",mn=4,mx=4,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="1",name="Инкассатор",cat="job",sal=16029000,maxB=350,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="МайнСкелет",d="",v="+40 %",mn=40,mx=40,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Хэнк Арбалет",d="",v="+35 %",mn=35,mx=35,k="item"},{n="Молния Роллера",d="",v="+40 %",mn=40,mx=40,k="item"},{n="Чемодан Bomj Gang",d="",v="+20 %",mn=20,mx=20,k="item"},{n="Эликсир инкассатора",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="GMC Savanna (1039)",d="",v="+100 %",mn=100,mx=100,k="vehicle"},{n="Dunbar Track (1045)",d="",v="+100 %",mn=100,mx=100,k="vehicle"},{n="Securicar (428)",d="",v="+100 %",mn=100,mx=100,k="vehicle"},{n="Devils Guard (1320)",d="Зарплата за банкомат: от x2.1 до x4.5 Зависит от качества автомобиля.",v="+110 - 350 %",mn=110,mx=350,k="vehicle"},{n="Devils Guard (1320)",d="Акции за банкомат: от 200 до 2200 шт. Зависит от качества автомобиля.",v="",mn=0,mx=0,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="33",name="Шахта",cat="job",sal=16000000,maxB=150,bonuses={{n="Кирка",d="",v="+50 %",mn=50,mx=50,k="item"},{n="Супер-кирка",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Огненная кирка",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Кирка Астероида",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Сферы инвокера",d="",v="+10 %",mn=10,mx=10,k="item"},{n="МайнСкелет",d="Шанс 20% на +1 ресурс (кроме металла).",v="+20 %",mn=20,mx=20,k="item"},{n="Сироп майнера",d="Шанс 20% получить +1 ресурс при сборе. Действует 30 минут.",v="+20 %",mn=20,mx=20,k="item"},{n="Сертификат охранника 'T-60 Power Armor Base'",d="+1 к ресурсам при сборе, пока охранник призван.",v="+50 %",mn=50,mx=50,k="item"},{n="Сертификат охранника 'T-60 Red Rocket'",d="+2 к ресурсам при сборе, пока охранник призван.",v="+100 %",mn=100,mx=100,k="item"},{n="Сертификат охранника 'T-60 Black Ops'",d="+3 к ресурсам при сборе, пока охранник призван.",v="+150 %",mn=150,mx=150,k="item"},{n="Модифицированный трейлер",d="Шанс 15% получить +1 ресурс при сборе.",v="+15 %",mn=15,mx=15,k="item"}}},
+    {id="12",name="Ремонтник дорог",cat="job",sal=14800000,maxB=55,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="FireCube крылья",d="",v="+35 %",mn=35,mx=35,k="item"},{n="Руки сэта",d="",v="+55 %",mn=55,mx=55,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир ремонтника дорог",d="",v="+20 %",mn=20,mx=20,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="31",name="Лесопилка",cat="job",sal=14500000,maxB=50,bonuses={{n="Бензопила на спину",d="+20% к древесине, +50% к зарплате, На 20% больше шанс получить редкую древесину.",v="+50 %",mn=50,mx=50,k="item"},{n="Шлем бензопилочка",d="+40 процентов к зарплате, +20 процентов к дровам",v="+40 %",mn=40,mx=40,k="item"},{n="Магическая птица",d="+18 процентов к зарплате, +5 процента к дровам",v="+18 %",mn=18,mx=18,k="item"},{n="Правый ботинок лесника",d="+13 процентов к зарплате, +4 процента к дровам",v="+13 %",mn=13,mx=13,k="item"},{n="Левый ботинок лесника",d="+13 процентов к зарплате, +4 процента к дровам",v="+13 %",mn=13,mx=13,k="item"},{n="Мистическая бензопила",d="Характеристики и бонусы зависят от уровня заточки аксессуара",v="",mn=0,mx=0,k="item"},{n="Молодой лесоруб",d="Гарантированно: +1 ед. древесины высшего качества и 30 ед. дров",v="",mn=0,mx=0,k="item"},{n="Молот",d="+30 процентов к зарплате",v="+30 %",mn=30,mx=30,k="item"},{n="Скин на оружие в 3-м слоте (за ур. заточки)",d="",v="+2 %",mn=2,mx=2,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="5",name="Развозчик продуктов",cat="job",sal=13455000,maxB=45,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="МайнСкелет",d="",v="+45 %",mn=45,mx=45,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Шар с флажками",d="",v="+3 %",mn=3,mx=3,k="item"},{n="Эликсир развозчика продуктов",d="",v="+25 %",mn=25,mx=25,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Off-Road Buhanka (1238)",d="",v="+30 %",mn=30,mx=30,k="vehicle"},{n="School Bus (1251)",d="",v="+18 %",mn=18,mx=18,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="8",name="Машинист электропоезда",cat="job",sal=13300000,maxB=45,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="Шар авантюриста",d="",v="+18 %",mn=18,mx=18,k="item"},{n="КубоМоции",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Рабочий навык",d="Прибавка зависит от уровня рабочего навыка.",v="",mn=0,mx=0,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="19",name="Продажа рыбы на рыболовной базе",cat="job",sal=13100000,maxB=22,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Нашивка на скин (Мастер рыболовли)",d="Повышенный шанс (3%) на получение артефактов.",v="",mn=0,mx=0,k="item"},{n="Ван Хельсинг",d="Дополнительно случайная рыба (1 ед).",v="",mn=0,mx=0,k="item"},{n="Воинственная нежить",d="Дополнительно случайная рыба (1 ед).",v="",mn=0,mx=0,k="item"},{n="Корзина для урожая",d="Шанс 50 процентов получить AZ (1 ед).",v="",mn=0,mx=0,k="item"},{n="Магическая шляпа Мегумин",d="+22 процента за продажу рыбы.",v="+22 %",mn=22,mx=22,k="item"},{n="Анимированные часы на спину (на спутника)",d="получение 1 рыбных монет в PayDay",v="",mn=0,mx=0,k="item"},{n="Шипастый щит (на спутника)",d="шанс 10 процентов поймать рыбную монету при ловле рыбы",v="",mn=0,mx=0,k="item"},{n="Эхолот для рыбалки",d="Используется для получения информация о рыбе и наживки",v="",mn=0,mx=0,k="item"},{n="Удилище (3 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (4 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (5 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (6 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (7 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (8 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (9 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Удилище (10 ур)",d="Повышенный шанс x2 рыбы: +0%,+0% артефактов, +0% ларца.Время поклёвки: 0 сек.",v="",mn=0,mx=0,k="item"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="16",name="Водитель автобуса",cat="job",sal=13000000,maxB=60,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="Жабка рыбак",d="",v="+17 %",mn=17,mx=17,k="item"},{n="КубоМоции",d="",v="+22 %",mn=22,mx=22,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир автобусника",d="",v="+45 %",mn=45,mx=45,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Игра с телефона",d="Работа на мобильном сервере.",v="+30 %",mn=30,mx=30,k="item"},{n="Влад Дракула",d="",v="+13 %",mn=13,mx=13,k="item"},{n="Holding Bus (804)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Inter Bus (805)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Mercedes Coach (998)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Mercedes Transpen (999)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Mercedes Tourismo (1000)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Batlle Bus (1099)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Автобус ПАЗ-3205 (1185)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Deadline Express (1286)",d="",v="+60 %",mn=60,mx=60,k="vehicle"},{n="Deadline Express (1286)",d="X10 бонус доступен за каждого NPC-Пассажира",v="",mn=0,mx=0,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Рабочий навык",d="Прибавка зависит от уровня рабочего навыка.",v="",mn=0,mx=0,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Улучшение сервера",d="Уникальные, индивидуальные улучшения сервера.",v="",mn=0,mx=0,k="other"}}},
+    {id="32",name="Ферма льна и хлопка",cat="job",sal=13000000,maxB=300,bonuses={{n="Грабли (аксессуар)",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Супер-грабли",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Грабли Аризоны",d="",v="+200 %",mn=200,mx=200,k="item"},{n="Меч ВК",d="",v="+100 %",mn=100,mx=100,k="item"},{n="Пугало-репка",d="",v="+8 %",mn=8,mx=8,k="item"},{n="Скин фермера (x2)",d="Любой скин с бонусом фермера x2: +1 ресурс и +1% к шансу редкой ткани.",v="+100 %",mn=100,mx=100,k="item"},{n="Сироп фермера",d="Шанс 30% получить +1 ресурс при сборе. Действует 30 минут.",v="+30 %",mn=30,mx=30,k="item"},{n="Сертификат охранника 'T-60 Power Armor Base'",d="+1 к ресурсам при сборе, пока охранник призван.",v="+100 %",mn=100,mx=100,k="item"},{n="Сертификат охранника 'T-60 Red Rocket'",d="+2 к ресурсам при сборе, пока охранник призван.",v="+200 %",mn=200,mx=200,k="item"},{n="Сертификат охранника 'T-60 Black Ops'",d="+3 к ресурсам при сборе, пока охранник призван.",v="+300 %",mn=300,mx=300,k="item"},{n="Личный охранник",d="",v="+8 %",mn=8,mx=8,k="item"},{n="Модифицированный трейлер",d="Шанс 20% получить +1 ресурс при сборе.",v="+20 %",mn=20,mx=20,k="item"},{n="Наследник Дома",d="Шанс 2% на +1 ед. редкой ткани за каждого призванного наследника.",v="",mn=0,mx=0,k="item"}}},
+    {id="3",name="Металловозчик",cat="job",sal=12460000,maxB=45,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="КубоМоции",d="",v="+33 %",mn=33,mx=33,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="4",name="Мусорщик",cat="job",sal=12040000,maxB=100,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="Шляпа Вин-Пикселя",d="",v="+35 %",mn=35,mx=35,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Камаз Мусоровоз (1209)",d="",v="+100 %",mn=100,mx=100,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="7",name="Водитель трамвая",cat="job",sal=10200000,maxB=45,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Грамота ветерана",d="",v="+5 %",mn=5,mx=5,k="item"},{n="Шар авантюриста",d="",v="+18 %",mn=18,mx=18,k="item"},{n="КубоМоции",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Личный охранник",d="Доступны бонусы от характеристик личного охранника.",v="",mn=0,mx=0,k="other"},{n="Улучшение семьи",d="Семья не имеет улучшение.",v="",mn=0,mx=0,k="other"},{n="Рабочее время",d="Бонус действует для участников гос организаций с 10:00 до 20:00.",v="+20 %",mn=20,mx=20,k="other"},{n="Рабочий навык",d="Прибавка зависит от уровня рабочего навыка.",v="",mn=0,mx=0,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="15",name="Водитель такси",cat="job",sal=6500000,maxB=300,bonuses={{n="Скин: БоДжек (ID: 1082)",d="Характеристика бонуса выпадает при открытии сертификата скина БоДжек.",v="+1 %",mn=1,mx=1,k="item"},{n="Жабка рыбак",d="",v="+15 %",mn=15,mx=15,k="item"},{n="Коса КубоСтраба",d="",v="+40 %",mn=40,mx=40,k="item"},{n="Байкер в прошлом",d="",v="+4 %",mn=4,mx=4,k="item"},{n="Влад Дракула",d="Бонус действует при работе с ботами.",v="+20 %",mn=20,mx=20,k="item"},{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Bugatti Atlantic (1221)",d="",v="+30 %",mn=30,mx=30,k="vehicle"},{n="Lamborghini Sian (1276)",d="Возможность работать на этом транспорте без шашки.",v="",mn=0,mx=0,k="vehicle"},{n="Такси Франка (1288)",d="Возможность работать на этом транспорте без шашки.",v="",mn=0,mx=0,k="vehicle"},{n="Такси Оборотня (1289)",d="Возможность работать на этом транспорте без шашки.",v="",mn=0,mx=0,k="vehicle"},{n="12CILINDRI (1308)",d="+300% бонус доступен за каждого NPC-Пассажира",v="+300 %",mn=300,mx=300,k="vehicle"},{n="Roma Spider (1311)",d="+250% бонус доступен за каждого NPC-Пассажира",v="+250 %",mn=250,mx=250,k="vehicle"},{n="Личная группа",d="Процент зависит от кол-ва участников в группе.",v="+20 - 45 %",mn=20,mx=45,k="other"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}},
+    {id="13",name="Продавец хотдогов",cat="job",sal=5100000,maxB=30,bonuses={{n="Эликсир вечности",d="",v="+30 %",mn=30,mx=30,k="item"},{n="Проживание в Cosmo Village",d="Иметь или снимать жилье в CosmoVillage.",v="+10 %",mn=10,mx=10,k="other"},{n="Проживание в Arizona Springs (Дом)",d="Иметь или снимать дом в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"},{n="Проживание в Arizona Springs (Квартира)",d="Иметь или снимать квартиру в Arizona Springs.",v="+15 %",mn=15,mx=15,k="other"}}}
+}
+
+AFH_JOB_BONUSES.selectedIdx = nil     -- nil = 3-col gallery of all 18 jobs; number = full-width build constructor
+AFH_JOB_BONUSES.catFilter = "all"     -- "all" | "job" | "sub" | "owned"
+AFH_JOB_BONUSES.kindFilter = "all"    -- "all" | "item" | "vehicle" | "other" | "mine"
+AFH_JOB_BONUSES.owned = nil           -- [jobId][bonusIdx] = true
+
+function AFH_JOB_BONUSES.getPath()
+    return (configDir or (getWorkingDirectory() .. "\\config\\")) .. "ArzFinanceHub_JobBonuses.json"
+end
+
+function AFH_JOB_BONUSES.load()
+    if AFH_JOB_BONUSES.owned ~= nil then return end
+    AFH_JOB_BONUSES.owned = {}
+    local f = io.open(AFH_JOB_BONUSES.getPath(), "r")
+    if f then
+        local raw = f:read("*a"); f:close()
+        local ok, dec = pcall(decodeJson, raw)
+        if ok and type(dec) == "table" then AFH_JOB_BONUSES.owned = dec end
+    end
+end
+
+function AFH_JOB_BONUSES.save()
+    if not AFH_JOB_BONUSES.owned then return end
+    local ok, raw = pcall(encodeJson, AFH_JOB_BONUSES.owned)
+    if not ok or not raw then return end
+    local f = io.open(AFH_JOB_BONUSES.getPath(), "w")
+    if f then f:write(raw); f:close() end
+end
+
+function AFH_JOB_BONUSES.getOwnedPct(job)
+    AFH_JOB_BONUSES.load()
+    local map = AFH_JOB_BONUSES.owned[job.id]
+    if not map then return 0, 0 end
+    local sum, cnt = 0, 0
+    for idx, b in ipairs(job.bonuses) do
+        if map[tostring(idx)] then
+            sum = sum + (b.mx or b.mn or 0)
+            cnt = cnt + 1
+        end
+    end
+    return sum, cnt
+end
+
+function AFH_JOB_BONUSES.kindLabel(k)
+    if k == "item" then return "Предмет", 0xFF1AE591
+    elseif k == "vehicle" then return "Транспорт", 0xFF38BDF8
+    elseif k == "house" or k == "property" then return "Жильё", 0xFFF8BD38
+    else return "Бонус", 0xFFB672F4 end
+end
+
+function AFH_JOB_BONUSES.jobVisual(name)
+    local n = tostring(name or ""):lower()
+    if n:find("нефт", 1, true) then return fa.ICON_FIRE, 0xFFFA8BA7
+    elseif n:find("ферм", 1, true) then return fa.ICON_LEAF, 0xFF1AE591
+    elseif n:find("шахт", 1, true) then return fa.ICON_GAVEL, 0xFF28AAFF
+    elseif n:find("лесоп", 1, true) then return fa.ICON_TREE, 0xFF99D334
+    elseif n:find("такс", 1, true) then return fa.ICON_TAXI, 0xFF15CCFA
+    elseif n:find("инкасс", 1, true) then return fa.ICON_MONEY, 0xFFF8BD38
+    elseif n:find("пилот", 1, true) then return fa.ICON_PAPER_PLANE, 0xFF38BDF8
+    elseif n:find("рыб", 1, true) then return fa.ICON_STAR, 0xFF15CCFA
+    elseif n:find("дальноб", 1, true) then return fa.ICON_BRIEFCASE, 0xFFF5B82E
+    else return fa.ICON_BRIEFCASE, 0xFFB672F4 end
+end
+
+function AFH_JOB_BONUSES.draw()
+    AFH_JOB_BONUSES.load()
+    local dl = imgui.GetWindowDrawList()
+    local w = imgui.GetWindowWidth() - 12
+    local h = imgui.GetWindowHeight() - 8
+    local mp = imgui.GetMousePos()
+    local P = imgui.ImVec2
+    local bg, brd = homeCardColors()
+    local theme = AFH_V2.getTheme()
+    local accent = AFH_V2.colHex(theme.accent)
+
+    -- ========================================================================
+    -- VIEW 1: 3-COLUMN BENTO GALLERY OF ALL 18 JOBS
+    -- ========================================================================
+    if not AFH_JOB_BONUSES.selectedIdx then
+        local tp = imgui.GetCursorScreenPos()
+        local cats = {
+            { id = "all",   lbl = "Все работы (18)" },
+            { id = "job",   lbl = "Центр занятости" },
+            { id = "sub",   lbl = "Подработки" },
+            { id = "owned", lbl = "С моими бонусами" },
+        }
+        local cx = tp.x
+        for _, c in ipairs(cats) do
+            local t = u8(c.lbl)
+            local bw = imgui.CalcTextSize(t).x + 24
+            local act = (AFH_JOB_BONUSES.catFilter == c.id)
+            local hov = (mp.x >= cx and mp.x <= cx + bw and mp.y >= tp.y and mp.y <= tp.y + 28)
+            dl:AddRectFilled(P(cx, tp.y), P(cx + bw, tp.y + 28), act and rhAlpha(accent, 0.22) or (hov and 0xFF20242B or 0xFF15181D), 8)
+            dl:AddRect(P(cx, tp.y), P(cx + bw, tp.y + 28), act and rhAlpha(accent, 0.78) or 0xFF282D34, 8, 15, 1.0)
+            local tsz = imgui.CalcTextSize(t)
+            dl:AddText(P(cx + (bw - tsz.x) / 2, tp.y + (28 - tsz.y) / 2), act and accent or 0xFFB0B8C2, t)
+            imgui.SetCursorScreenPos(P(cx, tp.y))
+            if imgui.InvisibleButton("##jbg_cat_" .. c.id, P(bw, 28)) then
+                AFH_JOB_BONUSES.catFilter = c.id
+            end
+            cx = cx + bw + 8
+        end
+
+        local hintTxt = u8("Выберите работу, чтобы собрать свой билд бонусов")
+        local hsz = imgui.CalcTextSize(hintTxt)
+        if tp.x + w - hsz.x > cx + 12 then
+            dl:AddText(P(tp.x + w - hsz.x, tp.y + 7), 0xFF7B838E, hintTxt)
+        end
+
+        imgui.SetCursorScreenPos(P(tp.x, tp.y + 38))
+        imgui.BeginChild("##jbg_grid", P(w, h - 42), false)
+        local gdl = imgui.GetWindowDrawList()
+        local list = {}
+        for idx, job in ipairs(AFH_JOB_BONUSES.DATA) do
+            local ownPct, ownCnt = AFH_JOB_BONUSES.getOwnedPct(job)
+            local ok = (AFH_JOB_BONUSES.catFilter == "all")
+                or (AFH_JOB_BONUSES.catFilter == job.cat)
+                or (AFH_JOB_BONUSES.catFilter == "owned" and ownCnt > 0)
+            if ok then table.insert(list, { idx = idx, job = job, ownPct = ownPct, ownCnt = ownCnt }) end
+        end
+
+        if #list == 0 then
+            imgui.TextDisabled(u8("Пока нет работ с отмеченными бонусами. Откройте любую работу и отметьте ваши бонусы."))
+        else
+            local cols, gap, cardH = 3, 12, 98
+            local cardW = (w - 10 - gap * (cols - 1)) / cols
+            local gp = imgui.GetCursorScreenPos()
+            for i, it in ipairs(list) do
+                local col = (i - 1) % cols
+                local row = math.floor((i - 1) / cols)
+                local x = gp.x + col * (cardW + gap)
+                local y = gp.y + row * (cardH + gap)
+                local hov = (mp.x >= x and mp.x <= x + cardW and mp.y >= y and mp.y <= y + cardH)
+                local a = rhAnim("jbg_c_" .. it.idx, hov and 1 or 0, 15)
+                local jIc, jCol = AFH_JOB_BONUSES.jobVisual(it.job.name)
+                local y0 = y - a * 2.0
+                rhCardBox(gdl, x, y0, cardW, cardH, rhLerpColor(bg, 0xFFFFFFFF, 0.035 * a), rhLerpColor(brd, jCol, 0.65 * a), 12)
+                gdl:AddRectFilled(P(x + 14, y0), P(x + cardW - 14, y0 + 2), rhAlpha(jCol, 0.35 + 0.55 * a), 1)
+
+                -- Icon chip
+                gdl:AddRectFilled(P(x + 12, y0 + 12), P(x + 42, y0 + 42), rhAlpha(jCol, 0.16 + 0.10 * a), 8)
+                gdl:AddRect(P(x + 12, y0 + 12), P(x + 42, y0 + 42), rhAlpha(jCol, 0.45 + 0.45 * a), 8, 15, 1.0)
+                local isz = imgui.CalcTextSize(jIc)
+                gdl:AddText(P(x + 27 - isz.x / 2, y0 + 27 - isz.y / 2), jCol, jIc)
+
+                -- Owned bonus pill top-right
+                local rEdge = x + cardW - 12
+                if it.ownPct > 0 then
+                    local bTxt = "+" .. it.ownPct .. "%"
+                    local bw2 = imgui.CalcTextSize(bTxt).x + 14
+                    rEdge = rEdge - bw2 - 4
+                    gdl:AddRectFilled(P(rEdge + 4, y0 + 12), P(rEdge + 4 + bw2, y0 + 30), rhAlpha(0xFF33DD77, 0.20), 7)
+                    gdl:AddRect(P(rEdge + 4, y0 + 12), P(rEdge + 4 + bw2, y0 + 30), rhAlpha(0xFF33DD77, 0.65), 7, 15, 1.0)
+                    gdl:AddText(P(rEdge + 11, y0 + 14), 0xFF33DD77, bTxt)
+                end
+
+                gdl:PushClipRect(P(x + 50, y0 + 10), P(rEdge, y0 + 46), true)
+                gdl:AddText(P(x + 50, y0 + 13), 0xFFFFFFFF, u8(it.job.name))
+                gdl:AddText(P(x + 50, y0 + 31), 0xFF7D8590, u8((it.job.cat == "sub" and "Подработка" or "Работа") .. "  •  " .. tostring(#it.job.bonuses) .. " бонусов"))
+                gdl:PopClipRect()
+
+                -- Bottom salary & progress bar
+                local effSal = math.floor(it.job.sal * (1 + it.ownPct / 100) + 0.5)
+                local salTxt = (it.ownPct > 0 and "~$" or "$") .. formatNumber(effSal) .. u8("/ч")
+                gdl:AddText(P(x + 12, y0 + 56), it.ownPct > 0 and accent or 0xFFD8DEE6, salTxt)
+                local openTxt = u8("Настроить  ") .. fa.ICON_ANGLE_RIGHT
+                local osz = imgui.CalcTextSize(openTxt)
+                gdl:AddText(P(x + cardW - 12 - osz.x, y0 + 56), rhLerpColor(0xFF6B737E, jCol, a), openTxt)
+
+                local ratio = (#it.job.bonuses > 0) and (it.ownCnt / #it.job.bonuses) or 0
+                AFH_UI.drawGradientBar(gdl, x + 12, y0 + cardH - 12, cardW - 24, 4, ratio, jCol, rhLerpColor(jCol, 0xFFFFFFFF, 0.25), false)
+
+                imgui.SetCursorScreenPos(P(x, y))
+                if imgui.InvisibleButton("##jbg_open_" .. it.idx, P(cardW, cardH)) then
+                    AFH_JOB_BONUSES.selectedIdx = it.idx
+                    AFH_JOB_BONUSES.kindFilter = "all"
+                end
+            end
+            local rows = math.ceil(#list / cols)
+            imgui.SetCursorScreenPos(P(gp.x, gp.y + rows * cardH + math.max(0, rows - 1) * gap + 6))
+            imgui.Dummy(P(w - 10, 4))
+        end
+        imgui.EndChild()
+        return
+    end
+
+    -- ========================================================================
+    -- VIEW 2: FULL-WIDTH 2-COLUMN BUILD CONSTRUCTOR FOR SELECTED JOB
+    -- ========================================================================
+    local job = AFH_JOB_BONUSES.DATA[AFH_JOB_BONUSES.selectedIdx] or AFH_JOB_BONUSES.DATA[1]
+    local ownPct, ownCnt = AFH_JOB_BONUSES.getOwnedPct(job)
+    local totalSal = math.floor(job.sal * (1 + ownPct / 100) + 0.5)
+    local animTotalSal = (AFH_UI and AFH_UI.animNumber) and math.floor(AFH_UI.animNumber("jb_tot_" .. job.id, totalSal, 10) + 0.5) or totalSal
+    local jIc, jCol = AFH_JOB_BONUSES.jobVisual(job.name)
+
+    -- Hero Header Bar (full width)
+    local hp = imgui.GetCursorScreenPos()
+    local hh = 78
+    rhCardBox(dl, hp.x, hp.y, w, hh, bg, rhLerpColor(brd, accent, 0.35), 13)
+    dl:AddRectFilled(P(hp.x + 16, hp.y), P(hp.x + w - 16, hp.y + 2), rhAlpha(jCol, 0.85), 1)
+
+    -- Back to Gallery button
+    local bkx, bky, bkw, bkh = hp.x + 14, hp.y + 14, 114, 28
+    local bkHov = (mp.x >= bkx and mp.x <= bkx + bkw and mp.y >= bky and mp.y <= bky + bkh)
+    local bka = rhAnim("jb_back", bkHov and 1 or 0)
+    dl:AddRectFilled(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF1A1D23, rhAlpha(accent, 0.24), bka), 8)
+    dl:AddRect(P(bkx, bky), P(bkx + bkw, bky + bkh), rhLerpColor(0xFF2D333B, rhAlpha(accent, 0.78), bka), 8, 15, 1.0)
+    local bkTxt = fa.ICON_ANGLE_LEFT .. u8("  Все работы")
+    local bksz = imgui.CalcTextSize(bkTxt)
+    dl:AddText(P(bkx + (bkw - bksz.x) / 2, bky + (bkh - bksz.y) / 2), rhLerpColor(0xFFC2C8D0, accent, bka), bkTxt)
+    imgui.SetCursorScreenPos(P(bkx, bky))
+    if imgui.InvisibleButton("##jb_back_btn", P(bkw, bkh)) then
+        AFH_JOB_BONUSES.selectedIdx = nil
+    end
+
+    -- Job Title + Subtitle
+    dl:AddText(P(hp.x + 142, hp.y + 14), 0xFFFFFFFF, jIc .. "  " .. u8(job.name))
+    dl:AddText(P(hp.x + 142, hp.y + 36), 0xFF88909C, u8((job.cat == "sub" and "Подработка" or "Работа") .. "  •  Собрано бонусов: " .. tostring(ownCnt) .. " / " .. tostring(#job.bonuses)))
+
+    -- Right 3 Compact KPI Pills + Reset
+    local rx = hp.x + w - 14
+    if ownCnt > 0 then
+        local rTxt = fa.ICON_REFRESH .. u8(" Сброс")
+        local rw = imgui.CalcTextSize(rTxt).x + 18
+        rx = rx - rw
+        local ry = hp.y + 24
+        local rHov = (mp.x >= rx and mp.x <= rx + rw and mp.y >= ry and mp.y <= ry + 28)
+        dl:AddRectFilled(P(rx, ry), P(rx + rw, ry + 28), rHov and 0x384646EB or 0xFF1B1E24, 8)
+        dl:AddRect(P(rx, ry), P(rx + rw, ry + 28), rHov and 0xDD4646EB or 0xFF2E333C, 8, 15, 1.0)
+        dl:AddText(P(rx + 9, ry + 7), rHov and 0xFFFF8888 or 0xFFA0A8B2, rTxt)
+        imgui.SetCursorScreenPos(P(rx, ry))
+        if imgui.InvisibleButton("##jb_reset", P(rw, 28)) then
+            AFH_JOB_BONUSES.owned[job.id] = nil
+            AFH_JOB_BONUSES.save()
+        end
+        rx = rx - 10
+    end
+
+    local kpiDefs = {
+        { t = "Итого в час", v = "~$" .. formatNumber(animTotalSal) .. "/ч", c = accent, w = 152 },
+        { t = "Ваш бонус",   v = "+" .. tostring(ownPct) .. "%",            c = ownPct > 0 and 0xFF33DD77 or 0xFF8B93A0, w = 104 },
+        { t = "База в час",  v = "$" .. formatNumber(job.sal) .. "/ч",      c = 0xFFD8DEE6, w = 138 },
+    }
+    for _, kd in ipairs(kpiDefs) do
+        rx = rx - kd.w
+        local ky = hp.y + 13
+        dl:AddRectFilled(P(rx, ky), P(rx + kd.w, ky + 52), 0x12FFFFFF, 9)
+        dl:AddText(P(rx + 10, ky + 8), 0xFF7D8590, u8(kd.t))
+        dl:AddText(P(rx + 10, ky + 28), kd.c, u8(kd.v))
+        rx = rx - 8
+    end
+
+    imgui.SetCursorScreenPos(P(hp.x, hp.y + hh + 10))
+
+    -- Filter Chips Row
+    local fp = imgui.GetCursorScreenPos()
+    local kinds = {
+        { id = "all",     lbl = "Все бонусы" },
+        { id = "item",    lbl = "Предметы / Скины" },
+        { id = "vehicle", lbl = "Транспорт" },
+        { id = "other",   lbl = "Улучшения / Прочее" },
+        { id = "mine",    lbl = "Только мой билд (" .. tostring(ownCnt) .. ")" },
+    }
+    local fx = fp.x
+    for _, k in ipairs(kinds) do
+        local kt = u8(k.lbl)
+        local kbw = imgui.CalcTextSize(kt).x + 22
+        local act = (AFH_JOB_BONUSES.kindFilter == k.id)
+        local hov = (mp.x >= fx and mp.x <= fx + kbw and mp.y >= fp.y and mp.y <= fp.y + 26)
+        dl:AddRectFilled(P(fx, fp.y), P(fx + kbw, fp.y + 26), act and rhAlpha(accent, 0.22) or (hov and 0xFF20242A or 0xFF15181D), 8)
+        dl:AddRect(P(fx, fp.y), P(fx + kbw, fp.y + 26), act and rhAlpha(accent, 0.75) or 0xFF282D34, 8, 15, 1.0)
+        dl:AddText(P(fx + 11, fp.y + 6), act and accent or 0xFFA6AEB8, kt)
+        imgui.SetCursorScreenPos(P(fx, fp.y))
+        if imgui.InvisibleButton("##jb_kf_" .. k.id, P(kbw, 26)) then
+            AFH_JOB_BONUSES.kindFilter = k.id
+        end
+        fx = fx + kbw + 8
+    end
+
+    imgui.SetCursorScreenPos(P(fp.x, fp.y + 34))
+
+    -- 2-COLUMN BONUSES GRID (full width!)
+    imgui.BeginChild("##jb_blist", P(w, h - hh - 48), false)
+    local bdl = imgui.GetWindowDrawList()
+    local ownMap = AFH_JOB_BONUSES.owned[job.id] or {}
+    local filtered = {}
+    for bIdx, b in ipairs(job.bonuses) do
+        local isOn = ownMap[tostring(bIdx)] == true
+        local match = (AFH_JOB_BONUSES.kindFilter == "all")
+            or (AFH_JOB_BONUSES.kindFilter == "mine" and isOn)
+            or (AFH_JOB_BONUSES.kindFilter == "item" and b.k == "item")
+            or (AFH_JOB_BONUSES.kindFilter == "vehicle" and b.k == "vehicle")
+            or (AFH_JOB_BONUSES.kindFilter == "other" and b.k ~= "item" and b.k ~= "vehicle")
+        if match then table.insert(filtered, { idx = bIdx, b = b, isOn = isOn }) end
+    end
+
+    if #filtered == 0 then
+        imgui.TextDisabled(u8("В этой категории нет бонусов."))
+    else
+        local bCols, bGap, bH = 2, 10, 62
+        local bW = (w - 10 - bGap) / bCols
+        local bgp = imgui.GetCursorScreenPos()
+        for i, item in ipairs(filtered) do
+            local col = (i - 1) % bCols
+            local row = math.floor((i - 1) / bCols)
+            local bx = bgp.x + col * (bW + bGap)
+            local by = bgp.y + row * (bH + bGap)
+            local hov = (mp.x >= bx and mp.x <= bx + bW and mp.y >= by and mp.y <= by + bH)
+            local kLbl, kCol = AFH_JOB_BONUSES.kindLabel(item.b.k)
+            local cBg = item.isOn and rhAlpha(accent, 0.14) or (hov and rhLerpColor(bg, 0xFFFFFFFF, 0.03) or bg)
+            local cBrd = item.isOn and rhAlpha(accent, 0.78) or (hov and rhLerpColor(brd, kCol, 0.55) or brd)
+            rhCardBox(bdl, bx, by, bW, bH, cBg, cBrd, 10)
+            -- Left vertical color strip by bonus kind
+            bdl:AddRectFilled(P(bx + 3, by + 10), P(bx + 6, by + bH - 10), item.isOn and accent or kCol, 2)
+
+            -- Value badge right
+            local vTxt = (item.b.v and item.b.v ~= "") and item.b.v or ("+" .. tostring(item.b.mx) .. "%")
+            local vW = imgui.CalcTextSize(vTxt).x + 18
+            local vx = bx + bW - 12 - vW
+            local vy = by + 10
+            bdl:AddRectFilled(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.18), 7)
+            bdl:AddRect(P(vx, vy), P(vx + vW, vy + 22), rhAlpha(item.isOn and accent or kCol, 0.60), 7, 15, 1.0)
+            bdl:AddText(P(vx + 9, vy + 4), item.isOn and accent or kCol, vTxt)
+
+            -- Status tag bottom-right
+            local stTxt = item.isOn and (fa.ICON_CHECK .. u8(" В билде")) or u8(kLbl)
+            local stSz = imgui.CalcTextSize(stTxt)
+            bdl:AddText(P(bx + bW - 12 - stSz.x, by + 39), item.isOn and 0xFF33DD77 or 0xFF6F7782, stTxt)
+
+            -- Name & description left
+            local hasDesc = (item.b.d and item.b.d ~= "")
+            bdl:PushClipRect(P(bx + 14, by + 6), P(vx - 10, by + bH - 6), true)
+            bdl:AddText(P(bx + 16, hasDesc and (by + 11) or (by + 22)), 0xFFFFFFFF, u8(item.b.n))
+            if hasDesc then
+                bdl:AddText(P(bx + 16, by + 33), 0xFF828A96, u8(item.b.d))
+            end
+            bdl:PopClipRect()
+
+            imgui.SetCursorScreenPos(P(bx, by))
+            if imgui.InvisibleButton("##jb_b_" .. item.idx, P(bW, bH)) then
+                AFH_JOB_BONUSES.owned[job.id] = AFH_JOB_BONUSES.owned[job.id] or {}
+                if AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] then
+                    AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = nil
+                else
+                    AFH_JOB_BONUSES.owned[job.id][tostring(item.idx)] = true
+                end
+                AFH_JOB_BONUSES.save()
+            end
+        end
+        local bRows = math.ceil(#filtered / bCols)
+        imgui.SetCursorScreenPos(P(bgp.x, bgp.y + bRows * bH + math.max(0, bRows - 1) * bGap + 6))
+        imgui.Dummy(P(w - 10, 4))
+    end
+    imgui.EndChild()
+end
+
 function main()
     local sampLoaded = false
     for attempt = 1, 5 do
