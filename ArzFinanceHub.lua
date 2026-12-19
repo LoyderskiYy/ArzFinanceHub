@@ -1,7 +1,7 @@
 script_name("ArzFinanceHub")
 script_authors("Alexsander_Bogatov")
 script_description("ArzFinanceHub: Полный трекер заработков и целей для Arizona RP")
-script_version("1.0.5")
+script_version("1.0.6")
 script_properties("work-in-progress")
 setver = 1
 local RESOURCE_VERSION = "2.0.0" 
@@ -434,11 +434,11 @@ local ole32 = ffi.load 'Ole32'
 ole32.CoInitializeEx(nil, 2 + 4)
 if not doesFileExist(getGameDirectory().."/SAMPFUNCS.asi") then
 	ffi.C.ShowWindow(ffi.C.GetActiveWindow(), 6)
-	ffi.C.MessageBoxA(0, sampfuncsNot, "ResHelper", 0x00000030 + 0x00010000) 
+	ffi.C.MessageBoxA(0, sampfuncsNot, "ArzFinanceHub", 0x00000030 + 0x00010000) 
 end
 if #nofiles > 0 then
 	ffi.C.ShowWindow(ffi.C.GetActiveWindow(), 6)
-	ffi.C.MessageBoxA(0, errorText:format(table.concat(nofiles, "\n\t\t")), "ResHelper", 0x00000030 + 0x00010000) 
+	ffi.C.MessageBoxA(0, errorText:format(table.concat(nofiles, "\n\t\t")), "ArzFinanceHub", 0x00000030 + 0x00010000) 
 end
 local res, hook = pcall(require, 'lib.samp.events')
 assert(res, "Библиотека SAMP Event не найдена")
@@ -1200,7 +1200,7 @@ local configs = {
         }
     },
     [WORK_TYPES.SAWMILL] = {
-        name = "Лесопилка", prefix = "[ResHelperSaw]",
+        name = "Лесопилка", prefix = "[ArzFinanceHub]",
         resourceOrder = {"firewood", "quality_wood"},
         resourceNames = { firewood = "Дрова", quality_wood = "Древесина высшего качества" },
         defaultPrices = { firewood = 150, quality_wood = 200000 },
@@ -1461,7 +1461,7 @@ local settings = {
 }
 local originalSampAddChatMessage = sampAddChatMessage
 local NOTIF_ALWAYS_ALLOWED = {
-    "ResHelper загружен",
+    "ArzFinanceHub загружен",
     "актуальная версия",
     "Доступна версия",
     "Откройте /rh",
@@ -2207,7 +2207,7 @@ local function generateReport(period)
     if period == "daily" then
         local yesterdayTime = os.time() - 86400
         local yesterdayDate = os.date("%d.%m.%Y", yesterdayTime)
-        report = "&#128197; <b>Ежедневный отчёт ResHelper</b>\n"
+        report = "&#128197; <b>Ежедневный отчёт ArzFinanceHub</b>\n"
         report = report .. "&#128338; " .. yesterdayDate .. "\n"
         report = report .. "&#128338; Отправлено: " .. currentDateStr .. " | " .. timeStr .. " (МСК)\n"
     else
@@ -2217,7 +2217,7 @@ local function generateReport(period)
         local lastMondayTime = lastSundayTime - (6 * 86400)
         local lastMonday = os.date("%d.%m.%Y", lastMondayTime)
         local lastSunday = os.date("%d.%m.%Y", lastSundayTime)
-        report = "&#128197; <b>Недельный отчёт ResHelper</b>\n"
+        report = "&#128197; <b>Недельный отчёт ArzFinanceHub</b>\n"
         report = report .. "&#128338; Период: " .. lastMonday .. " - " .. lastSunday .. "\n"
         report = report .. "&#128338; Отправлено: " .. currentDateStr .. " | " .. timeStr .. " (МСК)\n"
     end
@@ -2721,30 +2721,30 @@ function downloadAchievementDefs()
     achDefsLoading = true
     achDefsStartedAt = os.time()
     local tempFile = dirml .. "/achievements_temp.json"
-    print("[ResHelper:ACH] загрузка списка достижений...")
+    print("[ArzFinanceHub:ACH] загрузка списка достижений...")
     downloadUrlToFile(LEADERBOARD_URL .. "?action=achievements&t=" .. os.time(), tempFile, function(id, status)
         if status ~= dlstatus.STATUS_ENDDOWNLOADDATA then return end
         achDefsLoading = false
         local f = io.open(tempFile, "r")
-        if not f then print("[ResHelper:ACH] файл ответа не найден"); return end
+        if not f then print("[ArzFinanceHub:ACH] файл ответа не найден"); return end
         local text = f:read("*a")
         f:close()
         os.remove(tempFile)
         local ok, parsed = pcall(decodeJson, text)
         if not (ok and type(parsed) == "table") then
-            print("[ResHelper:ACH] ответ не JSON: " .. tostring(text):sub(1, 120))
+            print("[ArzFinanceHub:ACH] ответ не JSON: " .. tostring(text):sub(1, 120))
             return
         end
         local valid = rhCountValidAchDefs(parsed)
         if valid == 0 then
-            print("[ResHelper:ACH] в ответе нет подходящих достижений (" .. #parsed .. " записей): " .. tostring(text):sub(1, 120))
+            print("[ArzFinanceHub:ACH] в ответе нет подходящих достижений (" .. #parsed .. " записей): " .. tostring(text):sub(1, 120))
             return
         end
         local cf = io.open(achDefsPath, "w")
         if cf then cf:write(text); cf:close() end
         rhApplyAchievementDefs(parsed)
         updateProgressAchievements()
-        print("[ResHelper:ACH] загружено достижений: " .. #ACHIEVEMENTS)
+        print("[ArzFinanceHub:ACH] загружено достижений: " .. #ACHIEVEMENTS)
     end)
 end
 function rhAchStartup()
@@ -3412,7 +3412,7 @@ function rhInvResolve(text)
             return
         end
         if not RH_INV.full then
-            bad = "нет данных инвентаря (в выборе предмета открой «Мой инвентарь» и нажми «Обновить»)"
+            bad = "нет данных инвентаря (в выборе предмета открой Мой инвентарь и нажми Обновить)"
             return
         end
         local key = "slot" .. s .. "_" .. t
@@ -3430,7 +3430,7 @@ function rhInvResolve(text)
                 RH_INV.ver = RH_INV.ver + 1
                 return ":" .. nk .. ":"
             end
-            bad = "предмет «" .. rhItemName(want) .. "» не найден в твоём инвентаре"
+            bad = "предмет " .. rhItemName(want) .. " не найден в твоём инвентаре"
         else
             bad = "выбранная ячейка инвентаря (" .. slot .. ") пуста"
         end
@@ -7484,7 +7484,7 @@ do
         end
         imgui.SetCursorScreenPos(P(bp.x, bp.y + (fH + 4) * fRows + 2))
         imgui.Dummy(P(1, 1))
-        imgui.TextDisabled(RHEMO.hover or u8("Клик по смайлу — вставка в текст"))
+        imgui.TextDisabled(RHEMO.hover or u8("Клик по смайлу ? вставка в текст"))
         RHEMO.hover = nil
         local L = RHEMO.layout(query, avail)
         if #L.items == 0 then
@@ -7631,7 +7631,7 @@ function saveInvestmentConfig()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения investment_config.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения investment_config.json - " .. tostring(err))
     end
 end
 function saveCryptoStats()
@@ -7664,7 +7664,7 @@ function saveCryptoConfig()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения crypto_config.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения crypto_config.json - " .. tostring(err))
     end
 end
 function loadCryptoConfig()
@@ -7740,7 +7740,7 @@ function savePaydayStats()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения payday_stats.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения payday_stats.json - " .. tostring(err))
     end
 end
 function loadPaydayStats()
@@ -7759,7 +7759,7 @@ function savePaydayUiConfig()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения payday_ui_config.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения payday_ui_config.json - " .. tostring(err))
     end
 end
 function loadPaydayUiConfig()
@@ -7780,7 +7780,7 @@ function saveOilStats()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения oil_stats.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения oil_stats.json - " .. tostring(err))
     end
 end
 function addOilLog(kind, money, az, caseType)
@@ -7810,7 +7810,7 @@ function saveTaxiStats()
         file:close()
     end)
     if not ok then
-        print("ResHelper: error saving taxi_stats.json - " .. tostring(err))
+        print("ArzFinanceHub: error saving taxi_stats.json - " .. tostring(err))
     end
 end
 function addTaxiLog(money)
@@ -7834,7 +7834,7 @@ function saveIncassStats()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения incass_stats.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения incass_stats.json - " .. tostring(err))
     end
 end
 function addIncassLog(money)
@@ -8202,7 +8202,7 @@ function saveStockStats()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения stock_stats.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения stock_stats.json - " .. tostring(err))
     end
 end
 function loadStockStats()
@@ -8336,7 +8336,7 @@ function saveOilConfig()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения oil_config.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения oil_config.json - " .. tostring(err))
     end
 end
 function loadOilConfig()
@@ -8367,7 +8367,7 @@ function saveCaseConfig()
         file:close()
     end)
     if not ok then
-        print("ResHelper: Ошибка сохранения case_config.json - " .. tostring(err))
+        print("ArzFinanceHub: Ошибка сохранения case_config.json - " .. tostring(err))
     end
 end
 function loadCaseConfig()
@@ -8762,6 +8762,8 @@ function saveConfig()
 	file:write("uiGlassEnabled=" .. (settings.uiGlassEnabled ~= false and "1" or "0") .. "\n")
 	file:write("sidebarCompact=" .. (settings.sidebarCompact and "1" or "0") .. "\n")
 	file:write("toastEnabled=" .. (settings.toastEnabled ~= false and "1" or "0") .. "\n")
+	file:write("smiFxEnabled=" .. (settings.smiFxEnabled ~= false and "1" or "0") .. "\n")
+	file:write("smiAccentColor=" .. tostring(settings.smiAccentColor or 0xFF00BABE) .. "\n")
 	file:write("homeShowLogo=" .. (settings.homeShowLogo and "1" or "0") .. "\n")
 	file:write("homeShowSummary=" .. ((settings.homeShowSummary ~= false) and "1" or "0") .. "\n")
 	file:write("homeShowTiles=" .. ((settings.homeShowTiles ~= false) and "1" or "0") .. "\n")
@@ -8839,6 +8841,8 @@ function loadConfig()
 					elseif k == "uiGlassEnabled" then settings.uiGlassEnabled = (v == "1")
 					elseif k == "sidebarCompact" then settings.sidebarCompact = (v == "1")
 					elseif k == "toastEnabled" then settings.toastEnabled = (v == "1")
+					elseif k == "smiFxEnabled" then settings.smiFxEnabled = (v == "1")
+					elseif k == "smiAccentColor" then settings.smiAccentColor = tonumber(v) or 0xFF00BABE
 					elseif k == "homeShowLogo" then settings.homeShowLogo = (v == "1")
 					elseif k == "homeShowSummary" then settings.homeShowSummary = (v == "1")
 					elseif k == "homeShowTiles" then settings.homeShowTiles = (v == "1")
@@ -9260,7 +9264,7 @@ elseif pendingResourcesBuffer[resKey] then
     end)
     
     if not ok then
-        print("ResHelper: onReceivePacket error: " .. tostring(err))
+        print("ArzFinanceHub: onReceivePacket error: " .. tostring(err))
     end
 end
 -- ====== LEADERBOARD FUNCTIONS ======
@@ -9987,7 +9991,7 @@ function initAfterSpawn()
     if not inventoryCache[5996] then
         inventoryCache[5996] = {}
     end
-    sampAddChatMessage(string.format(SCRIPT_PREFIX.."ResHelper загружен! /rh - меню. Версия: %s", scr.version), SCRIPT_COLOR)
+    sampAddChatMessage(string.format(SCRIPT_PREFIX.."ArzFinanceHub загружен! /afh - меню. Версия: %s", scr.version), SCRIPT_COLOR)
     if settings.talonAutoScanEnabled or settings.cryptoAutoScanEnabled then
         lua_thread.create(function()
             wait(500)
@@ -10259,7 +10263,7 @@ function runMainLoop()
         if os.time() - lastIncomeGoalSync >= 15 then
             lastIncomeGoalSync = os.time()
             local ok, err = pcall(refreshHomeDashboard)
-            if not ok then print("ResHelper: refreshHomeDashboard error: " .. tostring(err)) end
+            if not ok then print("ArzFinanceHub: refreshHomeDashboard error: " .. tostring(err)) end
         end
 		if pricesRetryPending and os.time() >= pricesRetryAt then
             pricesRetryPending = false
@@ -10291,7 +10295,7 @@ function runMainLoop()
             if ok1 then
                 lastDailyReportDate, lastWeeklyReportKey = r1, r2
             else
-                print("ResHelper: processTelegramReports error: " .. tostring(r1))
+                print("ArzFinanceHub: processTelegramReports error: " .. tostring(r1))
                 if tostring(r1):find("not enough memory") then
                     reportsBackoffUntil = os.time() + 60
                     if os.time() - lastMemErrorNotify > 60 then
@@ -10306,7 +10310,7 @@ function runMainLoop()
             if ok2 then
                 lastLbDailyDate, lastLbWeeklyDate = r3, r4
             else
-                print("ResHelper: processLeaderboard error: " .. tostring(r3))
+                print("ArzFinanceHub: processLeaderboard error: " .. tostring(r3))
             end
         end
 if not achievementUpdateTime or os.time() - achievementUpdateTime >= 60 then
@@ -10409,7 +10413,7 @@ function processTgQueue()
                 if msg.retries <= 3 then
                     table.insert(tgMessageQueue, 1, msg)
                 else
-                    print("ResHelper TG: сообщение потеряно после 3 попыток (таймаут)")
+                    print("ArzFinanceHub TG: сообщение потеряно после 3 попыток (таймаут)")
                 end
                 return
             end
@@ -10420,12 +10424,12 @@ function processTgQueue()
                     local resultText = asyncReq:get()
                     local respOk = resultText and resultText:match('"ok":(%a+)')
                     if respOk ~= "true" then
-                        print("ResHelper TG: ошибка ответа Telegram: " .. tostring(resultText))
+                        print("ArzFinanceHub TG: ошибка ответа Telegram: " .. tostring(resultText))
                         msg.retries = (msg.retries or 0) + 1
                         if msg.retries <= 3 then
                             table.insert(tgMessageQueue, 1, msg)
                         else
-                            print("ResHelper TG: сообщение потеряно после 3 попыток (ответ ошибки)")
+                            print("ArzFinanceHub TG: сообщение потеряно после 3 попыток (ответ ошибки)")
                         end
                     end
                     return
@@ -10435,7 +10439,7 @@ function processTgQueue()
                     if msg.retries <= 3 then
                         table.insert(tgMessageQueue, 1, msg)
                     else
-                        print("ResHelper TG: сообщение потеряно после 3 попыток (canceled)")
+                        print("ArzFinanceHub TG: сообщение потеряно после 3 попыток (canceled)")
                     end
                     return
                 end
@@ -10445,7 +10449,7 @@ function processTgQueue()
                 if msg.retries <= 3 then
                     table.insert(tgMessageQueue, 1, msg)
                 else
-                    print("ResHelper TG: сообщение потеряно после 3 попыток (ошибка потока: " .. tostring(err) .. ")")
+                    print("ArzFinanceHub TG: сообщение потеряно после 3 попыток (ошибка потока: " .. tostring(err) .. ")")
                 end
                 return
             end
@@ -10533,7 +10537,7 @@ TALON_MAX_SINGLE = 1000 -- максимум талонов AZ за один ра
 function addTalonAZ(amount)
     if not amount or amount <= 0 then return end
     if amount > TALON_MAX_SINGLE then
-        print("ResHelper: отброшен аномальный прирост талонов AZ: " .. tostring(amount))
+        print("ArzFinanceHub: отброшен аномальный прирост талонов AZ: " .. tostring(amount))
         return
     end
     if paydayActive then
@@ -10577,12 +10581,12 @@ function safeThreadCreate(func)
         lua_thread.create(function()
             local success, error_msg = pcall(func)
             if not success then
-                print("ResHelper: Thread error: " .. tostring(error_msg))
+                print("ArzFinanceHub: Thread error: " .. tostring(error_msg))
             end
         end)
     end)
     if not ok then
-        print("ResHelper: Failed to create thread: " .. tostring(err))
+        print("ArzFinanceHub: Failed to create thread: " .. tostring(err))
     end
 end
 function extractChatMessageBody(text)
@@ -10981,7 +10985,7 @@ function rhHandCheckRented(cleanText)
     end
     RH_INV.ver = RH_INV.ver + 1
     RH_HR.success, RH_HR.resync = false, true
-    RH_HR.why = "Сдался другой предмет: «" .. got .. "» вместо «" .. job.name .. "». Сдача остановлена."
+    RH_HR.why = "Сдался другой предмет: " .. got .. " вместо " .. job.name .. ". Сдача остановлена."
 end
 function rhHandOnMsg(cleanText)
     if (cleanText:find("[Аренда]", 1, true) or cleanText:find("[АРЕНДА]", 1, true))
@@ -11026,7 +11030,7 @@ function rhHandOnMsg(cleanText)
         end)
     end
     if settings.chatNotifyEnabled then
-        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда с рук от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+        sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда с рук от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
     end
     return true
 end
@@ -11062,7 +11066,7 @@ function rhCarSave(nick, amount)
         end)
     end
     if settings.chatNotifyEnabled then
-        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда авто от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+        sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда авто от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
     end
     return true
 end
@@ -11105,7 +11109,7 @@ function rhGuardSave(nick, amount, name)
             local mskDate = os.date("!*t", mskTimestamp)
             local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
             local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
-            local msg = "&#128170; <b>Аренда охранника" .. (name and (" «" .. name .. "»") or "") .. "</b>\n\n" ..
+            local msg = "&#128170; <b>Аренда охранника" .. (name and (" " .. name .. "") or "") .. "</b>\n\n" ..
                         "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
                         "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
                         "&#128338; Время: " .. timeStr .. " (МСК)\n" ..
@@ -11115,7 +11119,7 @@ function rhGuardSave(nick, amount, name)
         end)
     end
     if settings.chatNotifyEnabled then
-        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда охранника от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+        sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда охранника от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
     end
     return true
 end
@@ -11572,7 +11576,7 @@ end
                     end
                     
                     if settings.chatNotifyEnabled then
-                        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда комнаты от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+                        sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда комнаты от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
                     end
                 end
                 return
@@ -11623,7 +11627,7 @@ end
                 end
                 
                 if settings.chatNotifyEnabled then
-                    sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+                    sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
                 end
             end
             return
@@ -12050,7 +12054,7 @@ end
     end)
     
     if not ok then
-        print("ResHelper: onServerMessage error: " .. tostring(err))
+        print("ArzFinanceHub: onServerMessage error: " .. tostring(err))
     end
 end
 function hook.onCreate3DText(id, color, position, distance, testLOS, attachedPlayerId, attachedVehicleId, text)
@@ -12085,7 +12089,7 @@ function hook.onCreate3DText(id, color, position, distance, testLOS, attachedPla
         end
     end)
     if not ok then
-        print("ResHelper: onCreate3DText error: " .. tostring(err))
+        print("ArzFinanceHub: onCreate3DText error: " .. tostring(err))
     end
 end
 function hook.onDisplayGameText(style, tm, text)
@@ -12122,7 +12126,7 @@ function hook.onDisplayGameText(style, tm, text)
     end)
     
     if not ok then
-        print("ResHelper: onDisplayGameText error: " .. tostring(err))
+        print("ArzFinanceHub: onDisplayGameText error: " .. tostring(err))
     end
 end
 function hook.onShowDialog(id, style, title, button1, button2, text)
@@ -12372,13 +12376,13 @@ function hook.onShowDialog(id, style, title, button1, button2, text)
     end)
     
 if not ok then
-        print("ResHelper: onShowDialog error: " .. tostring(err))
+        print("ArzFinanceHub: onShowDialog error: " .. tostring(err))
         if scanState.active then
             scanState.active = false
             scanState.scanning = false
             scanState.waitForInventory = false
             scanState.statusText = "Ошибка сканирования"
-            sampAddChatMessage("{FF0000}[ResHelper] Ошибка при сканировании инвентаря. Попробуйте ещё раз.", -1)
+            sampAddChatMessage("{FF0000}[ArzFinanceHub] Ошибка при сканировании инвентаря. Попробуйте ещё раз.", -1)
         end
     elseif err == true then
         return false
@@ -12392,16 +12396,20 @@ function styleWin()
     local clr = imgui.Col
     local ImVec4 = imgui.ImVec4
     style.WindowTitleAlign = imgui.ImVec2(0.5, 0.5)
-    style.ScrollbarSize = 15.0
-    style.WindowRounding = 2.0
-    style.ChildWindowRounding = 2.0
-    style.FrameRounding = 3.0
-    style.FramePadding = imgui.ImVec2(5, 3)
-    style.ItemSpacing = imgui.ImVec2(5.0, 4.0)
-    style.ScrollbarRounding = 0
-    style.GrabMinSize = 8.0
-    style.GrabRounding = 1.0
+    style.ScrollbarSize = 9.0
+    style.WindowRounding = 16.0
+    style.ChildWindowRounding = 12.0
+    style.FrameRounding = 10.0
+    style.FramePadding = imgui.ImVec2(11, 7)
+    style.ItemSpacing = imgui.ImVec2(8.0, 6.0)
+    style.ScrollbarRounding = 8.0
+    style.GrabMinSize = 13.0
+    style.GrabRounding = 6.0
     style.ButtonTextAlign = imgui.ImVec2(0.5, 0.5)
+    if SMI_UI and SMI_UI.applyStyle then
+        pcall(SMI_UI.applyStyle)
+        return
+    end
     colors[clr.FrameBg]                = ImVec4(0.20, 0.20, 0.20, 0.54)
     colors[clr.FrameBgHovered]         = ImVec4(0.30, 0.30, 0.30, 0.40)
     colors[clr.FrameBgActive]          = ImVec4(0.26, 0.98, 0.26, 0.30)
@@ -12469,18 +12477,65 @@ rhBigFont = nil
 rhBigFontTried = false
 function imgui.BeforeDrawFrame()
     RT.active = false
-    rhBeforeDrawFramePart1()
-    if not rhBigFontTried then
-        rhBigFontTried = true
+    if not SMI_UI.fontsTried then
+        SMI_UI.fontsTried = true
         pcall(function()
+            local fio = imgui.GetIO()
+            local cyr = fio.Fonts:GetGlyphRangesCyrillic()
             local fontsDir = getFolderPath(0x14)
-            local candidates = {fontsDir .. "\\segoeuib.ttf", fontsDir .. "\\arialbd.ttf", fontsDir .. "\\arial.ttf"}
-            for _, path in ipairs(candidates) do
-                if doesFileExist(path) then
-                    local fio = imgui.GetIO()
-                    rhBigFont = fio.Fonts:AddFontFromFileTTF(path, 28.0, imgui.ImFontConfig(), fio.Fonts:GetGlyphRangesCyrillic())
-                    break
+            local candidates = {
+                getWorkingDirectory() .. "\\resource\\fonts\\EagleSans-Regular.ttf",
+                fontsDir .. "\\segoeuib.ttf",
+                fontsDir .. "\\arialbd.ttf",
+                fontsDir .. "\\arial.ttf",
+                fontsDir .. "\\tahomabd.ttf",
+                fontsDir .. "\\tahoma.ttf",
+            }
+            local fontPath = nil
+            for _, p in ipairs(candidates) do
+                if doesFileExist(p) then fontPath = p; break end
+            end
+            local tiOk, tiMod = pcall(require, 'tabler_icons')
+            local function mergeIcons(sz)
+                if tiOk and tiMod and tiMod.get_font_data_base85 then
+                    local icfg = imgui.ImFontConfig()
+                    icfg.MergeMode = true
+                    icfg.PixelSnapH = true
+                    if not SMI_UI.iconRanges then
+                        SMI_UI.iconRanges = imgui.ImGlyphRanges({ tiMod.min_range, tiMod.max_range })
+                    end
+                    fio.Fonts:AddFontFromMemoryCompressedBase85TTF(tiMod.get_font_data_base85(), sz, icfg, SMI_UI.iconRanges)
                 end
+            end
+            local function mergeFA(sz)
+                local fa1 = getWorkingDirectory() .. "/ResHelper/files/font-icon.ttf"
+                if doesFileExist(fa1) then
+                    local fcfg = imgui.ImFontConfig()
+                    fcfg.MergeMode = true
+                    fa_font = fio.Fonts:AddFontFromFileTTF(fa1, sz, fcfg, fa_glyph_ranges)
+                end
+                local fa2 = getWorkingDirectory() .. "/ResHelper/files/fAwesome6.ttf"
+                if doesFileExist(fa2) then
+                    local fcfg = imgui.ImFontConfig()
+                    fcfg.MergeMode = true
+                    fa_font_awesome = fio.Fonts:AddFontFromFileTTF(fa2, sz, fcfg, fa_glyph_ranges)
+                end
+            end
+            if fontPath then
+                -- FIRST font added becomes default ImGui font (main 16.5px with Tabler + FA merged!)
+                SMI_UI.fonts.main = fio.Fonts:AddFontFromFileTTF(fontPath, 16.5, imgui.ImFontConfig(), cyr)
+                mergeIcons(16.5)
+                mergeFA(14.5)
+                SMI_UI.fonts.small = fio.Fonts:AddFontFromFileTTF(fontPath, 13.5, imgui.ImFontConfig(), cyr)
+                mergeIcons(13.5)
+                SMI_UI.fonts.big = fio.Fonts:AddFontFromFileTTF(fontPath, 26.0, imgui.ImFontConfig(), cyr)
+                mergeIcons(26.0)
+                SMI_UI.fonts.huge = fio.Fonts:AddFontFromFileTTF(fontPath, 38.0, imgui.ImFontConfig(), cyr)
+                mergeIcons(38.0)
+                rhBigFont = SMI_UI.fonts.big
+                SMI_UI.fontsLoaded = true
+            else
+                rhBeforeDrawFramePart1()
             end
         end)
     end
@@ -13110,7 +13165,7 @@ function rhSetPageLook()
     end
     rhSetCaption(u8("Главный экран"))
     local items = {
-        {"homeLogo", fa.ICON_STAR, "Логотип сверху", "Баннер ResHelper над сводкой", cb_homeShowLogo, "homeShowLogo", "Картинка-баннер ResHelper над сводкой, как в прошлых версиях."},
+        {"homeLogo", fa.ICON_STAR, "Логотип сверху", "Баннер ArzFinanceHub над сводкой", cb_homeShowLogo, "homeShowLogo", "Картинка-баннер ArzFinanceHub над сводкой, как в прошлых версиях."},
         {"homeSummary", fa.ICON_MONEY, "Сводка дохода за сегодня", "Большая карточка и полоса структуры дохода", cb_homeShowSummary, "homeShowSummary", "Большая карточка с доходом за сегодня и полосой структуры дохода."},
         {"homeTiles", fa.ICON_LIST, "Плитки источников дохода", "Пейдей, Ферма, Шахта, Лесопилка и другие", cb_homeShowTiles, "homeShowTiles", "Плитки Пейдей, Ферма, Шахта, Лесопилка и т.д."},
         {"homeGoals", fa.ICON_BULLSEYE, "Цели", "Цели на сегодня и кольцо Цель дня", cb_homeShowGoals, "homeShowGoals", "Карточка \"Цели на сегодня\" и кольцо \"Цель дня\" в сводке."},
@@ -13248,7 +13303,7 @@ function rhSetPageTelegram()
             local timeStr = string.format("%02d:%02d", math.floor((now % 86400) / 3600), math.floor((now % 3600) / 60))
             local dateStr = getGameDate()
             local msg = string.format(
-                "<b>ResHelper подключен!</b>\n" ..
+                "<b>ArzFinanceHub подключен!</b>\n" ..
                 "Уведомления в тг включены.\n" ..
                 "Время: %s (МСК)\n" ..
                 "Дата: %s",
@@ -13392,7 +13447,7 @@ function rhSetHero()
     local dl = imgui.GetWindowDrawList()
     rhSetIcon(dl, pos.x + 36, pos.y + h / 2, 18, fa.ICON_COG, pal.accent, bg, 0)
     dl:PushClipRect(imgui.ImVec2(pos.x + 68, pos.y), imgui.ImVec2(pos.x + w - 160, pos.y + h), true)
-    dl:AddText(imgui.ImVec2(pos.x + 68, pos.y + 14), pal.title, u8("Настройки ResHelper"))
+    dl:AddText(imgui.ImVec2(pos.x + 68, pos.y + 14), pal.title, u8("Настройки ArzFinanceHub"))
     dl:AddText(imgui.ImVec2(pos.x + 68, pos.y + 35), pal.sub, needSave and u8("Есть несохранённые изменения") or u8("Изменения применяются сразу"))
     dl:PopClipRect()
     if rhSetBtn("saveAll", fa.ICON_FLOPPY_O, needSave and u8("Сохранить") or u8("Сохранено"), pos.x + w - 146, pos.y + 15, 130, needSave and "warn" or nil, 34) then
@@ -13407,19 +13462,50 @@ function drawSettingsTab()
     if not settingsPage then settingsPage = 0 end
     if not rhSetOpen then rhSetOpen = {} end
     if not rhSetSnd then rhSetSnd = {} end
-    rhSetHero()
-    local w = imgui.GetWindowWidth() - 25
-    local names = {u8("Вид"), u8("Звук и чат"), u8("Telegram"), u8("Оверлей"), u8("Данные")}
-    local icons = {fa.ICON_DESKTOP, fa.ICON_MUSIC, fa.ICON_PAPER_PLANE, fa.ICON_PAINT_BRUSH, fa.ICON_MONEY}
-    local c = SegmentedTabs("settings_pages", names, settingsPage, nil, (w >= 560) and icons or nil)
-    if c then settingsPage = c end
-    imgui.Dummy(imgui.ImVec2(1, 2))
-    if settingsPage == 0 then rhSetPageLook()
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local pages = {
+        { id = 0, label = "Оформление", icon = "palette" },
+        { id = 1, label = "Звук и чат", icon = "volume" },
+        { id = 2, label = "Telegram",   icon = "brand-telegram" },
+        { id = 3, label = "Оверлеи",    icon = "eye" },
+        { id = 4, label = "Данные",     icon = "database" },
+    }
+    local dl = imgui.GetWindowDrawList()
+    local p0 = imgui.GetCursorScreenPos()
+    local sx, sy, ph = p0.x, p0.y, SC(32)
+    for _, pg in ipairs(pages) do
+        local isAct = (settingsPage == pg.id)
+        local ic = SMI_UI.icon(pg.icon)
+        local lbl = (ic ~= "" and (ic .. "  ") or "") .. u8(pg.label)
+        local tsz = imgui.CalcTextSize(lbl)
+        local bw = math.floor(tsz.x + SC(24))
+        imgui.SetCursorScreenPos(SMI_UI.v2(sx, sy))
+        imgui.InvisibleButton("##smiset_pg_" .. pg.id, SMI_UI.v2(bw, ph))
+        local hov = imgui.IsItemHovered()
+        if imgui.IsItemClicked() then settingsPage = pg.id end
+        local hv = SMI_UI.hover("smiset_pg_" .. pg.id, hov)
+        if isAct then
+            SMI_UI.glowRect(dl, sx, sy, sx + bw, sy + ph, C.ACCENT, SC(10), SC(5), 0.28)
+            SMI_UI.gradRect(dl, sx, sy, sx + bw, sy + ph, C.ACCENT, C.ACCENT2, SC(10))
+        elseif hv > 0.01 then
+            dl:AddRectFilled(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + bw, sy + ph), SMI_UI.u32(SMI_UI.a(C.HOVER, C.HOVER.w * hv)), SC(10))
+        else
+            dl:AddRectFilled(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + bw, sy + ph), SMI_UI.u32(C.SURFACE), SC(10))
+        end
+        dl:AddRect(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + bw, sy + ph),
+            SMI_UI.u32(isAct and SMI_UI.a(C.ACCENT, 0.70) or C.EDGE), SC(10), 15, 1.0)
+        dl:AddText(SMI_UI.v2(sx + (bw - tsz.x) / 2, sy + (ph - tsz.y) / 2),
+            SMI_UI.u32(isAct and C.ON_ACC or SMI_UI.lerpC(C.DIM, C.TEXT, hv)), lbl)
+        sx = sx + bw + SC(8)
+    end
+    imgui.SetCursorScreenPos(SMI_UI.v2(p0.x, sy + ph + SC(12)))
+    if settingsPage == 0 then SMI_UI.renderAppearancePage()
     elseif settingsPage == 1 then rhSetPageSound()
     elseif settingsPage == 2 then rhSetPageTelegram()
     elseif settingsPage == 3 then rhSetPageOverlay()
     else rhSetPageData() end
-    imgui.Dummy(imgui.ImVec2(1, 8))
+    imgui.Dummy(SMI_UI.v2(1, SC(8)))
 end
 function getSpawnTimers()
     local msk = getMoscowTime()
@@ -15877,15 +15963,15 @@ function RI.list(dl, c, x, y, w, ACC, bg, brd, K)
         if K.kind == "rent" then
             ctext(1, ry, rowH, e.nick or "", C.text)
             if e.rentType == "set" and e.setName then
-                cl = rhFitText(u8("Сет «" .. e.setName .. "»"), colW[2] - 24)
+                cl = rhFitText(u8("Сет " .. e.setName .. ""), colW[2] - 24)
             elseif e.rentType == "guard" and e.setName then
-                cl = rhFitText(u8("Охранник «" .. e.setName .. "»"), colW[2] - 24)
+                cl = rhFitText(u8("Охранник " .. e.setName .. ""), colW[2] - 24)
             end
             local pw = imgui.CalcTextSize(cl).x + 20
             rhPill(dl, colX[2] + (colW[2] - pw) / 2, ry + (rowH - 22) / 2, cl, ccol)
             if hv and (e.rentType == "set" or e.rentType == "guard") and e.setName and PD.hov(colX[2], ry, colW[2], rowH) then
                 rhTipBegin()
-                imgui.Text(u8((e.rentType == "guard" and "Получено с охранника «" or "Получено с сета «") .. e.setName .. "»"))
+                imgui.Text(u8((e.rentType == "guard" and "Получено с охранника " or "Получено с сета ") .. e.setName .. ""))
                 if e.rentType == "set" then imgui.TextColored(PD.vec4(C.mute), u8("Предметов сдано: " .. (e.items or 0))) end
                 rhTipEnd()
             end
@@ -16019,7 +16105,7 @@ function rhSetSave(nick, amount, name, cnt)
             local mskDate = os.date("!*t", mskTimestamp)
             local timeStr = string.format("%02d:%02d", mskDate.hour, mskDate.min)
             local dateStr = string.format("%02d.%02d.%04d", mskDate.day, mskDate.month, mskDate.year)
-            local msg = "&#129309; <b>Аренда сета «" .. name .. "»</b>\n\n" ..
+            local msg = "&#129309; <b>Аренда сета " .. name .. "</b>\n\n" ..
                         "&#128100; Игрок: <b>" .. nick .. "</b>\n" ..
                         "&#128230; Предметов сдано: <b>" .. cnt .. "</b>\n" ..
                         "&#128176; Заработано: <b>" .. formatNumber(amount) .. "$</b>\n" ..
@@ -16030,7 +16116,7 @@ function rhSetSave(nick, amount, name, cnt)
         end)
     end
     if settings.chatNotifyEnabled then
-        sampAddChatMessage("{00FF00}[ResHelperIM] {FFFFFF}Аренда сета «" .. name .. "» от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
+        sampAddChatMessage("{00FF00}[ArzFinanceHub] {FFFFFF}Аренда сета " .. name .. " от " .. nick .. ": +" .. formatNumber(amount) .. "$", -1)
     end
 end
 
@@ -16304,7 +16390,7 @@ function rhGuardStart(gid, pid, hours, price)
     local nick = sampGetPlayerNickname(pid)
     local job = {gid = gid, name = g.name, pid = pid, nick = nick, hours = hours, price = price}
     if rhGuardBegin(job) then
-        rhGuardStatus("Сдаю охранника «" .. g.name .. "» игроку " .. nick .. "[" .. pid .. "]...")
+        rhGuardStatus("Сдаю охранника " .. g.name .. " игроку " .. nick .. "[" .. pid .. "]...")
     end
 end
 
@@ -16332,7 +16418,7 @@ function rhGuardDone()
     local g = RH_GDATA.byId[job.gid]
     if g then g.rent, g.rentText = 1, "Арендован" end
     RH_GRENT[job.gid] = os.time() + (tonumber(job.hours) or 0) * 3600
-    rhGuardFinish("Игрок " .. tostring(S.nick or job.nick) .. " принял аренду! «" .. job.name .. "» сдан на " .. job.hours .. " ч.", true)
+    rhGuardFinish("Игрок " .. tostring(S.nick or job.nick) .. " принял аренду! " .. job.name .. " сдан на " .. job.hours .. " ч.", true)
 end
 
 function rhGuardTick()
@@ -16470,7 +16556,7 @@ function rhGuardOnDialog(id, title, text)
     if st == "result" or st == "await" or st == "accepted" or st == "hidewait" then return false end
     if not isRent and not isMenu then
         if st == "menu" or st == "hide" or st == "target" or st == "hours" or st == "price" or st == "confirm" then
-            rhGuardAbort("Сдача остановлена: открылось окно «" .. ct .. "». Проверь, что в нём написано.")
+            rhGuardAbort("Сдача остановлена: открылось окно " .. ct .. ". Проверь, что в нём написано.")
         end
         return false
     end
@@ -16478,7 +16564,7 @@ function rhGuardOnDialog(id, title, text)
     if isMenu then
         if job.info then
             local infoRow, infoLine = rhGuardMenuRow(clean, "Информация об охраннике")
-            if not infoRow then return back("В меню охранника нет пункта «Информация об охраннике».") end
+            if not infoRow then return back("В меню охранника нет пункта Информация об охраннике.") end
             S.st, S.at = "infowait", now
             reply(1, infoRow, infoLine)
             return true
@@ -16488,7 +16574,7 @@ function rhGuardOnDialog(id, title, text)
         local rentRow, rentLine = rhGuardMenuRow(clean, "Сдать охранника в аренду")
         if st == "hide" or (hideRow and not rentRow) then
             if not hideRow then
-                return back("Охранник призван, а пункта «Спрятать» в его меню нет. Спрячь его вручную и попробуй снова.")
+                return back("Охранник призван, а пункта Спрятать в его меню нет. Спрячь его вручную и попробуй снова.")
             end
             rhGuardStatus("Охранник призван: прячу его, иначе сервер не даст его сдать...")
             S.st, S.at, S.revHide = "hidewait", now, RH_GDATA.rev
@@ -16496,7 +16582,7 @@ function rhGuardOnDialog(id, title, text)
             return true
         end
         if not rentRow then
-            return back("В меню охранника нет пункта «Сдать охранника в аренду». Сдай его вручную.")
+            return back("В меню охранника нет пункта Сдать охранника в аренду. Сдай его вручную.")
         end
         S.st, S.at = "target", now
         reply(1, rentRow, rentLine)
@@ -16762,7 +16848,7 @@ function rhGuardShowRent(gid, auto)
     local g = RH_GDATA.byId[gid]
     if not g or (g.rent or 0) == 0 then return false end
     if rhGuardBegin({rentinfo = true, gid = gid, name = g.name, auto = auto}) then
-        if not auto then rhGuardStatus("Узнаю срок аренды охранника «" .. g.name .. "»...") end
+        if not auto then rhGuardStatus("Узнаю срок аренды охранника " .. g.name .. "...") end
         return true
     end
     return false
@@ -16773,7 +16859,7 @@ function rhGuardShowInfo(gid, auto)
     local g = RH_GDATA.byId[gid]
     if not g or (g.rent or 0) ~= 0 then return false end
     if rhGuardBegin({info = true, gid = gid, name = g.name, auto = auto}) then
-        if not auto then rhGuardStatus("Загружаю информацию об охраннике «" .. g.name .. "»...") end
+        if not auto then rhGuardStatus("Загружаю информацию об охраннике " .. g.name .. "...") end
         return true
     end
     return false
@@ -16835,7 +16921,7 @@ function rhGuardListDraw(cdl, rowW, ACC, U, locked)
     pcall(rhGuardInfoLoad)
     RH_GI.want = os.clock()
     if #G.list == 0 then
-        cdl:AddText(imgui.GetCursorScreenPos(), C.mute, u8(G.at and "Охранников нет" or "Список не загружен, нажми «Обновить»"))
+        cdl:AddText(imgui.GetCursorScreenPos(), C.mute, u8(G.at and "Охранников нет" or "Список не загружен, нажми Обновить"))
         return
     end
     for _, g in ipairs(G.list) do
@@ -17122,7 +17208,7 @@ function rhHandShowInfo(itemId, wantSlot)
             if e.item == itemId and (not slot or s < slot) then slot = s end
         end
     end
-    if not slot then return no("Предмета «" .. rhItemName(itemId) .. "» нет в инвентаре, нажми «Обновить».") end
+    if not slot then return no("Предмета " .. rhItemName(itemId) .. " нет в инвентаре, нажми Обновить.") end
     local key = rhInfoKey(itemId, wantSlot)
     RH_INFO.pending, RH_INFO.sent = key, false
     pcall(rhInfoDbgStart, itemId)
@@ -17154,7 +17240,7 @@ function rhHandShowInfoOld(itemId)
     for _, e in pairs(RH_INV.items) do
         if e.item == itemId then has = true; break end
     end
-    if not has then return no("Предмета «" .. rhItemName(itemId) .. "» нет в инвентаре, нажми «Обновить».") end
+    if not has then return no("Предмета " .. rhItemName(itemId) .. " нет в инвентаре, нажми Обновить.") end
     RH_INFO.pending = itemId
     pcall(rhInfoDbgStart, itemId)
     lua_thread.create(function()
@@ -17294,7 +17380,7 @@ function rhHandStart(itemId, slot, name, pid, hours, price)
         if e.item == itemId then copies[#copies + 1] = s end
     end
     table.sort(copies)
-    if #copies == 0 then return no("Предмета нет в инвентаре, нажми «Обновить».") end
+    if #copies == 0 then return no("Предмета нет в инвентаре, нажми Обновить.") end
     local rank = 0
     for i, s in ipairs(copies) do
         if s == slot then rank = i - 1 end
@@ -17312,7 +17398,7 @@ function rhHandStart(itemId, slot, name, pid, hours, price)
         end
     end
     if #free == 0 then
-        return no("Все копии «" .. name .. "» уже в аренде, ближайшая освободится " .. os.date("%d.%m в %H:%M", soonest) .. ".")
+        return no("Все копии " .. name .. " уже в аренде, ближайшая освободится " .. os.date("%d.%m в %H:%M", soonest) .. ".")
     end
     local order = {}
     for _, i in ipairs(free) do order[#order + 1] = i end
@@ -17323,7 +17409,7 @@ function rhHandStart(itemId, slot, name, pid, hours, price)
         hours = hours, price = price, order = order, copies = copies, try = 1, sent = {}, reopened = false}
     RH_HR.reply = nil
     RH_HR.st, RH_HR.at = "open", os.clock() + 1.5
-    rhHandSay("Сдаю «" .. name .. "» игроку " .. RH_HR.job.nick .. "[" .. pid .. "]...", nil)
+    rhHandSay("Сдаю " .. name .. " игроку " .. RH_HR.job.nick .. "[" .. pid .. "]...", nil)
     sampSendChat("/invent")
 end
 
@@ -17461,7 +17547,7 @@ function rhHandOnDialog(id, title, text)
     if role == "CONFIRM" then
         local wrong = rhHandDialogWrongItem(t, job)
         if wrong then
-            return stop("В окне аренды другой предмет: «" .. wrong .. "» вместо «" .. job.name .. "». Предложение не отправлено.")
+            return stop("В окне аренды другой предмет: " .. wrong .. " вместо " .. job.name .. ". Предложение не отправлено.")
         end
     end
     if role == "MINUTES" then return stop("Этот предмет сдаётся по минутам, пока не поддерживается.") end
@@ -17629,7 +17715,7 @@ function rhSetEditorSave(U)
     end
     rhPresetsSave()
     U.preset, U.edit = idx, nil
-    rhHandSay("Сет «" .. name .. "» сохранён: " .. #items .. " шт.", true)
+    rhHandSay("Сет " .. name .. " сохранён: " .. #items .. " шт.", true)
 end
 
 function rhPresetQueue(p)
@@ -17669,7 +17755,7 @@ function rhSetListDraw(cdl, rowW, ACC, U)
     if #pl == 0 then
         local p0 = imgui.GetCursorScreenPos()
         cdl:AddText(P(p0.x + 6, p0.y + 4), C.mute, u8("Сетов пока нет"))
-        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, u8("Нажми «Новый сет», чтобы собрать первый"))
+        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, u8("Нажми Новый сет, чтобы собрать первый"))
         return
     end
     local busy = rhHandBusy() or RH_SET.active
@@ -17751,7 +17837,7 @@ function rhSetBoxDraw(dl, ix, y, iw, bg, brd, ACC, U)
 end
 function rhPresetSaveCurrent(U)
     if #U.multi == 0 then
-        return rhHandSay("Сначала во вкладке «Сеты» отметь предметы для пресета.", false)
+        return rhHandSay("Сначала во вкладке Сеты отметь предметы для пресета.", false)
     end
     local name = u8:decode(U.pname.v):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = "Пресет " .. (#RH_PRESETS.list + 1) end
@@ -17766,7 +17852,7 @@ function rhPresetSaveCurrent(U)
     if found then RH_PRESETS.list[found] = p else RH_PRESETS.list[#RH_PRESETS.list + 1] = p end
     rhPresetsSave()
     U.pname.v = ""
-    rhHandSay("Пресет «" .. name .. "» сохранён: " .. #items .. " шт.", true)
+    rhHandSay("Пресет " .. name .. " сохранён: " .. #items .. " шт.", true)
 end
 
 function rhPresetQueue(p)
@@ -17816,8 +17902,8 @@ function rhPresetDrawList(cdl, rowW, ACC, U)
     if #pl == 0 then
         local p0 = imgui.GetCursorScreenPos()
         cdl:AddText(P(p0.x + 6, p0.y + 4), C.mute, u8("Пресетов пока нет"))
-        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, rhFitText(u8("Во вкладке «Сеты» выбери предметы, часы и цену,"), rowW - 12))
-        cdl:AddText(P(p0.x + 6, p0.y + 42), C.dim, rhFitText(u8("затем здесь введи название и нажми «Сохранить»."), rowW - 12))
+        cdl:AddText(P(p0.x + 6, p0.y + 24), C.dim, rhFitText(u8("Во вкладке Сеты выбери предметы, часы и цену,"), rowW - 12))
+        cdl:AddText(P(p0.x + 6, p0.y + 42), C.dim, rhFitText(u8("затем здесь введи название и нажми Сохранить."), rowW - 12))
         return
     end
     local busy = rhHandBusy() or RH_SET.active
@@ -17955,13 +18041,13 @@ function rhHandDraw()
     rhIconBadge(dl, x + 30, y + 30, 14, (rawget(fa, "ICON_ARCHIVE") or fa.ICON_BRIEFCASE), ACC, bg, 0)
     local query = cp1251Lower(u8:decode(U.search.v))
     local rows = rhInvRows(query)
-    local title, sub = "Инвентарь", RH_INV.full and ("Найдено предметов: " .. #rows) or "Нет данных, нажми «Обновить»"
+    local title, sub = "Инвентарь", RH_INV.full and ("Найдено предметов: " .. #rows) or "Нет данных, нажми Обновить"
     if mode == 1 and editing then
         title, sub = U.edit.idx and "Изменение сета" or "Новый сет", "Выбрано предметов: " .. #U.multi
     elseif mode == 1 then
         title, sub = "Мои сеты", "Сохранено: " .. #RH_PRESETS.list
     elseif mode == 2 then
-        title, sub = "Охранники", RH_GDATA.at and ("Найдено охранников: " .. #RH_GDATA.list) or "Нет данных, нажми «Обновить»"
+        title, sub = "Охранники", RH_GDATA.at and ("Найдено охранников: " .. #RH_GDATA.list) or "Нет данных, нажми Обновить"
     end
     dl:AddText(P(x + 56, y + 15), 0xFFFFFFFF, u8(title))
     dl:AddText(P(x + 56, y + 33), C.mute, u8(sub))
@@ -20437,22 +20523,22 @@ OV_IMGUI.TextColored = function(col, text)
 end
 
 OV_META = {
-    farm    = { accent = {0.10, 0.90, 0.57}, icon = fa.ICON_LEAF,   resCols = { flax = 0xFF78C85A, cotton = 0xFFF0F0F0, rare_tkan = 0xFFB672F4, water = 0xFFFFA040, dye = 0xFFFA8BA7, coal = 0xFF8A92A0 } },
-    mine    = { accent = {0.22, 0.67, 1.00}, icon = fa.ICON_GAVEL,  resCols = { stone = 0xFFB4BAC4, metal = 0xFF7AA4C8, bronze = 0xFF3C82CD, silver = 0xFFD2DCE6, gold = 0xFF38C8F8, diamond = 0xFFFFE040, tkan = 0xFFB672F4, splav = 0xFFFF8A3D, materia = 0xFF7C4DFF, azbox = 0xFFFFCC00 } },
-    sawmill = { accent = {0.60, 0.83, 0.20}, icon = fa.ICON_TREE,   resCols = { firewood = 0xFF6BA6D6, quality_wood = 0xFF34D399 } },
-    oil     = { accent = {0.98, 0.55, 0.65}, icon = fa.ICON_FIRE },
-    taxi    = { accent = {0.98, 0.78, 0.18}, icon = fa.ICON_TAXI },
-    incass  = { accent = {0.20, 0.80, 0.96}, icon = fa.ICON_MONEY },
-    road    = { accent = {0.35, 0.52, 1.00}, icon = fa.ICON_WRENCH },
+    farm    = { accent = {0.10, 0.90, 0.57}, tiIcon = "leaf",        icon = fa.ICON_LEAF,   resCols = { flax = 0xFF78C85A, cotton = 0xFFF0F0F0, rare_tkan = 0xFFB672F4, water = 0xFFFFA040, dye = 0xFFFA8BA7, coal = 0xFF8A92A0 } },
+    mine    = { accent = {0.22, 0.67, 1.00}, tiIcon = "hammer",      icon = fa.ICON_GAVEL,  resCols = { stone = 0xFFB4BAC4, metal = 0xFF7AA4C8, bronze = 0xFF3C82CD, silver = 0xFFD2DCE6, gold = 0xFF38C8F8, diamond = 0xFFFFE040, tkan = 0xFFB672F4, splav = 0xFFFF8A3D, materia = 0xFF7C4DFF, azbox = 0xFFFFCC00 } },
+    sawmill = { accent = {0.60, 0.83, 0.20}, tiIcon = "trees",       icon = fa.ICON_TREE,   resCols = { firewood = 0xFF6BA6D6, quality_wood = 0xFF34D399 } },
+    oil     = { accent = {0.98, 0.55, 0.65}, tiIcon = "gas-station", icon = fa.ICON_FIRE },
+    taxi    = { accent = {0.98, 0.78, 0.18}, tiIcon = "car",         icon = fa.ICON_TAXI },
+    incass  = { accent = {0.20, 0.80, 0.96}, tiIcon = "shield",      icon = fa.ICON_MONEY },
+    road    = { accent = {0.35, 0.52, 1.00}, tiIcon = "road",        icon = fa.ICON_WRENCH },
 }
 
 local function ovShortMoney(v)
     v = math.floor((tonumber(v) or 0) + 0.5)
     local a = math.abs(v)
-    if a >= 1000000000 then return string.format("%.2fkkk$", v / 1000000000)
-    elseif a >= 1000000 then return string.format("%.1fkk$", v / 1000000)
-    elseif a >= 1000 then return formatNumber(v) .. "$"
-    else return tostring(v) .. "$" end
+    if a >= 1000000000 then return ("$" .. string.format("%.2fB", v / 1000000000)):gsub("%.00B", "B")
+    elseif a >= 1000000 then return ("$" .. string.format("%.2fM", v / 1000000)):gsub("%.00M", "M")
+    elseif a >= 100000 then return "$" .. string.format("%.0fk", v / 1000)
+    else return "$" .. formatNumber(v) end
 end
 
 local function ovRatePerHour(amount)
@@ -20469,139 +20555,163 @@ end
 local function ovBeginV2(cfg, winName, title, metaKey, isActive, isPreview)
     local t = ovTheme()
     local meta = OV_META[metaKey] or OV_META.farm
+    local C = (SMI_UI and SMI_UI.C) or nil
     local acc = meta.accent
+    local accVec = imgui.ImVec4(acc[1], acc[2], acc[3], 1.0)
+    local acc2Vec = (SMI_UI and SMI_UI.partner and SMI_UI.partner(accVec)) or accVec
+    local bgBase = (C and C.BG_SIDE) or imgui.ImVec4(0.066, 0.070, 0.094, 1.0)
     local hovered = (not isPreview) and settings.overlayHideOnHover and isMouseOverOverlay(cfg)
-    local pad = math.max(10, t.padding or 10)
+    local pad = math.max(12, t.padding or 12)
+    local fs = t.fontScale or 1.0
     local st = {
-        t = t, meta = meta, acc = acc, active = isActive and true or false,
-        hovered = hovered and true or false, alpha = t.alpha,
+        t = t, meta = meta, acc = acc, accVec = accVec, acc2Vec = acc2Vec,
+        active = isActive and true or false,
+        hovered = hovered and true or false,
+        alpha = hovered and 0.0 or (t.alpha or 1.0),
+        bgAlpha = math.max(0.76, t.bgAlpha or 0.94),
         title = title, preview = isPreview and true or false,
-        pad = pad, hdrH = 34 * (t.fontScale or 1.0),
+        pad = pad, hdrH = math.floor(42 * fs + 0.5),
+        pushedFont = false,
+        bgBase = bgBase,
     }
     if not isPreview then
+        local initW = math.max(cfg.w or 268, 268)
         imgui.SetNextWindowPos(imgui.ImVec2(cfg.x, cfg.y), imgui.Cond.FirstUseEver)
-        imgui.SetNextWindowSize(imgui.ImVec2(cfg.w, cfg.h), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(initW, cfg.h or 160), imgui.Cond.FirstUseEver)
     end
-    local roundVal = math.max(t.rounding or 0, 12)
+    local roundVal = math.max(t.rounding or 0, 14)
     local roundVar = imgui.StyleVar.WindowRounding
     local bgCol = imgui.Col.WindowBg
     if isPreview then
-        roundVar = imgui.StyleVar.ChildWindowRounding or imgui.StyleVar.ChildRounding or roundVar
-        bgCol = imgui.Col.ChildWindowBg or imgui.Col.ChildBg or bgCol
+        roundVar = imgui.StyleVar.ChildWindowRounding or roundVar
+        bgCol = imgui.Col.ChildWindowBg or bgCol
     end
     imgui.PushStyleVar(roundVar, roundVal)
     imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
-    imgui.PushStyleVar(imgui.StyleVar.Alpha, hovered and 0.0 or t.alpha)
+    imgui.PushStyleVar(imgui.StyleVar.Alpha, hovered and 0.0 or (t.alpha or 1.0))
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
-    imgui.PushStyleColor(bgCol, ovVec4(t.bg, math.max(0.75, t.bgAlpha or 0.94)))
+    imgui.PushStyleColor(bgCol, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.ResizeGrip, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.ResizeGripHovered, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.ResizeGripActive, imgui.ImVec4(0, 0, 0, 0))
-    imgui.PushStyleColor(imgui.Col.Text, ovVec4(t.text))
+    imgui.PushStyleColor(imgui.Col.Text, (C and C.TEXT) or ovVec4(t.text))
+    if SMI_UI and SMI_UI.fonts and SMI_UI.fonts.main then
+        imgui.PushFont(SMI_UI.fonts.main)
+        st.pushedFont = true
+    end
     if isPreview then
         imgui.BeginChild(winName, imgui.ImVec2(cfg.w, cfg.h), false, imgui.WindowFlags.NoScrollbar + (imgui.WindowFlags.NoScrollWithMouse or 0))
     else
         imgui.Begin(winName, true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoTitleBar)
     end
-    imgui.SetWindowFontScale(t.fontScale or 1.0)
+    imgui.SetWindowFontScale(fs)
     local wp, ws = imgui.GetWindowPos(), imgui.GetWindowSize()
     local dl = imgui.GetWindowDrawList()
+    local P = imgui.ImVec2
     st.wp, st.ws, st.dl, st.round = wp, ws, dl, roundVal
     st.x = wp.x + pad
-    st.w = math.max(80, ws.x - pad * 2)
-    st.y = wp.y + st.hdrH + 8
+    st.w = math.max(120, ws.x - pad * 2)
+    st.y = wp.y + st.hdrH + 10
 
-    if not st.hovered then
-        local a = t.alpha
-        -- Soft tinted backdrop glow behind header
-        dl:AddRectFilled(imgui.ImVec2(wp.x + 1, wp.y + 1), imgui.ImVec2(wp.x + ws.x - 1, wp.y + st.hdrH), ovU32({acc[1] * 0.16 + 0.04, acc[2] * 0.16 + 0.04, acc[3] * 0.16 + 0.04}, 0.82 * a), roundVal, 3)
-        -- Top glowing accent line
-        dl:AddRectFilled(imgui.ImVec2(wp.x + 16, wp.y), imgui.ImVec2(wp.x + ws.x - 16, wp.y + 2), ovU32(acc, 0.92 * a), 1)
-        -- Header bottom divider
-        dl:AddLine(imgui.ImVec2(wp.x + pad, wp.y + st.hdrH), imgui.ImVec2(wp.x + ws.x - pad, wp.y + st.hdrH), ovU32({1, 1, 1}, 0.07 * a), 1.0)
+    if not st.hovered and SMI_UI then
+        local a = st.alpha
+        local bA = st.bgAlpha * a
+        -- Outer shadow & dark tinted glass base
+        dl:AddRectFilled(P(wp.x + 2, wp.y + 4), P(wp.x + ws.x + 2, wp.y + ws.y + 4), SMI_UI.u32(SMI_UI.a(C.BLACK, 0.36 * bA)), roundVal)
+        dl:AddRectFilled(wp, P(wp.x + ws.x, wp.y + ws.y), SMI_UI.u32(SMI_UI.a(bgBase, bA)), roundVal)
+        -- Soft tinted diagonal wash in upper section
+        SMI_UI.gradRect(dl, wp.x, wp.y, wp.x + ws.x, wp.y + st.hdrH + 28,
+            SMI_UI.a(accVec, 0.14 * bA), SMI_UI.a(accVec, 0.0), roundVal, 3, true)
+        -- Top glowing gradient accent line
+        SMI_UI.gradRect(dl, wp.x + roundVal, wp.y, wp.x + ws.x - roundVal, wp.y + 2,
+            SMI_UI.a(accVec, 0.95 * a), SMI_UI.a(acc2Vec, 0.95 * a), 1)
+        -- Subtle fading divider below header
+        SMI_UI.gradRect(dl, wp.x + pad, wp.y + st.hdrH, wp.x + ws.x - pad, wp.y + st.hdrH + 1,
+            SMI_UI.a(accVec, 0.30 * a), SMI_UI.a(C.WHITE, 0.04 * a), 0)
 
-        -- Icon chip
-        local chip = 22
+        -- Tabler IconBadge (no '?' ever!)
+        local chip = math.floor(26 * fs + 0.5)
         local cx, cy = wp.x + pad, wp.y + (st.hdrH - chip) / 2
-        dl:AddRectFilled(imgui.ImVec2(cx, cy), imgui.ImVec2(cx + chip, cy + chip), ovU32(acc, 0.20 * a), 6)
-        dl:AddRect(imgui.ImVec2(cx, cy), imgui.ImVec2(cx + chip, cy + chip), ovU32(acc, 0.55 * a), 6, 15, 1.0)
-        local ic = meta.icon or fa.ICON_STAR
-        local isz = imgui.CalcTextSize(ic)
-        dl:AddText(imgui.ImVec2(cx + (chip - isz.x) / 2, cy + (chip - isz.y) / 2), ovU32(acc, a), ic)
+        SMI_UI.IconBadge(dl, cx, cy, chip, meta.tiIcon or 'briefcase', accVec, 8)
 
-        -- Title
-        local tsz = imgui.CalcTextSize(title)
-        local tx = cx + chip + 8
-        dl:PushClipRect(imgui.ImVec2(tx, wp.y), imgui.ImVec2(wp.x + ws.x - 74, wp.y + st.hdrH), true)
-        dl:AddText(imgui.ImVec2(tx, wp.y + (st.hdrH - tsz.y) / 2), ovU32({0.96, 0.98, 1.0}, a), title)
-        dl:PopClipRect()
-
-        -- Right badge: Live timer pill if timer enabled, else status dot
+        -- Right badge: Live timer pill if timer enabled, else pulsing status dot
+        local rightReserve = pad + 18
         if settings.overlayTimerEnabled then
             local tmStr = (isPreview and "01:12:30") or (overlayTimer.running and overlayTimer.displayedTime or "00:00:00")
-            local tmCol = (isPreview or overlayTimer.running) and t.timer or t.muted
-            local tmSz = imgui.CalcTextSize(tmStr)
-            local pw = tmSz.x + 14
-            local ph = 18
-            local px = wp.x + ws.x - pad - pw
-            local py = wp.y + (st.hdrH - ph) / 2
-            dl:AddRectFilled(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), ovU32(tmCol, 0.14 * a), 9)
-            dl:AddRect(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), ovU32(tmCol, 0.45 * a), 9, 15, 1.0)
-            dl:AddText(imgui.ImVec2(px + 7, py + (ph - tmSz.y) / 2), ovU32(tmCol, a), tmStr)
+            local tmCol = (isPreview or overlayTimer.running) and C.INFO or C.MUTE
+            SMI_UI.withFont('small', function()
+                local tmSz = imgui.CalcTextSize(tmStr)
+                local pw = tmSz.x + 16
+                local ph = 20
+                local px = wp.x + ws.x - pad - pw
+                local py = wp.y + (st.hdrH - ph) / 2
+                SMI_UI.gradRect(dl, px, py, px + pw, py + ph, SMI_UI.a(tmCol, 0.20 * a), SMI_UI.a(tmCol, 0.08 * a), ph / 2)
+                dl:AddRect(P(px, py), P(px + pw, py + ph), SMI_UI.u32(SMI_UI.a(tmCol, 0.45 * a)), ph / 2, 15, 1.0)
+                dl:AddText(P(px + 8, py + (ph - tmSz.y) / 2), SMI_UI.u32(SMI_UI.a(tmCol, a)), tmStr)
+                rightReserve = pad + pw + 8
+            end)
         else
-            local dotCol = isActive and {0.20, 0.92, 0.50} or {0.55, 0.58, 0.65}
-            local dx, dy = wp.x + ws.x - pad - 5, wp.y + st.hdrH / 2
+            local dotCol = isActive and C.SUCCESS or C.MUTE
+            local dx, dy = wp.x + ws.x - pad - 6, wp.y + st.hdrH / 2
             if isActive then
-                dl:AddCircleFilled(imgui.ImVec2(dx, dy), 5.5, ovU32(dotCol, 0.22 * a), 12)
+                local pl = 0.5 + 0.5 * math.sin(os.clock() * 2.8)
+                dl:AddCircleFilled(P(dx, dy), 6.0 + 1.5 * pl, SMI_UI.u32(SMI_UI.a(dotCol, 0.22 * a)), 14)
             end
-            dl:AddCircleFilled(imgui.ImVec2(dx, dy), 3.0, ovU32(dotCol, a), 12)
+            dl:AddCircleFilled(P(dx, dy), 3.3, SMI_UI.u32(SMI_UI.a(dotCol, a)), 12)
         end
+
+        -- Header Title (clipped safely before right badge)
+        local tsz = imgui.CalcTextSize(title)
+        local tx = cx + chip + 9
+        dl:PushClipRect(P(tx, wp.y), P(math.max(tx + 20, wp.x + ws.x - rightReserve), wp.y + st.hdrH), true)
+        dl:AddText(P(tx, wp.y + (st.hdrH - tsz.y) / 2), SMI_UI.u32(SMI_UI.a(C.TEXT, a)), title)
+        dl:PopClipRect()
     end
     return st
 end
 
 local function ovEndV2(st, cfg)
-    local t = st.t
     local wp, ws, dl = st.wp, st.ws, st.dl
-    if not st.hovered then
-        local a = t.alpha
-        local acc = st.acc
-        local bCol = ovU32({acc[1] * 0.45 + 0.20, acc[2] * 0.45 + 0.20, acc[3] * 0.45 + 0.22}, 0.42 * a)
-        dl:AddRect(imgui.ImVec2(wp.x + 0.5, wp.y + 0.5), imgui.ImVec2(wp.x + ws.x - 0.5, wp.y + ws.y - 0.5), bCol, st.round, 15, 1.0)
+    if not st.hovered and SMI_UI then
+        local a = st.alpha
+        local C = SMI_UI.C
+        dl:AddRect(imgui.ImVec2(wp.x + 0.5, wp.y + 0.5), imgui.ImVec2(wp.x + ws.x - 0.5, wp.y + ws.y - 0.5),
+            SMI_UI.u32(SMI_UI.a(SMI_UI.lerpC(C.EDGE, st.accVec, 0.35), 0.72 * a)), st.round, 15, 1.0)
     end
-    -- Auto-fit height softly when live (keep user-chosen width)
+    -- Auto-fit height smoothly (respect user-chosen width)
     if not st.preview and st.y and wp and ws then
-        local wantH = math.max(92, math.floor((st.y - wp.y) + st.pad + 1))
+        local wantH = math.max(96, math.floor((st.y - wp.y) + st.pad + 2))
         if math.abs(wantH - ws.y) >= 4 then
             cfg.h = wantH
             imgui.SetWindowSize(imgui.ImVec2(ws.x, wantH))
         end
     end
     if not st.preview and wp and wp.x > 0 and wp.y > 0 then
-        local nw, nh = ws.x, cfg.h
-        if cfg.x ~= wp.x or cfg.y ~= wp.y or cfg.w ~= nw then
-            cfg.x, cfg.y, cfg.w = wp.x, wp.y, nw
+        if cfg.x ~= wp.x or cfg.y ~= wp.y or cfg.w ~= ws.x then
+            cfg.x, cfg.y, cfg.w = wp.x, wp.y, ws.x
             saveOverlayConfig()
         end
     end
     if st.preview then imgui.EndChild() else imgui.End() end
+    if st.pushedFont then imgui.PopFont() end
     imgui.PopStyleColor(6)
     imgui.PopStyleVar(3)
 end
 
 local function ovSectionLbl(st, text)
     if not st.hovered then
-        st.dl:AddText(imgui.ImVec2(st.x, st.y), ovU32(st.t.muted, 0.85 * st.alpha), text)
+        SMI_UI.withFont('small', function()
+            st.dl:AddText(imgui.ImVec2(st.x, st.y), SMI_UI.u32(SMI_UI.a(SMI_UI.C.MUTE, 0.90 * st.alpha)), text)
+        end)
     end
-    st.y = st.y + 16
+    st.y = st.y + 18
 end
 
 local function ovMetricRow(st, label, valStr, valColVec, dotU32, rowH, itemId)
-    rowH = rowH or 18
-    if not st.hovered then
+    rowH = rowH or 20
+    if not st.hovered and SMI_UI then
         local dl, a = st.dl, st.alpha
-        local th = imgui.CalcTextSize("A").y
-        local ty = st.y + (rowH - th) / 2
+        local C = SMI_UI.C
         local lx = st.x
         local _drawn = false
         if itemId and RHICON and RHICON.draw then
@@ -20612,80 +20722,170 @@ local function ovMetricRow(st, label, valStr, valColVec, dotU32, rowH, itemId)
             dl:AddCircleFilled(imgui.ImVec2(lx + 4, st.y + rowH / 2), 2.8, dotU32, 10)
             lx = lx + 12
         end
+        local vCol = imgui.ImVec4(valColVec[1], valColVec[2], valColVec[3], a)
         local vsz = imgui.CalcTextSize(valStr)
-        local rx = st.x + st.w - vsz.x
-        dl:PushClipRect(imgui.ImVec2(lx, st.y), imgui.ImVec2(math.max(lx + 10, rx - 8), st.y + rowH), true)
-        dl:AddText(imgui.ImVec2(lx, ty), ovU32({0.80, 0.84, 0.90}, a), label)
-        dl:PopClipRect()
-        dl:AddText(imgui.ImVec2(rx, ty), ovU32(valColVec, a), valStr)
+        local useSmall = (vsz.x > (st.x + st.w - lx) * 0.56)
+        local drawVal = function()
+            local sz = imgui.CalcTextSize(valStr)
+            local rx = st.x + st.w - sz.x
+            local ty = st.y + (rowH - sz.y) / 2
+            dl:PushClipRect(imgui.ImVec2(lx, st.y), imgui.ImVec2(math.max(lx + 12, rx - 10), st.y + rowH), true)
+            local lsz = imgui.CalcTextSize(label)
+            dl:AddText(imgui.ImVec2(lx, st.y + (rowH - lsz.y) / 2), SMI_UI.u32(SMI_UI.a(C.DIM, a)), label)
+            dl:PopClipRect()
+            dl:AddText(imgui.ImVec2(rx, ty), SMI_UI.u32(vCol), valStr)
+        end
+        if useSmall then SMI_UI.withFont('small', drawVal) else drawVal() end
     end
     st.y = st.y + rowH
 end
 
+-- Adaptive KPI Pair: auto-switches large values to small font + clip rect (zero overflow!)
 local function ovKpiPair(st, l1, v1, c1, l2, v2, c2)
-    local h = 44
+    local h = 50
     local gap = 8
     local kw = (st.w - gap) / 2
-    if not st.hovered then
+    if not st.hovered and SMI_UI then
         local dl, a = st.dl, st.alpha
+        local C = SMI_UI.C
+        local P = imgui.ImVec2
         local items = { {st.x, l1, v1, c1}, {st.x + kw + gap, l2, v2, c2} }
         for _, it in ipairs(items) do
-            local bx, lbl, val, col = it[1], it[2], it[3], it[4]
-            dl:AddRectFilled(imgui.ImVec2(bx, st.y), imgui.ImVec2(bx + kw, st.y + h), ovU32({1, 1, 1}, 0.045 * a), 8)
-            dl:AddRect(imgui.ImVec2(bx, st.y), imgui.ImVec2(bx + kw, st.y + h), ovU32(col, 0.25 * a), 8, 15, 1.0)
-            dl:PushClipRect(imgui.ImVec2(bx + 8, st.y), imgui.ImVec2(bx + kw - 6, st.y + h), true)
-            dl:AddText(imgui.ImVec2(bx + 9, st.y + 6), ovU32({0.62, 0.67, 0.74}, a), lbl)
-            dl:AddText(imgui.ImVec2(bx + 9, st.y + 22), ovU32(col, a), val)
+            local bx, lbl, val, col = it[1], it[2], tostring(it[3] or ""), it[4]
+            local colV = imgui.ImVec4(col[1], col[2], col[3], 1.0)
+            SMI_UI.gradRect(dl, bx, st.y, bx + kw, st.y + h,
+                SMI_UI.a(colV, 0.13 * a), SMI_UI.a(colV, 0.03 * a), 10)
+            dl:AddLine(P(bx + 10, st.y + 1), P(bx + kw - 10, st.y + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.10 * a)), 1.0)
+            dl:AddRect(P(bx, st.y), P(bx + kw, st.y + h), SMI_UI.u32(SMI_UI.a(colV, 0.28 * a)), 10, 15, 1.0)
+            dl:PushClipRect(P(bx + 8, st.y), P(bx + kw - 6, st.y + h), true)
+            SMI_UI.withFont('small', function()
+                dl:AddText(P(bx + 10, st.y + 7), SMI_UI.u32(SMI_UI.a(C.DIM, a)), lbl)
+            end)
+            local maxValW = kw - 18
+            local fitsMain = (imgui.CalcTextSize(val).x <= maxValW)
+            local drawV = function()
+                dl:AddText(P(bx + 10, st.y + (fitsMain and 24 or 27)), SMI_UI.u32(SMI_UI.a(colV, a)), val)
+            end
+            if fitsMain then drawV() else SMI_UI.withFont('small', drawV) end
             dl:PopClipRect()
         end
     end
-    st.y = st.y + h + 7
+    st.y = st.y + h + 8
 end
 
+-- Adaptive Hero Box: GUARANTEES zero overlap between label and arbitrarily large sums!
+-- Mode 1 (fits side-by-side with >= 14px gap): 1-line full sum "$20.048.093"
+-- Mode 2 (tight for full sum, fits compact "$341.87M"): 1-line compact sum
+-- Mode 3 (still tight): 2-line stacked card (label on top, bold full sum below!)
 local function ovHeroBox(st, label, totalVal, extraStr, extraCol, rateHr)
     local hasSub = (rateHr and rateHr > 0) or (extraStr and extraStr ~= "")
-    local h = hasSub and 48 or 34
+    local innerW = st.w - 24
+    local fullStr = formatNumber(totalVal or 0) .. "$"
+    local shortStr = ovShortMoney(totalVal or 0)
+    local lblW = imgui.CalcTextSize(label).x
+    local fullW = imgui.CalcTextSize(fullStr).x
+    local shortW = imgui.CalcTextSize(shortStr).x
+    local minGap = 14
+
+    local mode = "stack"
+    local valStr = fullStr
+    if (lblW + minGap + fullW) <= innerW then
+        mode = "inline"; valStr = fullStr
+    elseif (lblW + minGap + shortW) <= innerW then
+        mode = "inline"; valStr = shortStr
+    else
+        mode = "stack"; valStr = fullStr
+    end
+
+    local h
+    if mode == "stack" then
+        h = hasSub and 66 or 50
+    else
+        h = hasSub and 54 or 38
+    end
+
     local t = st.t
     local inc = t.income
-    if not st.hovered then
+    local incV = imgui.ImVec4(inc[1], inc[2], inc[3], 1.0)
+    if not st.hovered and SMI_UI then
         local dl, a = st.dl, st.alpha
-        dl:AddRectFilled(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32(inc, 0.10 * a), 9)
-        dl:AddRect(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32(inc, 0.36 * a), 9, 15, 1.0)
-        local totStr = formatNumber(totalVal or 0) .. "$"
-        local tsz = imgui.CalcTextSize(totStr)
-        local ly = hasSub and (st.y + 7) or (st.y + (h - tsz.y) / 2)
-        dl:AddText(imgui.ImVec2(st.x + 10, ly), ovU32({0.78, 0.84, 0.90}, a), label)
-        dl:AddText(imgui.ImVec2(st.x + st.w - 10 - tsz.x, ly), ovU32(inc, a), totStr)
+        local C = SMI_UI.C
+        local P = imgui.ImVec2
+        SMI_UI.gradRect(dl, st.x, st.y, st.x + st.w, st.y + h,
+            SMI_UI.a(incV, 0.16 * a), SMI_UI.a(incV, 0.04 * a), 11)
+        dl:AddLine(P(st.x + 11, st.y + 1), P(st.x + st.w - 11, st.y + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.12 * a)), 1.0)
+        dl:AddRect(P(st.x, st.y), P(st.x + st.w, st.y + h), SMI_UI.u32(SMI_UI.a(incV, 0.40 * a)), 11, 15, 1.0)
+
+        local subY
+        if mode == "inline" then
+            local tsz = imgui.CalcTextSize(valStr)
+            local ly = hasSub and (st.y + 8) or (st.y + (h - tsz.y) / 2)
+            dl:AddText(P(st.x + 12, ly), SMI_UI.u32(SMI_UI.a(C.TEXT, 0.90 * a)), label)
+            dl:AddText(P(st.x + st.w - 12 - tsz.x, ly), SMI_UI.u32(SMI_UI.a(incV, a)), valStr)
+            subY = st.y + 29
+        else
+            SMI_UI.withFont('small', function()
+                dl:AddText(P(st.x + 12, st.y + 7), SMI_UI.u32(SMI_UI.a(C.DIM, a)), label)
+            end)
+            dl:PushClipRect(P(st.x + 10, st.y + 20), P(st.x + st.w - 10, st.y + h), true)
+            local fitsMain = (imgui.CalcTextSize(valStr).x <= innerW)
+            local drawV = function()
+                dl:AddText(P(st.x + 12, st.y + (fitsMain and 23 or 25)), SMI_UI.u32(SMI_UI.a(incV, a)), valStr)
+            end
+            if fitsMain then drawV() else SMI_UI.withFont('small', drawV) end
+            dl:PopClipRect()
+            subY = st.y + 44
+        end
+
         if hasSub then
-            if extraStr and extraStr ~= "" then
-                dl:AddText(imgui.ImVec2(st.x + 10, st.y + 26), ovU32(extraCol or t.az, a), extraStr)
-            end
-            if rateHr and rateHr > 0 then
-                local rStr = "~" .. ovShortMoney(rateHr) .. u8("/ч")
-                local rsz = imgui.CalcTextSize(rStr)
-                dl:AddText(imgui.ImVec2(st.x + st.w - 10 - rsz.x, st.y + 26), ovU32(st.acc, 0.95 * a), rStr)
-            end
+            SMI_UI.withFont('small', function()
+                local rxEdge = st.x + st.w - 12
+                local rW = 0
+                if rateHr and rateHr > 0 then
+                    local rStr = "~" .. ovShortMoney(rateHr) .. u8("/ч")
+                    local rsz = imgui.CalcTextSize(rStr)
+                    rW = rsz.x + 10
+                    dl:AddText(P(rxEdge - rsz.x, subY), SMI_UI.u32(SMI_UI.a(st.accVec, 0.95 * a)), rStr)
+                end
+                if extraStr and extraStr ~= "" then
+                    local eCol = extraCol or t.az
+                    local eVec = imgui.ImVec4(eCol[1], eCol[2], eCol[3], a)
+                    dl:PushClipRect(P(st.x + 12, subY - 2), P(math.max(st.x + 24, rxEdge - rW), subY + 18), true)
+                    dl:AddText(P(st.x + 12, subY), SMI_UI.u32(eVec), extraStr)
+                    dl:PopClipRect()
+                end
+            end)
         end
     end
-    st.y = st.y + h + 6
+    st.y = st.y + h + 8
 end
 
 local function ovGoalStrip(st, earned)
     local goal = settings.totalIncomeGoal or 0
     if not goal or goal <= 0 then return end
     local pct = math.min(1.0, math.max(0, (earned or 0) / goal))
-    local h = 20
-    if not st.hovered then
+    local h = 24
+    if not st.hovered and SMI_UI then
         local dl, a = st.dl, st.alpha
+        local C = SMI_UI.C
+        local P = imgui.ImVec2
         local lbl = u8("Цель дня")
         local pStr = math.floor(pct * 100 + 0.5) .. "%"
-        local psz = imgui.CalcTextSize(pStr)
-        dl:AddText(imgui.ImVec2(st.x + 1, st.y), ovU32({0.58, 0.63, 0.70}, a), lbl)
-        dl:AddText(imgui.ImVec2(st.x + st.w - 1 - psz.x, st.y), ovU32(pct >= 1 and st.t.income or st.acc, a), pStr)
-        local by = st.y + 15
-        dl:AddRectFilled(imgui.ImVec2(st.x, by), imgui.ImVec2(st.x + st.w, by + 4), ovU32({1, 1, 1}, 0.08 * a), 2)
-        if pct > 0 then
-            dl:AddRectFilled(imgui.ImVec2(st.x, by), imgui.ImVec2(st.x + math.max(4, st.w * pct), by + 4), ovU32(pct >= 1 and st.t.income or st.acc, a), 2)
+        local cA = (pct >= 1) and C.SUCCESS or st.accVec
+        local cB = (pct >= 1) and SMI_UI.lerpC(C.SUCCESS, C.WHITE, 0.25) or st.acc2Vec
+        SMI_UI.withFont('small', function()
+            dl:AddText(P(st.x + 1, st.y), SMI_UI.u32(SMI_UI.a(C.DIM, a)), lbl)
+            local psz = imgui.CalcTextSize(pStr)
+            dl:AddText(P(st.x + st.w - 1 - psz.x, st.y), SMI_UI.u32(SMI_UI.a(cA, a)), pStr)
+        end)
+        local by = st.y + 17
+        local bh = 6
+        dl:AddRectFilled(P(st.x, by), P(st.x + st.w, by + bh), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.08 * a)), bh / 2)
+        if pct > 0.005 then
+            local fw = math.max(bh, st.w * pct)
+            SMI_UI.gradRect(dl, st.x, by, st.x + fw, by + bh, SMI_UI.a(cA, a), SMI_UI.a(cB, a), bh / 2)
+            dl:AddCircleFilled(P(st.x + fw - bh / 2, by + bh / 2), 6.0, SMI_UI.u32(SMI_UI.a(cB, 0.26 * a)), 12)
+            dl:AddCircleFilled(P(st.x + fw - bh / 2, by + bh / 2), 2.5, SMI_UI.u32(SMI_UI.a(C.WHITE, a)), 10)
         end
     end
     st.y = st.y + h + 4
@@ -20693,24 +20893,26 @@ end
 
 local function ovIdleMsg(st, text)
     local h = 44
-    if not st.hovered then
+    if not st.hovered and SMI_UI then
         local dl, a = st.dl, st.alpha
-        dl:AddRectFilled(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), ovU32({1, 1, 1}, 0.03 * a), 8)
+        local C = SMI_UI.C
+        dl:AddRectFilled(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.035 * a)), 9)
+        dl:AddRect(imgui.ImVec2(st.x, st.y), imgui.ImVec2(st.x + st.w, st.y + h), SMI_UI.u32(SMI_UI.a(C.EDGE, a)), 9, 15, 1.0)
         local sz = imgui.CalcTextSize(text)
-        dl:PushClipRect(imgui.ImVec2(st.x + 6, st.y), imgui.ImVec2(st.x + st.w - 6, st.y + h), true)
-        dl:AddText(imgui.ImVec2(st.x + math.max(8, (st.w - sz.x) / 2), st.y + (h - sz.y) / 2), ovU32(st.t.muted, a), text)
+        dl:PushClipRect(imgui.ImVec2(st.x + 8, st.y), imgui.ImVec2(st.x + st.w - 8, st.y + h), true)
+        dl:AddText(imgui.ImVec2(st.x + math.max(8, (st.w - sz.x) / 2), st.y + (h - sz.y) / 2), SMI_UI.u32(SMI_UI.a(C.MUTE, a)), text)
         dl:PopClipRect()
     end
-    st.y = st.y + h + 2
+    st.y = st.y + h + 4
 end
 
 local function ovThinSep(st)
-    if not st.hovered then
-        st.dl:AddLine(imgui.ImVec2(st.x, st.y + 2), imgui.ImVec2(st.x + st.w, st.y + 2), ovU32({1, 1, 1}, 0.07 * st.alpha), 1.0)
+    if not st.hovered and SMI_UI then
+        SMI_UI.gradRect(st.dl, st.x, st.y + 3, st.x + st.w, st.y + 4,
+            SMI_UI.a(SMI_UI.C.WHITE, 0.08 * st.alpha), SMI_UI.a(SMI_UI.C.WHITE, 0.0), 0)
     end
-    st.y = st.y + 8
+    st.y = st.y + 9
 end
-
 function ovBegin(cfg, winName, title, isPreview)
     return ovBeginV2(cfg, winName, title, "farm", true, isPreview)
 end
@@ -20827,7 +21029,7 @@ function drawMineOverlay()
                     if not (_okM and _drM == true) then
                         dl:AddCircleFilled(imgui.ImVec2(bx + 3, ry + 8.5), 2.5, ovU32(hexToRgb(rCols[k]), a), 8)
                     end
-                    dl:PushClipRect(imgui.ImVec2(bx + _txOff, ry), imgui.ImVec2(bx + cw - vsz.x - 5, ry + 17), true)
+                    dl:PushClipRect(imgui.ImVec2(bx + _txOff, ry), imgui.ImVec2(math.max(bx + _txOff + 8, bx + cw - vsz.x - 6), ry + 17), true)
                     dl:AddText(imgui.ImVec2(bx + _txOff, ry + (17 - th) / 2), ovU32({0.80, 0.84, 0.90}, a), nm)
                     dl:PopClipRect()
                     dl:AddText(imgui.ImVec2(bx + cw - vsz.x, ry + (17 - th) / 2), ovU32(qty > 0 and st.t.value or st.t.muted, a), valStr)
@@ -21277,16 +21479,23 @@ function drawNotificationHistoryPopup()
         theme = THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT]
     end
     if not theme then theme = THEME_CONFIGS[THEMES.DEFAULT] end
-    local accentHex = getColorHex(theme.accent)
-    local cardW, cardH = 280, 272
-    local cardX = mainWinPos.x + 1020 + 5
-    local cardY = mainWinPos.y + 348
+    local accentHex = SMI_UI and SMI_UI.u32(SMI_UI.C.ACCENT) or getColorHex(theme.accent)
+    local cardW, cardH = 304, 286
+    local sw, sh = getScreenResolution()
+    local sideOff = (SMI_UI and SMI_UI.SC(SMI_UI.SIDE_W)) or 246
+    local cardX = math.min(sw - cardW - 10, math.max(10, mainWinPos.x + sideOff + 8))
+    local cardY = math.min(sh - cardH - 10, math.max(10, mainWinPos.y + 120))
     imgui.SetNextWindowPos(imgui.ImVec2(cardX, cardY), imgui.Cond.Always)
     imgui.SetNextWindowSize(imgui.ImVec2(cardW, cardH), imgui.Cond.Always)
     imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
     imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14)
     imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    local _pushedNhFont = false
+    if SMI_UI and SMI_UI.fonts and SMI_UI.fonts.main then
+        imgui.PushFont(SMI_UI.fonts.main)
+        _pushedNhFont = true
+    end
     imgui.Begin(u8("##notif_history_card"), nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar)
     local winPos = imgui.GetWindowPos()
     local drawList = imgui.GetWindowDrawList()
@@ -21388,6 +21597,7 @@ function drawNotificationHistoryPopup()
     imgui.EndChild()
     imgui.PopStyleColor(2)
     imgui.End()
+    if _pushedNhFont then imgui.PopFont() end
     imgui.PopStyleVar(2)
     imgui.PopStyleColor(2)
 end
@@ -21551,7 +21761,7 @@ local u8 = encoding.UTF8
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\config\\"
 local CONFIG_PATH = CONFIG_DIR .. "ArzGoalTracker.json"
-local SCRIPT_VERSION = "1.0.5"
+local SCRIPT_VERSION = "1.0.6"
 local UPDATE_URL = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/version.json"
 
 local COLOR_SWATCHES = {
@@ -21733,6 +21943,20 @@ local lastFrameClock = os.clock()
 local updateStatusText = "Не проверялось"
 local updateAvailable = nil
 local updateChecking = false
+GT._updState = GT._updState or {
+    downloading = false,
+    lastChecked = "",
+    step = "idle",
+    stepIndex = 0,
+    errorMsg = "",
+    dlFailed = false,
+    startedAt = 0,
+    changelogUrl = "https://raw.githubusercontent.com/LoyderskiYy/ArzFinanceHub/main/updates.json",
+    changelogLoading = false,
+    changelogData = nil,
+    changelogError = "",
+    changelogFetchedAt = "",
+}
 local sessionBySource = {}
 local sessionEvents = {}
 local sessionStartClock = os.clock()
@@ -21873,27 +22097,53 @@ local function compareVersions(v1, v2)
 end
 
 local function downloadUpdate(info)
-    if not info or not info.url or info.url == "" then return end
+    if GT._updState.downloading then return end
+    if not info or not info.url or info.url == "" then
+        updateStatusText = "Ошибка: отсутствует ссылка на обновление"
+        GT._updState.step = "error"
+        GT._updState.stepIndex = 2
+        GT._updState.dlFailed = true
+        GT._updState.errorMsg = updateStatusText
+        return
+    end
     if not doesDirectoryExist(CONFIG_DIR) then createDirectory(CONFIG_DIR) end
     local tmpScript = CONFIG_DIR .. "ArzFinanceHub_upd.tmp"
     local reqUrl = info.url .. (info.url:find("?", 1, true) and "&t=" or "?t=") .. os.time()
+    GT._updState.downloading = true
+    GT._updState.step = "downloading"
+    GT._updState.stepIndex = 2
+    GT._updState.dlFailed = false
+    GT._updState.errorMsg = ""
+    GT._updState.startedAt = os.clock()
     updateStatusText = "Скачивание обновления v" .. tostring(info.version) .. "..."
     downloadUrlToFile(reqUrl, tmpScript, function(id, status)
         if status == dlstatus.STATUS_ENDDOWNLOADDATA then
             local f = io.open(tmpScript, "rb")
             if not f then
+                GT._updState.downloading = false
+                GT._updState.step = "error"
+                GT._updState.dlFailed = true
                 updateStatusText = "Ошибка чтения временного файла"
+                GT._updState.errorMsg = updateStatusText
                 return
             end
             local content = f:read("*a")
             f:close()
             os.remove(tmpScript)
             if not content or #content < 1000 then
+                GT._updState.downloading = false
+                GT._updState.step = "error"
+                GT._updState.dlFailed = true
                 updateStatusText = "Ошибка: скачан пустой файл"
+                GT._updState.errorMsg = updateStatusText
                 return
             end
-            if #content < 200 and content:find("404: Not Found", 1, true) then
+            if content:sub(1, 200):find("404: Not Found", 1, true) then
+                GT._updState.downloading = false
+                GT._updState.step = "error"
+                GT._updState.dlFailed = true
                 updateStatusText = "Ошибка: файл не найден на GitHub (404)"
+                GT._updState.errorMsg = updateStatusText
                 return
             end
             if content:sub(1, 3) == "\239\187\191" then content = content:sub(4) end
@@ -21935,6 +22185,11 @@ local function downloadUpdate(info)
             if out then
                 out:write(content)
                 out:close()
+                GT._updState.downloading = false
+                GT._updState.step = "done"
+                GT._updState.stepIndex = 3
+                GT._updState.dlFailed = false
+                GT._updState.errorMsg = ""
                 sampAddChatMessage("{1AE591}[ArzFinanceHub]{FFFFFF} Скрипт обновлён до версии {1AE591}v" .. tostring(info.version) .. "{FFFFFF}! Перезагрузка...", -1)
                 updateStatusText = "Обновлено до v" .. tostring(info.version)
                 lua_thread.create(function()
@@ -21942,24 +22197,84 @@ local function downloadUpdate(info)
                     thisScript():reload()
                 end)
             else
+                GT._updState.downloading = false
+                GT._updState.step = "error"
+                GT._updState.dlFailed = true
                 updateStatusText = "Ошибка записи скрипта: " .. tostring(err)
+                GT._updState.errorMsg = updateStatusText
             end
         elseif status == dlstatus.STATUS_DOWNLOADFAILED then
+            GT._updState.downloading = false
+            GT._updState.step = "error"
+            GT._updState.dlFailed = true
             updateStatusText = "Ошибка соединения при скачивании"
+            GT._updState.errorMsg = updateStatusText
+        end
+    end)
+end
+
+local function fetchUpdatesJson()
+    if GT._updState.changelogLoading or not json_ok then return end
+    local url = GT._updState.changelogUrl
+    if not url or url == "" then return end
+    if not doesDirectoryExist(CONFIG_DIR) then createDirectory(CONFIG_DIR) end
+    GT._updState.changelogLoading = true
+    local tmpLog = CONFIG_DIR .. "arz_updates_tmp.json"
+    local reqUrl = url .. (url:find("?", 1, true) and "&t=" or "?t=") .. os.time()
+    downloadUrlToFile(reqUrl, tmpLog, function(id, status)
+        if status == dlstatus.STATUS_ENDDOWNLOADDATA then
+            GT._updState.changelogLoading = false
+            local f = io.open(tmpLog, "rb")
+            if not f then
+                GT._updState.changelogError = "Ошибка чтения updates.json"
+                return
+            end
+            local content = f:read("*a")
+            f:close()
+            os.remove(tmpLog)
+            if not content or content == "" then
+                GT._updState.changelogError = "Файл updates.json пуст"
+                return
+            end
+            if content:sub(1, 3) == "\239\187\191" then content = content:sub(4) end
+            if content:sub(1, 200):find("404: Not Found", 1, true) then
+                GT._updState.changelogError = "Файл updates.json не найден на GitHub (404)"
+                return
+            end
+            local ok, data = pcall(json.decode, content)
+            if ok and type(data) == "table" then
+                GT._updState.changelogData = data
+                GT._updState.changelogError = ""
+                GT._updState.changelogFetchedAt = os.date("%H:%M")
+            else
+                GT._updState.changelogError = "Ошибка формата JSON в updates.json"
+            end
+        elseif status == dlstatus.STATUS_DOWNLOADFAILED then
+            GT._updState.changelogLoading = false
+            GT._updState.changelogError = "Не удалось загрузить updates.json с GitHub"
         end
     end)
 end
 
 local function checkForUpdates(manual)
-    if updateChecking or not json_ok then return end
+    if updateChecking or GT._updState.downloading or not json_ok then return end
     if not doesDirectoryExist(CONFIG_DIR) then createDirectory(CONFIG_DIR) end
+    if manual or not GT._updState.changelogData then
+        fetchUpdatesJson()
+    end
     updateChecking = true
+    GT._updState.step = "checking"
+    GT._updState.stepIndex = 1
+    GT._updState.dlFailed = false
+    GT._updState.errorMsg = ""
+    GT._updState.startedAt = os.clock()
     updateStatusText = "Проверка обновлений..."
     local tmpVer = CONFIG_DIR .. "arz_ver_tmp.json"
     local reqUrl = UPDATE_URL .. (UPDATE_URL:find("?", 1, true) and "&t=" or "?t=") .. os.time()
     downloadUrlToFile(reqUrl, tmpVer, function(id, status)
         if status == dlstatus.STATUS_ENDDOWNLOADDATA then
             updateChecking = false
+            GT._updState.lastChecked = os.date("%H:%M")
             local f = io.open(tmpVer, "rb")
             if f then
                 local content = f:read("*a")
@@ -21969,15 +22284,21 @@ local function checkForUpdates(manual)
                 if ok and type(data) == "table" and data.version then
                     if compareVersions(data.version, SCRIPT_VERSION) > 0 then
                         updateAvailable = data
+                        GT._updState.step = "ready"
+                        GT._updState.stepIndex = 1
+                        GT._updState.errorMsg = ""
                         updateStatusText = "Доступна новая версия: v" .. tostring(data.version)
                         if cfg.autoUpdate ~= false and not manual then
                             showUpdatePrompt.v = true
                         elseif manual then
-                            showUpdatePrompt.v = true
-                            sampAddChatMessage("{1AE591}[ArzFinanceHub]{FFFFFF} Доступна версия {1AE591}v" .. tostring(data.version) .. "{FFFFFF}! Обновите в /afh -> Обновление.", -1)
+                            if currentTab ~= 33 then showUpdatePrompt.v = true end
+                            sampAddChatMessage("{1AE591}[ArzFinanceHub]{FFFFFF} Доступна версия {1AE591}v" .. tostring(data.version) .. "{FFFFFF}! Обновите в /afh -> Обновления.", -1)
                         end
                     else
                         updateAvailable = nil
+                        GT._updState.step = "uptodate"
+                        GT._updState.stepIndex = 1
+                        GT._updState.errorMsg = ""
                         updateStatusText = "Установлена актуальная версия (v" .. SCRIPT_VERSION .. ")"
                         if manual then
                             sampAddChatMessage("{1AE591}[ArzFinanceHub]{FFFFFF} У вас актуальная версия v" .. SCRIPT_VERSION, -1)
@@ -21987,9 +22308,16 @@ local function checkForUpdates(manual)
                 end
             end
             updateStatusText = "Не удалось проверить обновления"
+            GT._updState.step = "error"
+            GT._updState.stepIndex = 1
+            GT._updState.errorMsg = updateStatusText
         elseif status == dlstatus.STATUS_DOWNLOADFAILED then
             updateChecking = false
+            GT._updState.lastChecked = os.date("%H:%M")
             updateStatusText = "Ошибка соединения с GitHub"
+            GT._updState.step = "error"
+            GT._updState.stepIndex = 1
+            GT._updState.errorMsg = updateStatusText
         end
     end)
 end
@@ -23717,139 +24045,144 @@ local function collectStatsForPeriod(mode)
 end
 
 local function renderStatisticsTab()
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local dl = imgui.GetWindowDrawList()
     local periodLabels = { "За день", "За неделю", "За месяц", "За всё время" }
     local availW = imgui.GetContentRegionAvail().x
-    local tabW = 125
 
+    -- Period segmented gradient pills + live hourly pace chip
+    local p0 = imgui.GetCursorScreenPos()
+    local px, py, ph = p0.x, p0.y, SC(32)
     for i, lbl in ipairs(periodLabels) do
         local isAct = (i == statsPeriodTab)
+        local t = u8(lbl)
+        local tsz = imgui.CalcTextSize(t)
+        local bw = math.floor(tsz.x + SC(26))
+        imgui.SetCursorScreenPos(SMI_UI.v2(px, py))
+        imgui.InvisibleButton("##smistp_" .. i, SMI_UI.v2(bw, ph))
+        local hov = imgui.IsItemHovered()
+        if imgui.IsItemClicked() and statsPeriodTab ~= i then
+            statsPeriodTab = i
+            statsAnimProgress = 0.0
+        end
+        local hv = SMI_UI.hover("smistp_" .. i, hov)
         if isAct then
-            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 0.25))
-            imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 1.0))
+            SMI_UI.glowRect(dl, px, py, px + bw, py + ph, C.ACCENT, SC(10), SC(5), 0.28)
+            SMI_UI.gradRect(dl, px, py, px + bw, py + ph, C.ACCENT, C.ACCENT2, SC(10))
+        elseif hv > 0.01 then
+            dl:AddRectFilled(SMI_UI.v2(px, py), SMI_UI.v2(px + bw, py + ph), SMI_UI.u32(SMI_UI.a(C.HOVER, C.HOVER.w * hv)), SC(10))
         else
-            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.11, 0.11, 0.12, 1.0))
-            imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.70, 0.72, 0.74, 1.0))
+            dl:AddRectFilled(SMI_UI.v2(px, py), SMI_UI.v2(px + bw, py + ph), SMI_UI.u32(C.SURFACE), SC(10))
         end
-        if imgui.Button(u8(lbl) .. "##stper_" .. i, imgui.ImVec2(tabW, 28)) then
-            if statsPeriodTab ~= i then
-                statsPeriodTab = i
-                statsAnimProgress = 0.0
-            end
-        end
-        imgui.PopStyleColor(2)
-        if i < #periodLabels then imgui.SameLine(0, 6) end
+        dl:AddRect(SMI_UI.v2(px, py), SMI_UI.v2(px + bw, py + ph),
+            SMI_UI.u32(isAct and SMI_UI.a(C.ACCENT, 0.72) or C.EDGE), SC(10), 15, 1.0)
+        dl:AddText(SMI_UI.v2(px + (bw - tsz.x) / 2, py + (ph - tsz.y) / 2),
+            SMI_UI.u32(isAct and C.ON_ACC or SMI_UI.lerpC(C.DIM, C.TEXT, hv)), t)
+        px = px + bw + SC(8)
     end
 
     local hoursElapsed = math.max(1 / 60, (os.clock() - sessionStartClock) / 3600)
     local ratePerHour = math.floor(sessionIncome / hoursElapsed)
-    imgui.SameLine(availW - 185)
-    imgui.SetCursorPosY(imgui.GetCursorPosY() + 5)
-    imgui.TextColored(imgui.ImVec4(0.45, 0.78, 0.98, 1.0), u8("Темп: ~" .. formatMoneyStr(ratePerHour) .. "/ч"))
+    local paceStr = u8("Темп: ~" .. formatMoneyStr(ratePerHour) .. "/ч")
+    local paceW = imgui.CalcTextSize(paceStr).x + SC(24)
+    local paceX = p0.x + availW - paceW
+    if paceX > px + SC(8) then
+        SMI_UI.gradRect(dl, paceX, py, paceX + paceW, py + ph, SMI_UI.a(C.INFO, 0.18), SMI_UI.a(C.INFO, 0.05), SC(10))
+        dl:AddRect(SMI_UI.v2(paceX, py), SMI_UI.v2(paceX + paceW, py + ph), SMI_UI.u32(SMI_UI.a(C.INFO, 0.42)), SC(10), 15, 1.0)
+        local pts = imgui.CalcTextSize(paceStr)
+        dl:AddText(SMI_UI.v2(paceX + (paceW - pts.x) / 2, py + (ph - pts.y) / 2), SMI_UI.u32(C.INFO), paceStr)
+    end
+    imgui.SetCursorScreenPos(SMI_UI.v2(p0.x, py + ph + SC(10)))
 
-    imgui.Dummy(imgui.ImVec2(0, 2))
-
+    -- Filter Chips Card
     local useAll = isStatsFilterEmpty()
     local onlyAZ = isOnlyAZFilter()
-    imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
-    imgui.BeginChild("StatsFilterChips", imgui.ImVec2(0, 56), true)
-    imgui.SetCursorPos(imgui.ImVec2(10, 6))
-    if useAll then
-        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 0.28))
-        imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 1.0))
-    else
-        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.14, 0.14, 0.16, 1.0))
-        imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.70, 0.72, 0.74, 1.0))
+    SMI_UI.CardBegin("##smi_st_filters", SMI_UI.v2(availW, SC(82)), nil, nil, false)
+    local fdl = imgui.GetWindowDrawList()
+    local fp0 = imgui.GetCursorScreenPos()
+    local favW = imgui.GetContentRegionAvail().x
+    local fx, fy, fh = fp0.x, fp0.y, SC(24)
+    local function chipBtn(id, label, active, colVec)
+        local t = u8(label)
+        local tw = 0
+        SMI_UI.withFont('small', function()
+            tw = imgui.CalcTextSize(t).x + SC(18)
+        end)
+        if fx > fp0.x and (fx - fp0.x) + tw > favW then
+            fx = fp0.x
+            fy = fy + fh + SC(6)
+        end
+        imgui.SetCursorScreenPos(SMI_UI.v2(fx, fy))
+        imgui.InvisibleButton(id, SMI_UI.v2(tw, fh))
+        local hov = imgui.IsItemHovered()
+        local cl = imgui.IsItemClicked()
+        local hv = SMI_UI.hover("smich_" .. id, hov)
+        if active then
+            SMI_UI.gradRect(fdl, fx, fy, fx + tw, fy + fh, SMI_UI.a(colVec, 0.36), SMI_UI.a(colVec, 0.16), fh / 2)
+            fdl:AddRect(SMI_UI.v2(fx, fy), SMI_UI.v2(fx + tw, fy + fh), SMI_UI.u32(SMI_UI.a(colVec, 0.78)), fh / 2, 15, 1.0)
+        else
+            fdl:AddRectFilled(SMI_UI.v2(fx, fy), SMI_UI.v2(fx + tw, fy + fh), SMI_UI.u32(SMI_UI.lerpC(C.SURFACE2, C.HOVER, hv)), fh / 2)
+            fdl:AddRect(SMI_UI.v2(fx, fy), SMI_UI.v2(fx + tw, fy + fh), SMI_UI.u32(C.EDGE), fh / 2, 15, 1.0)
+        end
+        SMI_UI.withFont('small', function()
+            local ts = imgui.CalcTextSize(t)
+            fdl:AddText(SMI_UI.v2(fx + (tw - ts.x) / 2, fy + (fh - ts.y) / 2),
+                SMI_UI.u32(active and colVec or SMI_UI.lerpC(C.DIM, C.TEXT, hv)), t)
+        end)
+        fx = fx + tw + SC(6)
+        return cl
     end
-    if imgui.SmallButton(u8"Все (Глобально)##stf_all") then
+    if chipBtn("##stf_all", "Все (Глобально)", useAll, C.ACCENT) then
         statsFilterSources = {}
         statsAnimProgress = 0.0
     end
-    imgui.PopStyleColor(2)
-
-    local rowX = 128
-    for idx, s in ipairs(INCOME_SOURCES_LIST) do
+    for _, s in ipairs(INCOME_SOURCES_LIST) do
         local isSel = statsFilterSources[s.key] == true
         local shortName = s.name:match("^[^%(]+"):gsub("%s+$", "")
-        local bwEst = imgui.CalcTextSize(u8(shortName)).x + 16
-        if rowX + bwEst > availW - 16 then
-            rowX = 10
-            imgui.SetCursorPos(imgui.ImVec2(rowX, 30))
-        else
-            imgui.SameLine(0, 5)
-        end
-        rowX = rowX + bwEst + 5
-
-        if isSel then
-            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(s.color[1], s.color[2], s.color[3], 0.28))
-            imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(s.color[1], s.color[2], s.color[3], 1.0))
-        else
-            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.13, 0.13, 0.15, 1.0))
-            imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.62, 0.64, 0.66, 1.0))
-        end
-        if imgui.SmallButton(u8(shortName) .. "##stf_" .. s.key) then
+        local sCol = imgui.ImVec4(s.color[1], s.color[2], s.color[3], 1.0)
+        if chipBtn("##stf_" .. s.key, shortName, isSel, sCol) then
             statsFilterSources[s.key] = not isSel
             if not statsFilterSources[s.key] then statsFilterSources[s.key] = nil end
             statsAnimProgress = 0.0
         end
-        imgui.PopStyleColor(2)
     end
-    imgui.EndChild()
-    imgui.PopStyleColor()
+    SMI_UI.CardEnd()
 
-    imgui.Dummy(imgui.ImVec2(0, 4))
+    imgui.Dummy(SMI_UI.v2(0, SC(8)))
 
+    -- Collect stats
     local pMoney, pAZ, pOps, pSources, bestMoney, bestDate, bestAZ, bestAzDate, daysList, opsBySource = collectStatsForPeriod(statsPeriodTab)
     local avgVal = onlyAZ and (pOps > 0 and math.floor(pAZ / pOps) or 0) or (pOps > 0 and pMoney > 0 and math.floor(pMoney / pOps) or 0)
-
     local earnedText = onlyAZ and ("+" .. formatNumber(pAZ) .. " AZ")
-        or (pAZ > 0 and not useAll and ("+" .. formatMoneyStr(pMoney) .. " | +" .. formatNumber(pAZ) .. " AZ") or ("+" .. formatMoneyStr(pMoney)))
+        or (pAZ > 0 and not useAll and ("+" .. SMI_UI.compactMoney(pMoney) .. " | +" .. formatNumber(pAZ) .. " AZ") or ("+" .. SMI_UI.compactMoney(pMoney) .. "$"))
     local kpi2Title = useAll and "AZ-Coins" or "Средний чек"
-    local kpi2Val = useAll and ("+" .. formatNumber(pAZ) .. " AZ") or (onlyAZ and (formatNumber(avgVal) .. " AZ") or formatMoneyStr(avgVal))
-    local recVal = onlyAZ and (bestAZ > 0 and (formatNumber(bestAZ) .. " AZ") or "Нет") or (bestMoney > 0 and formatMoneyStr(bestMoney) or "Нет")
+    local kpi2Val = useAll and ("+" .. formatNumber(pAZ) .. " AZ") or (onlyAZ and (formatNumber(avgVal) .. " AZ") or (SMI_UI.compactMoney(avgVal) .. "$"))
+    local recVal = onlyAZ and (bestAZ > 0 and (formatNumber(bestAZ) .. " AZ") or "Нет") or (bestMoney > 0 and (SMI_UI.compactMoney(bestMoney) .. "$") or "Нет")
     local recDate = onlyAZ and bestAzDate or bestDate
 
-    local kpiW = (availW - 24) / 4
-    local stKpis = {
-        { title = "Заработано", val = earnedText,                  icon = "WALLET", color = onlyAZ and {0.95, 0.72, 0.15} or {colAccent.v[1], colAccent.v[2], colAccent.v[3]} },
-        { title = kpi2Title,    val = kpi2Val,                     icon = "COINS",  color = {0.95, 0.72, 0.15} },
-        { title = "Операций",   val = "x" .. formatNumber(pOps),   icon = "BOLT",   color = {0.30, 0.72, 0.98} },
-        { title = "Рекорд дня", val = recVal,                      icon = "CROWN",  color = {0.95, 0.42, 0.55} }
-    }
+    -- 4 SMI_UI StatTiles
+    local gap = SC(10)
+    local kw = (availW - gap * 3) / 4
+    SMI_UI.StatTile("Заработано", earnedText, onlyAZ and C.GOLD or C.SUCCESS, kw, 84, "wallet", periodLabels[statsPeriodTab])
+    imgui.SameLine(0, gap)
+    SMI_UI.StatTile(kpi2Title, kpi2Val, C.GOLD, kw, 84, "coins", useAll and "начислено за период" or "на одну операцию")
+    imgui.SameLine(0, gap)
+    SMI_UI.StatTile("Операций", "x" .. formatNumber(pOps), C.INFO, kw, 84, "bolt", "зафиксировано логом")
+    imgui.SameLine(0, gap)
+    SMI_UI.StatTile("Рекорд дня", recVal, C.PINK, kw, 84, "crown", recDate ~= "-" and recDate or "нет данных")
 
-    for i, k in ipairs(stKpis) do
-        imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
-        imgui.BeginChild("StKpi_" .. i, imgui.ImVec2(kpiW, 60), true)
-        local sp = imgui.GetCursorScreenPos()
-        local dl = imgui.GetWindowDrawList()
-        drawIconBadge(dl, imgui.ImVec2(sp.x + 22, sp.y + 30), 14, getFaIcon(k.icon), k.color[1], k.color[2], k.color[3])
-        imgui.SetCursorPos(imgui.ImVec2(44, 10))
-        imgui.TextDisabled(u8(k.title))
-        imgui.SetCursorPos(imgui.ImVec2(44, 30))
-        if fontBig and #k.val <= 14 then gtPushBigFont() end
-        imgui.TextColored(imgui.ImVec4(k.color[1], k.color[2], k.color[3], 1.0), u8(k.val))
-        if fontBig and #k.val <= 14 then gtPopBigFont() end
-        imgui.EndChild()
-        imgui.PopStyleColor()
-        if i < #stKpis then imgui.SameLine(0, 8) end
-    end
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
 
-    imgui.Dummy(imgui.ImVec2(0, 4))
-
-    imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
-    imgui.BeginChild("Stats7DaysCard", imgui.ImVec2(0, 145), true)
-    imgui.SetCursorPos(imgui.ImVec2(14, 8))
-    imgui.Text(u8(useAll and "Динамика доходов за 7 дней (Глобально)" or (onlyAZ and "Динамика AZ-Coins за 7 дней" or "Динамика за 7 дней (по фильтру)")))
-    if recDate ~= "-" then
-        imgui.SameLine(availW - 210)
-        imgui.TextDisabled(u8("Лучший день: " .. recDate))
-    end
-
+    -- 7-day dynamics gradient chart card
+    local chartTitle = useAll and "Динамика доходов за 7 дней (Глобально)"
+        or (onlyAZ and "Динамика AZ-Coins за 7 дней" or "Динамика за 7 дней (по фильтру)")
+    SMI_UI.CardBegin("##smi_st_7d", SMI_UI.v2(availW, SC(176)), chartTitle, "chart-bar", false)
     local dl7 = imgui.GetWindowDrawList()
     local chartPos = imgui.GetCursorScreenPos()
+    local chartW = imgui.GetContentRegionAvail().x
     local dayNamesRu = { [0] = "Вс", [1] = "Пн", [2] = "Вт", [3] = "Ср", [4] = "Чт", [5] = "Пт", [6] = "Сб" }
-    local days7 = {}
-    local max7 = 1
-    local nowTs = os.time()
+    local days7, max7, nowTs = {}, 1, os.time()
     for d = 6, 0, -1 do
         local ts = nowTs - d * 86400
         local dKey = os.date("%Y-%m-%d", ts)
@@ -23858,8 +24191,7 @@ local function renderStatisticsTab()
         local val, azVal = 0, 0
         if rec then
             if useAll then
-                val = rec.money or 0
-                azVal = rec.az or 0
+                val = rec.money or 0; azVal = rec.az or 0
             elseif rec.sources then
                 for sk, sv in pairs(rec.sources) do
                     if statsFilterSources[sk] then
@@ -23872,127 +24204,128 @@ local function renderStatisticsTab()
         if metric > max7 then max7 = metric end
         table.insert(days7, { key = dKey, label = dayNamesRu[wday] or "", val = val, az = azVal, metric = metric, isToday = (d == 0), shortDate = os.date("%d.%m", ts) })
     end
-
-    local colAreaW = availW - 40
-    local barSlotW = colAreaW / 7
-    local barW = math.min(54, barSlotW - 18)
-    local baseLineY = chartPos.y + 84
-    local maxBarH = 68
+    local slotW = chartW / 7
+    local barW = math.min(SC(58), slotW - SC(18))
+    local maxBarH = SC(74)
+    local baseLineY = chartPos.y + maxBarH + SC(18)
 
     for idx, dItem in ipairs(days7) do
-        local bx = chartPos.x + 20 + (idx - 1) * barSlotW + (barSlotW - barW) / 2
+        local bx = chartPos.x + (idx - 1) * slotW + (slotW - barW) / 2
         local hRatio = (dItem.metric / max7) * statsAnimProgress
-        local bh = dItem.metric > 0 and math.max(6, maxBarH * hRatio) or 4
+        local bh = dItem.metric > 0 and math.max(SC(6), maxBarH * hRatio) or SC(4)
         local by = baseLineY - bh
-
-        local c1 = onlyAZ and (dItem.isToday and 0xFFF59E0B or 0xFFB45309) or (dItem.isToday and getAccentU32(1.0) or 0xFF2B6CB0)
-        local c2 = onlyAZ and (dItem.isToday and 0xFFFDE047 or 0xFFD97706) or (dItem.isToday and 0xFF38BDF8 or 0xFF1E4E8C)
-        if dItem.metric == 0 then c1 = 0x1AFFFFFF; c2 = 0x1AFFFFFF end
-
-        dl7:AddRectFilledMultiColor(imgui.ImVec2(bx, by), imgui.ImVec2(bx + barW, baseLineY), c2, c2, c1, c1)
-        if dItem.isToday then
-            dl7:AddRect(imgui.ImVec2(bx, by), imgui.ImVec2(bx + barW, baseLineY), onlyAZ and 0xFFFBBF24 or getAccentU32(0.85), 4.0, 0, 1.2)
+        local colA = onlyAZ and C.GOLD or C.ACCENT
+        local colB = onlyAZ and C.WARNC or C.ACCENT2
+        -- Soft background track slot
+        dl7:AddRectFilled(SMI_UI.v2(bx, baseLineY - maxBarH), SMI_UI.v2(bx + barW, baseLineY), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.035)), SC(6))
+        if dItem.metric > 0 then
+            if dItem.isToday then
+                SMI_UI.glowRect(dl7, bx, by, bx + barW, baseLineY, colA, SC(6), SC(6), 0.35)
+            end
+            SMI_UI.gradRect(dl7, bx, by, bx + barW, baseLineY,
+                SMI_UI.a(colB, dItem.isToday and 1.0 or 0.72),
+                SMI_UI.a(colA, dItem.isToday and 0.92 or 0.48), SC(6), 15, true)
+            SMI_UI.withFont('small', function()
+                local vt = onlyAZ and tostring(dItem.az) or SMI_UI.compactMoney(dItem.val)
+                local vsz = imgui.CalcTextSize(vt)
+                dl7:AddText(SMI_UI.v2(bx + (barW - vsz.x) / 2, by - vsz.y - SC(3)),
+                    SMI_UI.u32(dItem.isToday and C.TEXT or C.DIM), vt)
+            end)
         end
-
-        local lbl = u8(dItem.label .. " " .. dItem.shortDate)
-        local lw = imgui.CalcTextSize(lbl).x
-        dl7:AddText(imgui.ImVec2(bx + (barW - lw) / 2, baseLineY + 6), dItem.isToday and (onlyAZ and 0xFFFBBF24 or getAccentU32(1.0)) or 0xFF999999, lbl)
-
-        imgui.SetCursorScreenPos(imgui.ImVec2(bx, baseLineY - maxBarH))
-        imgui.InvisibleButton("##d7_" .. idx, imgui.ImVec2(barW, maxBarH + 22))
+        SMI_UI.withFont('small', function()
+            local lbl = u8(dItem.label .. " " .. dItem.shortDate)
+            local lw = imgui.CalcTextSize(lbl).x
+            dl7:AddText(SMI_UI.v2(bx + (barW - lw) / 2, baseLineY + SC(6)),
+                SMI_UI.u32(dItem.isToday and colA or C.MUTE), lbl)
+        end)
+        imgui.SetCursorScreenPos(SMI_UI.v2(bx, baseLineY - maxBarH))
+        imgui.InvisibleButton("##d7_" .. idx, SMI_UI.v2(barW, maxBarH + SC(22)))
         if imgui.IsItemHovered() then
-            -- Crosshair vertical dashed guide + bar highlight glow
-            local cx7 = bx + barW / 2
-            for gy7 = baseLineY - maxBarH, baseLineY, 6 do
-                dl7:AddLine(imgui.ImVec2(cx7, gy7), imgui.ImVec2(cx7, math.min(baseLineY, gy7 + 3)), getAccentU32(0.40), 1.0)
-            end
-            dl7:AddRect(imgui.ImVec2(bx - 1, by - 1), imgui.ImVec2(bx + barW + 1, baseLineY + 1), getAccentU32(0.90), 3.0, 15, 1.4)
+            dl7:AddRect(SMI_UI.v2(bx - 1, by - 1), SMI_UI.v2(bx + barW + 1, baseLineY + 1), SMI_UI.u32(SMI_UI.a(colA, 0.88)), SC(6), 15, 1.4)
             imgui.BeginTooltip()
-            imgui.Dummy(imgui.ImVec2(0, 4))
-            imgui.Indent(10)
-            imgui.TextColored(imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], 1.0), u8(dItem.shortDate .. " (" .. dItem.label .. ")   "))
-            if not onlyAZ then
-                imgui.Text(u8("Вирты: +" .. formatMoneyStr(dItem.val) .. "   "))
-            end
-            if dItem.az > 0 or onlyAZ then
-                imgui.TextColored(imgui.ImVec4(0.95, 0.72, 0.15, 1.0), u8("AZ: +" .. formatNumber(dItem.az) .. " AZ   "))
-            end
-            imgui.Unindent(10)
-            imgui.Dummy(imgui.ImVec2(0, 4))
+            imgui.TextColored(colA, u8(dItem.shortDate .. " (" .. dItem.label .. ")"))
+            if not onlyAZ then imgui.Text(u8("Вирты: +" .. formatMoneyStr(dItem.val))) end
+            if dItem.az > 0 or onlyAZ then imgui.TextColored(C.GOLD, u8("AZ: +" .. formatNumber(dItem.az) .. " AZ")) end
             imgui.EndTooltip()
         end
     end
-    imgui.EndChild()
-    imgui.PopStyleColor()
+    SMI_UI.CardEnd()
 
-    imgui.Dummy(imgui.ImVec2(0, 4))
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
 
-    imgui.PushStyleColor((imgui.Col.ChildBg or imgui.Col.ChildWindowBg), imgui.ImVec4(colBg.v[1], colBg.v[2], colBg.v[3], 0.96))
-    imgui.BeginChild("StatsSourcesBreakdown", imgui.ImVec2(0, 0), true)
-    imgui.SetCursorPos(imgui.ImVec2(14, 10))
-    imgui.Text(u8(useAll and ("Заработок по источникам ? нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")") or ("Детализация по дням ? нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")))
-    imgui.Separator()
-
+    -- Expandable source / day breakdown card
+    local brTitle = useAll and ("Заработок по источникам - нажмите для раскрытия (" .. periodLabels[statsPeriodTab] .. ")")
+        or ("Детализация по дням - нажмите на день (" .. periodLabels[statsPeriodTab] .. ")")
+    SMI_UI.CardBegin("##smi_st_src", SMI_UI.v2(availW, math.max(SC(220), imgui.GetContentRegionAvail().y - SC(4))), brTitle, "list-details", true)
     local sdl = imgui.GetWindowDrawList()
-    local rowW = availW - 36
+    local rowW = imgui.GetContentRegionAvail().x
 
     if useAll then
         local ranked = {}
         for _, s in ipairs(INCOME_SOURCES_LIST) do
-            local st = pSources[s.key]
-            local val = st and (st.sum or 0) or 0
-            local cnt = st and (st.count or 0) or 0
-            table.insert(ranked, { info = s, sum = val, count = cnt })
+            local rec = pSources[s.key]
+            if rec and (rec.sum or 0) > 0 then
+                table.insert(ranked, { s = s, sum = rec.sum, ops = rec.ops or 0 })
+            end
         end
         table.sort(ranked, function(a, b) return a.sum > b.sum end)
-
+        local maxSrc = math.max(1, pMoney)
         for idx, item in ipairs(ranked) do
-            local s = item.info
-            if item.sum > 0 or item.count > 0 then
-                local isExp = expandedStatsSources[s.key] == true
-                local share = (not s.isAZ and pMoney > 0) and ((item.sum / pMoney) * 100) or (s.isAZ and pAZ > 0 and 100 or 0)
-                local animShare = share * statsAnimProgress
-                imgui.SetCursorPosX(14)
-                local rp = imgui.GetCursorScreenPos()
-                sdl:AddRectFilled(rp, imgui.ImVec2(rp.x + rowW, rp.y + 42), (idx % 2 == 1) and 0x0CFFFFFF or 0x05FFFFFF, 6.0)
-                drawIconBadge(sdl, imgui.ImVec2(rp.x + 22, rp.y + 21), 13, getFaIcon(s.icon), s.color[1], s.color[2], s.color[3])
-
-                sdl:AddText(imgui.ImVec2(rp.x + 44, rp.y + 5), 0xFFF0F0F0, u8((isExp and "v  " or ">  ") .. s.name))
-                sdl:AddText(imgui.ImVec2(rp.x + 44, rp.y + 22), 0xFF88888E, u8("Операций: x" .. item.count))
-
-                local valStr = s.isAZ and ("+" .. formatNumber(item.sum) .. " AZ") or ("+" .. formatMoneyStr(item.sum) .. string.format(" (%.1f%%)", share))
-                local vw = imgui.CalcTextSize(valStr).x
-                local vCol = gtVec4ToU32(imgui.ImVec4(s.color[1], s.color[2], s.color[3], 1.0))
-                sdl:AddText(imgui.ImVec2(rp.x + rowW - vw - 12, rp.y + 5), vCol, valStr)
-
-                local barX, barY, barLen = rp.x + 220, rp.y + 26, rowW - 232
-                sdl:AddRectFilled(imgui.ImVec2(barX, barY), imgui.ImVec2(barX + barLen, barY + 6), 0x18FFFFFF, 3.0)
-                if animShare > 0 then
-                    sdl:AddRectFilled(imgui.ImVec2(barX, barY), imgui.ImVec2(barX + barLen * (math.min(100, animShare) / 100), barY + 6), vCol, 3.0)
-                end
-                if imgui.InvisibleButton("##stsrc_exp_" .. s.key, imgui.ImVec2(rowW, 44)) then
-                    expandedStatsSources[s.key] = not isExp
-                end
-
-                if isExp then
-                    local opList = opsBySource[s.key] or {}
-                    if #opList == 0 then
-                        imgui.SetCursorPosX(56)
-                        imgui.TextDisabled(u8"Подробный лог операций доступен для новых начислений")
-                    else
-                        for oi = 1, math.min(8, #opList) do
-                            local op = opList[oi]
-                            imgui.SetCursorPosX(56)
-                            local opPos = imgui.GetCursorScreenPos()
-                            local opW = rowW - 44
-                            sdl:AddRectFilled(opPos, imgui.ImVec2(opPos.x + opW, opPos.y + 22), 0x0AFFFFFF, 4.0)
-                            sdl:AddRectFilled(imgui.ImVec2(opPos.x + 4, opPos.y + 3), imgui.ImVec2(opPos.x + 112, opPos.y + 19), 0x16FFFFFF, 4.0)
-                            sdl:AddText(imgui.ImVec2(opPos.x + 9, opPos.y + 4), 0xFFAAAAAA, op.date .. " " .. op.time)
-                            sdl:AddText(imgui.ImVec2(opPos.x + 120, opPos.y + 4), 0xFFEEEEEE, u8(op.source))
+            local s = item.s
+            local isAZ = (s.key == "az_coins")
+            local isExp = expandedStatsSources[s.key] == true
+            local sCol = imgui.ImVec4(s.color[1], s.color[2], s.color[3], 1.0)
+            local rp = imgui.GetCursorScreenPos()
+            local rH = SC(50)
+            local hv = SMI_UI.hover("smisrc_" .. s.key, imgui.IsMouseHoveringRect(rp, SMI_UI.v2(rp.x + rowW, rp.y + rH), false))
+            sdl:AddRectFilled(rp, SMI_UI.v2(rp.x + rowW, rp.y + rH),
+                SMI_UI.u32(SMI_UI.lerpC(idx % 2 == 1 and C.SURFACE2 or C.SURFACE, C.HOVER, hv)), SC(10))
+            if hv > 0.01 then
+                SMI_UI.gradRect(sdl, rp.x, rp.y + SC(8), rp.x + 3, rp.y + rH - SC(8), SMI_UI.a(sCol, hv), SMI_UI.a(sCol, hv * 0.4), 1.5, 15, true)
+            end
+            SMI_UI.IconBadge(sdl, rp.x + SC(12), rp.y + (rH - SC(30)) / 2, SC(30), isAZ and 'coins' or 'cash', sCol, SC(8))
+            local chev = SMI_UI.icon(isExp and 'chevron-down' or 'chevron-right', isExp and 'v' or '>')
+            sdl:AddText(SMI_UI.v2(rp.x + SC(52), rp.y + SC(7)), SMI_UI.u32(C.TEXT), chev .. "  " .. u8(s.name))
+            SMI_UI.withFont('small', function()
+                sdl:AddText(SMI_UI.v2(rp.x + SC(52), rp.y + SC(27)), SMI_UI.u32(C.MUTE), u8("Операций: x" .. item.ops))
+            end)
+            local pct = isAZ and 100 or math.min(100, (item.sum / maxSrc) * 100)
+            local vTxt = isAZ and ("+" .. formatNumber(item.sum) .. " AZ") or ("+" .. formatMoneyStr(item.sum) .. string.format(" (%.1f%%)", pct))
+            local vsz = imgui.CalcTextSize(vTxt)
+            sdl:AddText(SMI_UI.v2(rp.x + rowW - vsz.x - SC(14), rp.y + SC(8)), SMI_UI.u32(sCol), vTxt)
+            local barX = rp.x + SC(170)
+            local barW2 = math.max(SC(80), rowW - SC(184))
+            local barY = rp.y + SC(32)
+            sdl:AddRectFilled(SMI_UI.v2(barX, barY), SMI_UI.v2(barX + barW2, barY + SC(6)), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.07)), SC(3))
+            if pct > 0.3 then
+                local fw = math.max(SC(6), barW2 * (pct / 100) * statsAnimProgress)
+                SMI_UI.gradRect(sdl, barX, barY, barX + fw, barY + SC(6), SMI_UI.a(sCol, 0.65), sCol, SC(3))
+            end
+            imgui.SetCursorScreenPos(rp)
+            if imgui.InvisibleButton("##stsrc_exp_" .. s.key, SMI_UI.v2(rowW, rH)) then
+                expandedStatsSources[s.key] = not isExp
+            end
+            imgui.Dummy(SMI_UI.v2(rowW, SC(4)))
+            if isExp then
+                local opList = opsBySource[s.key] or {}
+                if #opList == 0 then
+                    SMI_UI.withFont('small', function()
+                        imgui.TextColored(C.MUTE, u8("   Подробный лог операций доступен для новых начислений"))
+                    end)
+                else
+                    for oi = 1, math.min(8, #opList) do
+                        local op = opList[oi]
+                        local opPos = imgui.GetCursorScreenPos()
+                        local opX = opPos.x + SC(24)
+                        local opW = rowW - SC(28)
+                        sdl:AddRectFilled(SMI_UI.v2(opX, opPos.y), SMI_UI.v2(opX + opW, opPos.y + SC(24)), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.04)), SC(6))
+                        SMI_UI.withFont('small', function()
+                            sdl:AddText(SMI_UI.v2(opX + SC(10), opPos.y + SC(4)), SMI_UI.u32(C.MUTE), op.date .. " " .. op.time)
+                            sdl:AddText(SMI_UI.v2(opX + SC(124), opPos.y + SC(4)), SMI_UI.u32(C.TEXT), u8(op.source))
                             local sTxt = "+" .. formatNumber(op.amount) .. (op.isAZ and " AZ" or "$")
-                            sdl:AddText(imgui.ImVec2(opPos.x + opW - imgui.CalcTextSize(sTxt).x - 8, opPos.y + 4), vCol, sTxt)
-                            imgui.Dummy(imgui.ImVec2(opW, 24))
-                        end
+                            sdl:AddText(SMI_UI.v2(opX + opW - imgui.CalcTextSize(sTxt).x - SC(10), opPos.y + SC(4)), SMI_UI.u32(sCol), sTxt)
+                        end)
+                        imgui.Dummy(SMI_UI.v2(rowW, SC(26)))
                     end
                 end
             end
@@ -24000,36 +24333,41 @@ local function renderStatisticsTab()
     else
         for idx, dRow in ipairs(daysList) do
             local isExp = expandedStatsDays[dRow.key] == true
-            imgui.SetCursorPosX(14)
             local rp = imgui.GetCursorScreenPos()
-            sdl:AddRectFilled(rp, imgui.ImVec2(rp.x + rowW, rp.y + 34), (idx % 2 == 1) and 0x0CFFFFFF or 0x05FFFFFF, 6.0)
-            sdl:AddText(imgui.ImVec2(rp.x + 12, rp.y + 9), 0xFFF0F0F0, (isExp and "v  " or ">  ") .. dRow.dateLabel)
-            sdl:AddText(imgui.ImVec2(rp.x + 135, rp.y + 9), 0xFF88888E, u8("Операций: x" .. dRow.ops))
+            local rH = SC(36)
+            sdl:AddRectFilled(rp, SMI_UI.v2(rp.x + rowW, rp.y + rH),
+                SMI_UI.u32(idx % 2 == 1 and C.SURFACE2 or C.SURFACE), SC(8))
+            local chev = SMI_UI.icon(isExp and 'chevron-down' or 'chevron-right', isExp and 'v' or '>')
+            sdl:AddText(SMI_UI.v2(rp.x + SC(12), rp.y + SC(9)), SMI_UI.u32(C.TEXT), chev .. "  " .. dRow.dateLabel)
+            sdl:AddText(SMI_UI.v2(rp.x + SC(150), rp.y + SC(9)), SMI_UI.u32(C.MUTE), u8("Операций: x" .. dRow.ops))
             local sumStr = (dRow.money > 0 and ("+" .. formatMoneyStr(dRow.money)) or "") .. (dRow.az > 0 and ((dRow.money > 0 and " | " or "") .. "+" .. formatNumber(dRow.az) .. " AZ") or "")
             local sw = imgui.CalcTextSize(sumStr).x
-            sdl:AddText(imgui.ImVec2(rp.x + rowW - sw - 12, rp.y + 9), onlyAZ and 0xFFFBBF24 or getAccentU32(1.0), sumStr)
-            if imgui.InvisibleButton("##stday_exp_" .. dRow.key, imgui.ImVec2(rowW, 36)) then
+            sdl:AddText(SMI_UI.v2(rp.x + rowW - sw - SC(12), rp.y + SC(9)), SMI_UI.u32(onlyAZ and C.GOLD or C.ACCENT), sumStr)
+            imgui.SetCursorScreenPos(rp)
+            if imgui.InvisibleButton("##stday_exp_" .. dRow.key, SMI_UI.v2(rowW, rH)) then
                 expandedStatsDays[dRow.key] = not isExp
             end
-
+            imgui.Dummy(SMI_UI.v2(rowW, SC(4)))
             if isExp then
                 if #dRow.log == 0 then
-                    imgui.SetCursorPosX(32)
-                    imgui.TextDisabled(u8"Подробный лог операций доступен для новых начислений")
+                    SMI_UI.withFont('small', function()
+                        imgui.TextColored(C.MUTE, u8("   Подробный лог операций доступен для новых начислений"))
+                    end)
                 else
                     for li = 1, math.min(12, #dRow.log) do
                         local op = dRow.log[li]
-                        imgui.SetCursorPosX(32)
                         local opPos = imgui.GetCursorScreenPos()
-                        local opW = rowW - 22
-                        sdl:AddRectFilled(opPos, imgui.ImVec2(opPos.x + opW, opPos.y + 22), 0x0AFFFFFF, 4.0)
-                        sdl:AddRectFilled(imgui.ImVec2(opPos.x + 4, opPos.y + 3), imgui.ImVec2(opPos.x + 70, opPos.y + 19), 0x16FFFFFF, 4.0)
-                        sdl:AddText(imgui.ImVec2(opPos.x + 10, opPos.y + 4), 0xFFAAAAAA, op.time)
-                        sdl:AddText(imgui.ImVec2(opPos.x + 78, opPos.y + 4), 0xFFEEEEEE, u8(op.source))
-                        local sTxt = "+" .. formatNumber(op.amount) .. (op.isAZ and " AZ" or "$")
-                        local cTxt = op.isAZ and 0xFFFBBF24 or getAccentU32(1.0)
-                        sdl:AddText(imgui.ImVec2(opPos.x + opW - imgui.CalcTextSize(sTxt).x - 8, opPos.y + 4), cTxt, sTxt)
-                        imgui.Dummy(imgui.ImVec2(opW, 24))
+                        local opX = opPos.x + SC(24)
+                        local opW = rowW - SC(28)
+                        sdl:AddRectFilled(SMI_UI.v2(opX, opPos.y), SMI_UI.v2(opX + opW, opPos.y + SC(24)), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.04)), SC(6))
+                        SMI_UI.withFont('small', function()
+                            sdl:AddText(SMI_UI.v2(opX + SC(10), opPos.y + SC(4)), SMI_UI.u32(C.MUTE), op.time)
+                            sdl:AddText(SMI_UI.v2(opX + SC(80), opPos.y + SC(4)), SMI_UI.u32(C.TEXT), u8(op.source))
+                            local sTxt = "+" .. formatNumber(op.amount) .. (op.isAZ and " AZ" or "$")
+                            sdl:AddText(SMI_UI.v2(opX + opW - imgui.CalcTextSize(sTxt).x - SC(10), opPos.y + SC(4)),
+                                SMI_UI.u32(op.isAZ and C.GOLD or C.ACCENT), sTxt)
+                        end)
+                        imgui.Dummy(SMI_UI.v2(rowW, SC(26)))
                     end
                 end
             end
@@ -24037,11 +24375,11 @@ local function renderStatisticsTab()
     end
 
     if pOps == 0 then
-        imgui.SetCursorPos(imgui.ImVec2(14, 52))
-        imgui.TextDisabled(u8"За выбранный период по этому фильтру заработков пока нет")
+        SMI_UI.withFont('small', function()
+            imgui.TextColored(C.MUTE, u8("За выбранный период по этому фильтру заработков пока нет"))
+        end)
     end
-    imgui.EndChild()
-    imgui.PopStyleColor()
+    SMI_UI.CardEnd()
 end
 
 local function renderAboutTab()
@@ -25074,6 +25412,13 @@ end
 
     GT.activeGoalPeriod = "day"
     local function gtSyncTheme()
+        if SMI_UI and SMI_UI.C and colAccent and colBg then
+            local ac = SMI_UI.C.ACCENT
+            local bg = SMI_UI.C.BG_SIDE
+            colAccent.v[1], colAccent.v[2], colAccent.v[3], colAccent.v[4] = ac.x, ac.y, ac.z, 1.0
+            colBg.v[1], colBg.v[2], colBg.v[3], colBg.v[4] = bg.x, bg.y, bg.z, 0.96
+            return
+        end
         local th = useCustomTheme and CUSTOM_THEME or (THEME_CONFIGS and (THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES and THEMES.DEFAULT]))
         if not th then return end
         local function hexToRgb(c)
@@ -25232,6 +25577,43 @@ end
 
     GT.checkUpdates = function(manual)
         checkForUpdates(manual)
+    end
+
+    GT.getUpdateState = function()
+        local st = GT._updState or {}
+        return {
+            checking = updateChecking == true,
+            downloading = st.downloading == true,
+            available = updateAvailable,
+            statusText = updateStatusText or "Не проверялось",
+            lastChecked = st.lastChecked or "",
+            step = st.step or "idle",
+            stepIndex = st.stepIndex or 0,
+            errorMsg = st.errorMsg or "",
+            dlFailed = st.dlFailed == true,
+            startedAt = st.startedAt or 0,
+            version = tostring(SCRIPT_VERSION or "1.0.6"),
+            autoUpdate = (cfg.autoUpdate ~= false),
+            changelogLoading = st.changelogLoading == true,
+            changelogData = st.changelogData,
+            changelogError = st.changelogError or "",
+            changelogFetchedAt = st.changelogFetchedAt or "",
+        }
+    end
+
+    GT.refreshChangelog = function()
+        fetchUpdatesJson()
+    end
+
+    GT.startDownloadUpdate = function()
+        if updateAvailable and not (GT._updState and GT._updState.downloading) then
+            downloadUpdate(updateAvailable)
+        end
+    end
+
+    GT.setAutoUpdate = function(val)
+        cfg.autoUpdate = val and true or false
+        saveConfig()
     end
 
     GT.drawUpdatePrompt = function()
@@ -25399,118 +25781,145 @@ end
 
     GT.drawHudOverlay = function()
         gtSyncTheme()
-            local hStyle = cfg.ui.hudStyle or 1
-    local hw = (hStyle == 2) and 380 or (cfg.ui.hudWidth or 320)
-    local hudH = 38
-    if hStyle ~= 2 then
+        local hStyle = cfg.ui.hudStyle or 1
+        local hw = (hStyle == 2) and 390 or math.max(300, cfg.ui.hudWidth or 326)
         local gCount, depCount = 0, 0
-        for _, g in ipairs(cfg.goals) do
-            if g.inOverlay == true then
-                gCount = gCount + 1
-                if (g.pendingDeposit or 0) > 0 then depCount = depCount + 1 end
-            end
-        end
-        hudH = 48 + (gCount == 0 and 28 or (gCount * 48 + depCount * 16)) + 10
-    end
-    local hAlpha = (hStyle == 3) and 0.0 or (cfg.ui.hudAlpha or 0.92)
-    local hBorderA = (hStyle == 3) and 0.0 or 0.40
-    local flags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar
-    if cfg.ui.hudLocked then flags = flags + imgui.WindowFlags.NoMove end
-
-    imgui.SetNextWindowPos(imgui.ImVec2(cfg.ui.hudX or 30, cfg.ui.hudY or 350), imgui.Cond.FirstUseEver)
-    imgui.SetNextWindowSize(imgui.ImVec2(hw, hudH), imgui.Cond.Always)
-    imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 8.0)
-    imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.065, 0.068, 0.075, hAlpha))
-    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(colAccent.v[1], colAccent.v[2], colAccent.v[3], hBorderA))
-    if imgui.Begin("ArzGoalHUD", nil, flags) then
-        local pos = imgui.GetWindowPos()
-        if not cfg.ui.hudLocked and (pos.x ~= cfg.ui.hudX or pos.y ~= cfg.ui.hudY) then
-            cfg.ui.hudX = pos.x; cfg.ui.hudY = pos.y
-        end
-
-        local dl = imgui.GetWindowDrawList()
-        local wp = imgui.GetWindowPos()
-        local ar, ag, ab = getEffectiveAccent()
-
-        if hStyle == 2 then
-            drawIconBadge(dl, imgui.ImVec2(wp.x + 20, wp.y + 18), 10, getFaIcon("COINS"), ar, ag, ab)
-            local pdStr = getPayDayTimer()
-            local sesTxt = (cfg.ui.showPdTimer ~= false and ("PD " .. pdStr .. "  |  ") or "") .. "+" .. formatMoneyStr(sessionIncome) .. "  |  +" .. formatNumber(sessionAZ) .. " AZ"
-            imgui.SetCursorPos(imgui.ImVec2(38, 11))
-            imgui.TextColored(imgui.ImVec4(ar, ag, ab, 1.0), sesTxt)
-            imgui.Dummy(imgui.ImVec2(0, 4))
-        else
-            if hStyle == 1 then
-                drawIconBadge(dl, imgui.ImVec2(wp.x + 22, wp.y + 20), 11, getFaIcon("COINS"), ar, ag, ab)
-                imgui.SetCursorPos(imgui.ImVec2(40, 12))
-            else
-                imgui.SetCursorPos(imgui.ImVec2(12, 10))
-            end
-
-            if cfg.ui.showPdTimer ~= false then
-                local pdStr, pdRem = getPayDayTimer()
-                local pdCol = pdRem <= 120 and imgui.ImVec4(0.98, 0.75, 0.15, 1.0) or imgui.ImVec4(0.40, 0.68, 0.98, 1.0)
-                imgui.TextColored(pdCol, "PD " .. pdStr)
-            else
-                imgui.Text(u8"Сессия:")
-            end
-
-            local hudSesTxt = "+" .. formatMoneyStr(sessionIncome) .. " | +" .. formatNumber(sessionAZ) .. " AZ"
-            imgui.SameLine(hw - 12 - imgui.CalcTextSize(hudSesTxt).x)
-            imgui.TextColored(imgui.ImVec4(ar, ag, ab, 1.0), hudSesTxt)
-
-            if hStyle == 1 then
-                imgui.SetCursorPosY(38)
-                imgui.Separator()
-            else
-                imgui.Dummy(imgui.ImVec2(0, 2))
-            end
-            imgui.Dummy(imgui.ImVec2(0, 2))
-
-            local shown = 0
-            local bw = hw - 24
+        if hStyle ~= 2 then
             for _, g in ipairs(cfg.goals) do
                 if g.inOverlay == true then
-                    local pct = g.target > 0 and math.min(100, (g.current / g.target) * 100) or 0
-                    local unit = g.type == "auto" and "$" or (g.type == "az" and " AZ" or "")
-                    local titleStr = g.title
-                    if #titleStr > 24 then titleStr = titleStr:sub(1, 22) .. ".." end
-                    local pctStr = string.format("%.0f%%", pct)
-                    local pctCol = pct >= 100 and imgui.ImVec4(0.18, 0.84, 0.45, 1.0) or imgui.ImVec4(ar, ag, ab, 1.0)
-
-                    imgui.SetCursorPosX(12)
-                    imgui.Text(u8(titleStr))
-                    imgui.SameLine(hw - 12 - imgui.CalcTextSize(pctStr).x)
-                    imgui.TextColored(pctCol, pctStr)
-
-                    imgui.SetCursorPosX(12)
-                    local bp = imgui.GetCursorScreenPos()
-                    drawGradientBar(dl, bp, bw, 5, pct, pct >= 100 and 0xFF10B981 or getAccentU32(0.95), pct >= 100 and 0xFF34D399 or 0xFF38BDF8)
-                    imgui.Dummy(imgui.ImVec2(bw, 6))
-
-                    imgui.SetCursorPosX(12)
-                    imgui.TextDisabled(string.format("%s / %s%s", formatNumber(g.current), formatNumber(g.target), unit))
-                    if (g.pendingDeposit or 0) > 0 then
-                        local accStr = getGoalAccountsStr(g) or "счёт"
-                        imgui.SetCursorPosX(12)
-                        imgui.TextColored(imgui.ImVec4(0.95, 0.72, 0.15, 1.0), u8(string.format("Пополнить %s: %s$", accStr, formatNumber(g.pendingDeposit))))
-                    end
-                    imgui.Dummy(imgui.ImVec2(0, 4))
-                    shown = shown + 1
+                    gCount = gCount + 1
+                    if (g.pendingDeposit or 0) > 0 then depCount = depCount + 1 end
                 end
             end
-            if shown == 0 then
-                imgui.SetCursorPosX(12)
-                imgui.TextDisabled(u8"Закрепите цели кнопкой глаза в /afh")
-            end
         end
-        imgui.Dummy(imgui.ImVec2(0, 4))
-        imgui.End()
-    end
-    imgui.PopStyleColor(2)
-    imgui.PopStyleVar()
-    end
+        local hudH = (hStyle == 2) and 46 or (54 + (gCount == 0 and 30 or (gCount * 54 + depCount * 16)) + 12)
+        local flags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar
+        if cfg.ui.hudLocked then flags = flags + imgui.WindowFlags.NoMove end
 
+        imgui.SetNextWindowPos(imgui.ImVec2(cfg.ui.hudX or 30, cfg.ui.hudY or 350), imgui.Cond.FirstUseEver)
+        imgui.SetNextWindowSize(imgui.ImVec2(hw, hudH), imgui.Cond.Always)
+        imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14.0)
+        imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
+        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+        local _pf = false
+        if SMI_UI and SMI_UI.fonts and SMI_UI.fonts.main then
+            imgui.PushFont(SMI_UI.fonts.main)
+            _pf = true
+        end
+        if imgui.Begin("ArzGoalHUD", nil, flags) then
+            local pos = imgui.GetWindowPos()
+            if not cfg.ui.hudLocked and (pos.x ~= cfg.ui.hudX or pos.y ~= cfg.ui.hudY) then
+                cfg.ui.hudX = pos.x; cfg.ui.hudY = pos.y
+            end
+            local dl = imgui.GetWindowDrawList()
+            local wp = imgui.GetWindowPos()
+            local P = imgui.ImVec2
+            local C = SMI_UI and SMI_UI.C or nil
+            local accV = C and C.ACCENT or imgui.ImVec4(0.0, 0.73, 0.75, 1.0)
+            local acc2V = C and C.ACCENT2 or imgui.ImVec4(0.20, 0.45, 1.0, 1.0)
+            local bgV = C and C.BG_SIDE or imgui.ImVec4(0.066, 0.070, 0.094, 0.96)
+            local okV = C and C.SUCCESS or imgui.ImVec4(0.26, 0.86, 0.56, 1.0)
+            local goldV = C and C.GOLD or imgui.ImVec4(1.0, 0.80, 0.34, 1.0)
+            local hAlpha = (hStyle == 3) and 0.0 or (cfg.ui.hudAlpha or 0.94)
+            local R = 14
+
+            if hStyle ~= 3 then
+                dl:AddRectFilled(P(wp.x + 2, wp.y + 4), P(wp.x + hw + 2, wp.y + hudH + 4), SMI_UI.u32(SMI_UI.a(C.BLACK, 0.36 * hAlpha)), R)
+                dl:AddRectFilled(wp, P(wp.x + hw, wp.y + hudH), SMI_UI.u32(SMI_UI.a(bgV, hAlpha)), R)
+                SMI_UI.gradRect(dl, wp.x, wp.y, wp.x + hw, wp.y + hudH * 0.65,
+                    SMI_UI.a(accV, 0.11 * hAlpha), SMI_UI.a(accV, 0.0), R, 3, true)
+                SMI_UI.gradRect(dl, wp.x + R, wp.y, wp.x + hw - R, wp.y + 2,
+                    SMI_UI.a(accV, hAlpha), SMI_UI.a(acc2V, hAlpha), 1)
+                dl:AddRect(wp, P(wp.x + hw, wp.y + hudH), SMI_UI.u32(SMI_UI.a(accV, 0.28 * hAlpha)), R, 15, 1.0)
+            end
+
+            local pdStr, pdRem = getPayDayTimer()
+            local pdCol = (pdRem <= 120) and goldV or C.INFO
+            local sesMoney = "+" .. formatMoneyStr(sessionIncome)
+            local sesAz = "+" .. formatNumber(sessionAZ) .. " AZ"
+
+            if hStyle == 2 then
+                local cy = wp.y + hudH / 2
+                SMI_UI.IconBadge(dl, wp.x + 12, cy - 13, 26, 'coins', accV, 8)
+                local txt = (cfg.ui.showPdTimer ~= false and ("PD " .. pdStr .. "   |   ") or "") .. sesMoney .. "   |   " .. sesAz
+                local ts = imgui.CalcTextSize(txt)
+                dl:AddText(P(wp.x + 46, cy - ts.y / 2), SMI_UI.u32(C.TEXT), txt)
+            else
+                local hdrH = 44
+                local cy = wp.y + hdrH / 2
+                if hStyle == 1 then
+                    SMI_UI.IconBadge(dl, wp.x + 13, cy - 13, 26, 'coins', accV, 8)
+                end
+                local lx = wp.x + (hStyle == 1 and 47 or 14)
+                local leftStr = (cfg.ui.showPdTimer ~= false) and ("PD " .. pdStr) or u8("Сессия")
+                local lsz = imgui.CalcTextSize(leftStr)
+                dl:AddText(P(lx, cy - lsz.y / 2), SMI_UI.u32(cfg.ui.showPdTimer ~= false and pdCol or C.DIM), leftStr)
+
+                local rStr = sesMoney .. "  |  " .. sesAz
+                local rsz = imgui.CalcTextSize(rStr)
+                dl:AddText(P(wp.x + hw - rsz.x - 14, cy - rsz.y / 2), SMI_UI.u32(okV), rStr)
+
+                if hStyle == 1 then
+                    SMI_UI.gradRect(dl, wp.x + 14, wp.y + hdrH, wp.x + hw - 14, wp.y + hdrH + 1,
+                        SMI_UI.a(C.WHITE, 0.12), SMI_UI.a(C.WHITE, 0.0), 0)
+                end
+
+                local gy = wp.y + hdrH + 10
+                local bw = hw - 28
+                local shown = 0
+                for _, g in ipairs(cfg.goals) do
+                    if g.inOverlay == true then
+                        local pct = g.target > 0 and math.min(100, (g.current / g.target) * 100) or 0
+                        local unit = g.type == "auto" and "$" or (g.type == "az" and " AZ" or "")
+                        local titleStr = tostring(g.title or "")
+                        if #titleStr > 26 then titleStr = titleStr:sub(1, 24) .. ".." end
+                        local pctStr = string.format("%.0f%%", pct)
+                        local cA = (pct >= 100) and okV or accV
+                        local cB = (pct >= 100) and SMI_UI.lerpC(okV, C.WHITE, 0.25) or acc2V
+
+                        dl:AddText(P(wp.x + 14, gy), SMI_UI.u32(C.TEXT), u8(titleStr))
+                        local psz = imgui.CalcTextSize(pctStr)
+                        dl:AddText(P(wp.x + hw - 14 - psz.x, gy), SMI_UI.u32(cA), pctStr)
+                        gy = gy + imgui.GetTextLineHeight() + 5
+
+                        local bh = 6
+                        dl:AddRectFilled(P(wp.x + 14, gy), P(wp.x + 14 + bw, gy + bh), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.08)), bh / 2)
+                        if pct > 0.5 then
+                            local fw = math.max(bh, bw * (pct / 100))
+                            SMI_UI.gradRect(dl, wp.x + 14, gy, wp.x + 14 + fw, gy + bh, cA, cB, bh / 2)
+                            dl:AddCircleFilled(P(wp.x + 14 + fw - bh / 2, gy + bh / 2), 6.0, SMI_UI.u32(SMI_UI.a(cB, 0.25)), 12)
+                            dl:AddCircleFilled(P(wp.x + 14 + fw - bh / 2, gy + bh / 2), 2.5, SMI_UI.u32(C.WHITE), 10)
+                        end
+                        gy = gy + bh + 5
+
+                        SMI_UI.withFont('small', function()
+                            dl:AddText(P(wp.x + 14, gy), SMI_UI.u32(C.MUTE),
+                                string.format("%s / %s%s", formatNumber(g.current), formatNumber(g.target), unit))
+                            gy = gy + imgui.GetTextLineHeight() + 4
+                            if (g.pendingDeposit or 0) > 0 then
+                                local accStr = getGoalAccountsStr(g) or "счёт"
+                                dl:AddText(P(wp.x + 14, gy), SMI_UI.u32(goldV),
+                                    u8(string.format("Пополнить %s: %s$", accStr, formatNumber(g.pendingDeposit))))
+                                gy = gy + imgui.GetTextLineHeight() + 4
+                            end
+                        end)
+                        gy = gy + 4
+                        shown = shown + 1
+                    end
+                end
+                if shown == 0 then
+                    SMI_UI.withFont('small', function()
+                        dl:AddText(P(wp.x + 14, gy + 2), SMI_UI.u32(C.MUTE), u8("Закрепите цели кнопкой глаза в /afh"))
+                    end)
+                end
+            end
+            imgui.End()
+        end
+        if _pf then imgui.PopFont() end
+        imgui.PopStyleColor(2)
+        imgui.PopStyleVar(2)
+    end
     return GT
 end)()
 
@@ -25660,7 +26069,7 @@ function drawMainMenu()
     RH_PERF.menu = RH_PERF.menu + (_t1 - _t0)
     RH_PERF.panel = RH_PERF.panel + (_t2 - _t1)
     if RH_PERF.n >= 240 then
-        print(string.format("[ResHelper PERF] tab=%s sidebar=%.2fms panel=%.2fms",
+        print(string.format("[ArzFinanceHub PERF] tab=%s sidebar=%.2fms panel=%.2fms",
             tostring(currentTab), RH_PERF.menu / RH_PERF.n * 1000, RH_PERF.panel / RH_PERF.n * 1000))
         RH_PERF.n, RH_PERF.menu, RH_PERF.panel = 0, 0, 0
     end
@@ -26437,8 +26846,9 @@ function AFH_UI.drawToasts()
     local now = os.clock()
     local sw, sh = getScreenResolution()
     local P = imgui.ImVec2
-    local tw, th = 318, 66
+    local tw, th = 356, 70
     local gap = 10
+    local R = 12
     local idx = 0
     for i = #AFH_UI._toasts, 1, -1 do
         local t = AFH_UI._toasts[i]
@@ -26447,48 +26857,67 @@ function AFH_UI.drawToasts()
             table.remove(AFH_UI._toasts, i)
         else
             idx = idx + 1
-            local fadeIn = math.min(1.0, el / 0.24)
-            local fadeOut = math.min(1.0, (t.dur - el) / 0.35)
-            local easeIn = 1 - (1 - fadeIn) * (1 - fadeIn) * (1 - fadeIn)
-            local alpha = math.min(easeIn, fadeOut)
-            local slideX = (1 - easeIn) * 46 + (1 - fadeOut) * 28
-            local wx = sw - tw - 20 + slideX
-            local wy = sh - 36 - idx * (th + gap)
-
+            local dx = SMI_Ease.get(70, 0, t.created, 0.30, 'outQuint')
+            local a = SMI_Ease.get(0, 1, t.created, 0.20, 'outQuad')
+            local outAt = t.created + t.dur - 0.22
+            if now >= outAt then
+                dx = SMI_Ease.get(0, 56, outAt, 0.22, 'outQuad')
+                a = SMI_Ease.get(1, 0, outAt, 0.22, 'outQuad')
+            end
+            local wx = sw - tw - 22 + dx
+            local wy = sh - 32 - idx * (th + gap)
+            local colVec = SMI_UI and SMI_UI.C.ACCENT or imgui.ImVec4(0.0, 0.73, 0.75, 1.0)
+            if type(t.col) == "number" then
+                local cr = bit.band(t.col, 0xFF) / 255
+                local cg = bit.band(bit.rshift(t.col, 8), 0xFF) / 255
+                local cb = bit.band(bit.rshift(t.col, 16), 0xFF) / 255
+                colVec = imgui.ImVec4(cr, cg, cb, 1.0)
+            end
+            local bgVec = SMI_UI and SMI_UI.C.BG_SIDE or imgui.ImVec4(0.066, 0.070, 0.094, 0.97)
             imgui.SetNextWindowPos(P(wx, wy), imgui.Cond.Always)
             imgui.SetNextWindowSize(P(tw, th), imgui.Cond.Always)
-            imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 12.0)
+            imgui.PushStyleVar(imgui.StyleVar.WindowRounding, R)
             imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
-            imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.06, 0.068, 0.078, 0.94 * alpha))
+            imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
             imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
             local flags = imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar
                 + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoInputs + imgui.WindowFlags.NoBringToFrontOnFocus
                 + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoSavedSettings
+            local _pushedTFont = false
+            if SMI_UI and SMI_UI.fonts and SMI_UI.fonts.main then
+                imgui.PushFont(SMI_UI.fonts.main)
+                _pushedTFont = true
+            end
             imgui.Begin("##afh_toast_" .. i, nil, flags)
             local dl = imgui.GetWindowDrawList()
             local wp = imgui.GetWindowPos()
-            -- Soft border + top gloss + left glow strip
-            dl:AddRect(wp, P(wp.x + tw, wp.y + th), rhAlpha(t.col, 0.55 * alpha), 12, 15, 1.2)
-            dl:AddLine(P(wp.x + 14, wp.y + 1), P(wp.x + tw - 14, wp.y + 1), rhAlpha(0xFFFFFFFF, 0.12 * alpha), 1.0)
-            dl:AddRectFilled(P(wp.x + 4, wp.y + 10), P(wp.x + 7, wp.y + th - 14), rhAlpha(t.col, 0.95 * alpha), 2)
-            -- Icon badge
-            local icx, icy = wp.x + 30, wp.y + (th - 4) / 2
-            dl:AddCircleFilled(P(icx, icy), 16, rhAlpha(t.col, 0.16 * alpha), 24)
-            dl:AddCircle(P(icx, icy), 16, rhAlpha(t.col, 0.55 * alpha), 24, 1.0)
-            local isz = imgui.CalcTextSize(t.icon)
-            dl:AddText(P(icx - isz.x / 2, icy - isz.y / 2), rhAlpha(t.col, alpha), t.icon)
-            -- Texts
-            dl:PushClipRect(P(wp.x + 54, wp.y), P(wp.x + tw - 12, wp.y + th - 6), true)
-            dl:AddText(P(wp.x + 56, wp.y + 12), rhAlpha(0xFFFFFFFF, alpha), u8(t.title))
-            dl:AddText(P(wp.x + 56, wp.y + 33), rhAlpha(0xFFB8C0CC, alpha), u8(t.sub))
-            dl:PopClipRect()
-            -- Remaining life bar at bottom
-            local rem = math.max(0, 1 - el / t.dur)
-            dl:AddRectFilled(P(wp.x + 12, wp.y + th - 5), P(wp.x + tw - 12, wp.y + th - 2), rhAlpha(0xFFFFFFFF, 0.08 * alpha), 2)
-            if rem > 0.01 then
-                dl:AddRectFilled(P(wp.x + 12, wp.y + th - 5), P(wp.x + 12 + (tw - 24) * rem, wp.y + th - 2), rhAlpha(t.col, 0.90 * alpha), 2)
+            if SMI_UI then
+                SMI_UI.alpha = a
+                dl:AddRectFilled(P(wp.x + 2, wp.y + 4), P(wp.x + tw, wp.y + th + 4), SMI_UI.u32(SMI_UI.a(SMI_UI.C.BLACK, 0.35)), R)
+                dl:AddRectFilled(wp, P(wp.x + tw, wp.y + th), SMI_UI.u32(SMI_UI.a(bgVec, 0.97)), R)
+                SMI_UI.gradRect(dl, wp.x, wp.y, wp.x + tw, wp.y + th, SMI_UI.a(colVec, 0.16), SMI_UI.a(colVec, 0.0), R)
+                dl:AddRect(wp, P(wp.x + tw, wp.y + th), SMI_UI.u32(SMI_UI.a(colVec, 0.42)), R, 15, 1.0)
+                local bs = 34
+                local bx, by = wp.x + 14, wp.y + (th - bs) / 2
+                SMI_UI.glowRect(dl, bx, by, bx + bs, by + bs, colVec, 10, 6, 0.35)
+                SMI_UI.IconBadge(dl, bx, by, bs, 'bell-ringing', colVec, 10)
+                local tx = bx + bs + 12
+                dl:PushClipRect(P(tx, wp.y), P(wp.x + tw - 12, wp.y + th - 6), true)
+                dl:AddText(P(tx, wp.y + 13), SMI_UI.u32(SMI_UI.C.TEXT), u8(t.title))
+                SMI_UI.withFont('small', function()
+                    dl:AddText(P(tx, wp.y + 37), SMI_UI.u32(SMI_UI.C.DIM), u8(t.sub))
+                end)
+                dl:PopClipRect()
+                local rem = math.max(0, 1 - el / t.dur)
+                dl:AddRectFilled(P(wp.x + R, wp.y + th - 4), P(wp.x + tw - R, wp.y + th - 2), SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.07)), 1)
+                if rem > 0.01 then
+                    SMI_UI.gradRect(dl, wp.x + R, wp.y + th - 4, wp.x + R + (tw - 2 * R) * rem, wp.y + th - 2,
+                        SMI_UI.a(colVec, 0.95), SMI_UI.a(SMI_UI.lerpC(colVec, SMI_UI.C.WHITE, 0.35), 0.95), 1)
+                end
+                SMI_UI.alpha = 1.0
             end
             imgui.End()
+            if _pushedTFont then imgui.PopFont() end
             imgui.PopStyleColor(2)
             imgui.PopStyleVar(2)
         end
@@ -30292,7 +30721,7 @@ end
 function drawLeaderboardTab()
     local ok, err = pcall(LBX.draw)
     if not ok then
-        print("ResHelper: ошибка в разделе рейтинга: " .. tostring(err))
+        print("ArzFinanceHub: ошибка в разделе рейтинга: " .. tostring(err))
         imgui.TextColored(imgui.ImVec4(1.0, 0.5, 0.2, 1), u8("Ошибка в разделе рейтинга, подробности в moonloader.log"))
     end
 end
@@ -30931,7 +31360,7 @@ function RH2.adChannelUI(dl, idx, ad, L, contentX, contentR, contentW, y, acc, C
         local oy = y + L.yOpt
         label(oy, u8("Опции"))
         local c, cw, hvc = RH2.chip(dl, "##rh2_ad_vrad" .. idx, cx0, oy + 2, u8("С рекламой"), ad.vrWithAd, acc)
-        if hvc then rhTip(u8("В диалоге /vr автоматически нажмётся «Да», окно не покажется")) end
+        if hvc then rhTip(u8("В диалоге /vr автоматически нажмётся Да, окно не покажется")) end
         if c then ad.vrWithAd = not ad.vrWithAd; saveAutoAdConfig() end
     end
     if L.yRadio then
@@ -31216,7 +31645,7 @@ function RH2.adCard(dl, idx, ad, x, y, w)
         local ey = y + L.yEx
         if L.chat == "/vr" then
             local c, cw, hv = RH2.chip(dl, "##rh2_ad_vrad" .. idx, ex, ey, u8("С рекламой"), ad.vrWithAd, acc)
-            if hv then rhTip(u8("В диалоге /vr автоматически нажмётся «Да», окно не покажется")) end
+            if hv then rhTip(u8("В диалоге /vr автоматически нажмётся Да, окно не покажется")) end
             if c then ad.vrWithAd = not ad.vrWithAd; saveAutoAdConfig() end
         else
             local radio = {
@@ -31380,26 +31809,35 @@ function drawItemPickerCard()
     local P = imgui.ImVec2
     local C = PD.C
     local theme = useCustomTheme and CUSTOM_THEME or (THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT])
-    local acc = getColorHex(theme.accent)
+    local acc = (SMI_UI and SMI_UI.u32 and SMI_UI.u32(SMI_UI.C.ACCENT)) or getColorHex(theme.accent)
+    local bgHex = (SMI_UI and SMI_UI.u32 and SMI_UI.u32(SMI_UI.a(SMI_UI.C.BG_SIDE, 0.98))) or 0xFF181818
+    local brdHex = (SMI_UI and SMI_UI.u32 and SMI_UI.u32(SMI_UI.a(SMI_UI.C.ACCENT, 0.42))) or 0xFF2E2E2E
     RH_PK_ACC = acc
     if currentTab ~= 14 then itemPickerOpen = false return end
-    local cardW, cardH = 300, 620
     local sw, sh = getScreenResolution()
-    local cardX = mainWinPos.x + 1020 + 5
-    if cardX + cardW > sw - 4 then cardX = mainWinPos.x - cardW - 5 end
-    local cardY = mainWinPos.y
+    local mwW = (SMI_UI and SMI_UI.winSize and SMI_UI.winSize.x) or 1180
+    local mwH = (SMI_UI and SMI_UI.winSize and SMI_UI.winSize.y) or 680
+    local cardW, cardH = 304, math.min(620, math.min(mwH, sh - 20))
+    local cardX = mainWinPos.x + mwW + 8
+    if cardX + cardW > sw - 4 then cardX = math.max(4, mainWinPos.x - cardW - 8) end
+    local cardY = math.max(4, math.min(mainWinPos.y, sh - cardH - 4))
     imgui.SetNextWindowPos(P(cardX, cardY), imgui.Cond.Always)
     imgui.SetNextWindowSize(P(cardW, cardH), imgui.Cond.Always)
     imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
     imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14)
     imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
+    local _pushedPkFont = false
+    if SMI_UI and SMI_UI.fonts and SMI_UI.fonts.main then
+        imgui.PushFont(SMI_UI.fonts.main)
+        _pushedPkFont = true
+    end
     imgui.Begin(u8("##item_picker_card"), nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar)
     local winPos = imgui.GetWindowPos()
     local dl = imgui.GetWindowDrawList()
     local mp = imgui.GetMousePos()
     local cX, cY = winPos.x, winPos.y
-    rhCardBox(dl, cX, cY, cardW, cardH, 0xFF181818, 0xFF2E2E2E, 14)
+    rhCardBox(dl, cX, cY, cardW, cardH, bgHex, brdHex, 14)
 
     local headH = 48
     dl:AddRectFilled(P(cX + 1, cY + 1), P(cX + cardW - 1, cY + headH), rhAlpha(acc, 0.10), 13, 3)
@@ -31474,7 +31912,7 @@ function drawItemPickerCard()
         local st
         if busy then st = u8("Считываю инвентарь...")
         elseif RH_INV.full then st = u8("Показано: ") .. #rows
-        else st = u8("Нет данных, нажми «Обновить»") end
+        else st = u8("Нет данных, нажми Обновить") end
         dl:AddText(P(sbx + 122, y + (28 - th) / 2), C.mute, st)
         y = y + 28 + 8
     end
@@ -31533,6 +31971,7 @@ function drawItemPickerCard()
     imgui.PopStyleColor(2)
     rhTipFlush()
     imgui.End()
+    if _pushedPkFont then imgui.PopFont() end
     imgui.PopStyleVar(2)
     imgui.PopStyleColor(2)
 end
@@ -32383,73 +32822,1652 @@ function urlEncode(str)
 end
 
 -- ============================================================================
--- ARZFINANCEHUB 2.0 ? COMMAND DECK & BENTO DASHBOARD OVERHAUL
--- Completely original layout: 2-row Topbar (no left sidebar), Bento Home,
--- Modern 3-col Hub Cards, Top-Right Dropdown Profile, 2-col Showcase About.
+-- ARZFINANCEHUB :: DESIGN SYSTEM & COMPLETE UI OVERHAUL
+-- MoonMonet dynamic palette, Tabler Icons, Ambient Glow, Neon Chasing Border,
+-- Spring SideTabs, Orbiting Logo Header, StatTiles, Bento Dashboard, Toasts.
+-- 100% of original business logic, trackers, events, and configs preserved.
 -- ============================================================================
+
+-- Zero top-level locals added (ArzFinanceHub.lua is at 191/200 LuaJIT main-chunk locals!)
+SMI_UI = SMI_UI or {
+    _sub = {},
+    _hv = {},
+    _hvGc = 0,
+    _sp = {},
+    _num = {},
+    _rp = {},
+    _rpN = 0,
+    _path = {},
+    _pathN = 0,
+    _confirm = {},
+    _rep = {},
+    _slAct = {},
+    _iconCache = {},
+    _iconMiss = {},
+    _ti = nil,
+    _mm = nil,
+    alpha = 1.0,
+    fx = true,
+    scale = 1.0,
+    previewC = nil,
+    previewAt = 0,
+    mmColors = nil,
+    mmLastBase = nil,
+    fonts = { small = nil, main = nil, big = nil, huge = nil },
+    fontsLoaded = false,
+    fontsTried = false,
+    needStyleUpdate = true,
+    styleApplied = false,
+    _cardOpen = 0,
+    tabIntroAt = 0,
+    winIntroAt = 0,
+    wasOpen = false,
+    winPos = nil,
+    winSize = nil,
+    SIDE_W = 246,
+    HEADER_H = 64,
+    showEmptySources = false,
+    settingsCat = 0,
+    lastToastSig = nil,
+    iconRanges = nil,
+    faRanges = nil,
+}
+
+do
+    local ok_ti, ti = pcall(require, 'tabler_icons')
+    SMI_UI._ti = ok_ti and ti or nil
+    local ok_mm, mm = pcall(require, 'MoonMonet')
+    SMI_UI._mm = ok_mm and mm or nil
+end
+
+function SMI_UI.icon(name, fallback)
+    if not SMI_UI._ti or not name then return fallback or "" end
+    local c = SMI_UI._iconCache[name]
+    if c == SMI_UI._iconMiss then return fallback or "" end
+    if c ~= nil then return c end
+    local ok, res = pcall(SMI_UI._ti, name)
+    if ok and type(res) == 'string' and res ~= "" and res ~= "?" then
+        SMI_UI._iconCache[name] = res
+        return res
+    end
+    SMI_UI._iconCache[name] = SMI_UI._iconMiss
+    return fallback or ""
+end
+
+-- ArzFinanceHub easing module
+SMI_Ease = { fn = {} }
+SMI_Ease.fn.linear   = function(t) return t end
+SMI_Ease.fn.outQuad  = function(t) return t * (2 - t) end
+SMI_Ease.fn.inQuart  = function(t) return t * t * t * t end
+SMI_Ease.fn.outQuint = function(t) local f = t - 1; return 1 + f * f * f * f * f end
+SMI_Ease.fn.outSine  = function(t) return math.sin(t * math.pi / 2) end
+
+function SMI_Ease.get(from, to, startTime, duration, kind)
+    if not startTime then return from, 0 end
+    local t = (os.clock() - startTime) / (duration or 1)
+    if t <= 0 then return from, 0 end
+    if t >= 1 then return to, 2 end
+    return from + (to - from) * (SMI_Ease.fn[kind or 'linear'] or SMI_Ease.fn.linear)(t), 1
+end
+
+-- Color utilities (strict separation: ARGB 0xAARRGGBB vs ImGui ABGR 0xAABBGGRR)
+function SMI_UI.clamp01(v)
+    if v < 0 then return 0 elseif v > 1 then return 1 end
+    return v
+end
+
+function SMI_UI.argbToVec4(argb, alphaOverride)
+    local a = alphaOverride or (bit.band(bit.rshift(argb, 24), 0xFF) / 255)
+    local r = bit.band(bit.rshift(argb, 16), 0xFF) / 255
+    local g = bit.band(bit.rshift(argb, 8), 0xFF) / 255
+    local b = bit.band(argb, 0xFF) / 255
+    return imgui.ImVec4(r, g, b, a)
+end
+
+function SMI_UI.u32ToVec4(u32)
+    local a = bit.band(bit.rshift(u32, 24), 0xFF) / 255
+    local b = bit.band(bit.rshift(u32, 16), 0xFF) / 255
+    local g = bit.band(bit.rshift(u32, 8), 0xFF) / 255
+    local r = bit.band(u32, 0xFF) / 255
+    return imgui.ImVec4(r, g, b, a)
+end
+
+function SMI_UI.vec4ToArgb(v)
+    local r = math.floor(SMI_UI.clamp01(v.x) * 255 + 0.5)
+    local g = math.floor(SMI_UI.clamp01(v.y) * 255 + 0.5)
+    local b = math.floor(SMI_UI.clamp01(v.z) * 255 + 0.5)
+    return 0xFF000000 + r * 65536 + g * 256 + b
+end
+
+function SMI_UI.rgbToHsv(r, g, b)
+    local mx, mn = math.max(r, g, b), math.min(r, g, b)
+    local d = mx - mn
+    local h = 0
+    if d > 1e-6 then
+        if mx == r then h = ((g - b) / d) % 6
+        elseif mx == g then h = (b - r) / d + 2
+        else h = (r - g) / d + 4 end
+        h = h / 6
+    end
+    return h, (mx > 1e-6) and (d / mx) or 0, mx
+end
+
+function SMI_UI.hsvToRgb(h, s, v)
+    h = (h % 1) * 6
+    local i = math.floor(h)
+    local f = h - i
+    local p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+    if i == 0 then return v, t, p end
+    if i == 1 then return q, v, p end
+    if i == 2 then return p, v, t end
+    if i == 3 then return p, q, v end
+    if i == 4 then return t, p, v end
+    return v, p, q
+end
+
+-- ArzFinanceHub 8 accent presets (ARGB 0xAARRGGBB)
+SMI_UI.ACCENT_PRESETS = {
+    0xFF00BABE, -- Бирюзовый
+    0xFF2D7BFF, -- Электрик синий
+    0xFF8A2BE2, -- Аметист фиолетовый
+    0xFFFF2E88, -- Неон маджента
+    0xFFFF6A2B, -- Янтарный оранжевый
+    0xFFFFC233, -- Золотой
+    0xFF2ECC71, -- Изумрудный
+    0xFFE8254A, -- Кармин красный
+}
+
+SMI_UI.ACCENT_NAMES = {
+    [0xFF00BABE] = "Бирюзовый",
+    [0xFF2D7BFF] = "Синий",
+    [0xFF8A2BE2] = "Фиолетовый",
+    [0xFFFF2E88] = "Розовый",
+    [0xFFFF6A2B] = "Оранжевый",
+    [0xFFFFC233] = "Золотой",
+    [0xFF2ECC71] = "Изумрудный",
+    [0xFFE8254A] = "Алый",
+}
+
+function SMI_UI.SC(val)
+    return math.floor(val * (SMI_UI.scale or 1.0) + 0.5)
+end
+
+function SMI_UI.v2(x, y)
+    return imgui.ImVec2(x, y)
+end
+
+function SMI_UI.a(c, al)
+    return imgui.ImVec4(c.x, c.y, c.z, al)
+end
+
+function SMI_UI.u32(c)
+    if SMI_UI.alpha >= 0.999 then
+        return imgui.ColorConvertFloat4ToU32(c)
+    end
+    return imgui.ColorConvertFloat4ToU32(imgui.ImVec4(c.x, c.y, c.z, SMI_UI.clamp01(c.w * SMI_UI.alpha)))
+end
+
+function SMI_UI.lerpC(a, b, t)
+    return imgui.ImVec4(
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+        a.w + (b.w - a.w) * t
+    )
+end
+
+function SMI_UI.shade(c, k)
+    return imgui.ImVec4(SMI_UI.clamp01(c.x + k), SMI_UI.clamp01(c.y + k), SMI_UI.clamp01(c.z + k), c.w)
+end
+
+function SMI_UI.contrast(c)
+    local lum = 0.299 * c.x + 0.587 * c.y + 0.114 * c.z
+    if lum > 0.58 then
+        return imgui.ImVec4(0.04, 0.05, 0.07, 1.0)
+    end
+    return imgui.ImVec4(1.00, 1.00, 1.00, 1.0)
+end
+
+function SMI_UI.partner(c)
+    local h, s, v = SMI_UI.rgbToHsv(c.x, c.y, c.z)
+    local shift = (h > 0.07 and h < 0.22) and -0.07 or 0.11
+    local r, g, b = SMI_UI.hsvToRgb(h + shift, math.max(0.55, math.min(1.0, s * 1.05)), math.max(0.80, v))
+    return imgui.ImVec4(r, g, b, 1.0)
+end
+
+function SMI_UI.withFont(key, fn)
+    local f = SMI_UI.fonts[key]
+    if f then imgui.PushFont(f) end
+    local ok, err = pcall(fn)
+    if f then imgui.PopFont() end
+    if not ok then
+        print('[ArzFinanceHub][FONT UI ERROR] ' .. tostring(err))
+    end
+end
+
+function SMI_UI.getBaseColorArgb()
+    if settings and tonumber(settings.smiAccentColor) and tonumber(settings.smiAccentColor) ~= 0 then
+        return tonumber(settings.smiAccentColor)
+    end
+    if useCustomTheme and CUSTOM_THEME and CUSTOM_THEME.accent then
+        return SMI_UI.vec4ToArgb(CUSTOM_THEME.accent)
+    end
+    local theme = THEME_CONFIGS and THEME_CONFIGS[currentTheme]
+    if theme and theme.borderActive and type(theme.borderActive) == "number" then
+        local v = SMI_UI.u32ToVec4(theme.borderActive)
+        return SMI_UI.vec4ToArgb(v)
+    end
+    return 0xFF00BABE
+end
+
+function SMI_UI.updateMoonMonet()
+    local base = SMI_UI.getBaseColorArgb()
+    if SMI_UI.mmLastBase == base and SMI_UI.mmColors ~= nil then return end
+    SMI_UI.mmLastBase = base
+    if SMI_UI._mm then
+        local ok, res = pcall(SMI_UI._mm.buildColors, base, 1.0, true)
+        if ok and res then
+            SMI_UI.mmColors = res
+        else
+            SMI_UI.mmColors = nil
+        end
+    else
+        SMI_UI.mmColors = nil
+    end
+end
+
+-- ArzFinanceHub palette
+SMI_UI.C = {
+    BG_MAIN  = imgui.ImVec4(0.047, 0.050, 0.068, 0.97),
+    BG_SIDE  = imgui.ImVec4(0.066, 0.070, 0.094, 0.99),
+    SURFACE  = imgui.ImVec4(1.00, 1.00, 1.00, 0.040),
+    SURFACE2 = imgui.ImVec4(1.00, 1.00, 1.00, 0.062),
+    HOVER    = imgui.ImVec4(1.00, 1.00, 1.00, 0.090),
+    ACTIVE   = imgui.ImVec4(1.00, 1.00, 1.00, 0.125),
+    LINE     = imgui.ImVec4(1.00, 1.00, 1.00, 0.075),
+    EDGE     = imgui.ImVec4(1.00, 1.00, 1.00, 0.065),
+    TEXT     = imgui.ImVec4(0.94, 0.95, 0.97, 1.00),
+    DIM      = imgui.ImVec4(0.69, 0.71, 0.77, 1.00),
+    MUTE     = imgui.ImVec4(0.46, 0.48, 0.55, 1.00),
+    DANGER   = imgui.ImVec4(1.00, 0.36, 0.43, 1.00),
+    SUCCESS  = imgui.ImVec4(0.26, 0.86, 0.56, 1.00),
+    GOLD     = imgui.ImVec4(1.00, 0.80, 0.34, 1.00),
+    WARNC    = imgui.ImVec4(1.00, 0.67, 0.28, 1.00),
+    INFO     = imgui.ImVec4(0.38, 0.66, 1.00, 1.00),
+    PINK     = imgui.ImVec4(0.98, 0.42, 0.78, 1.00),
+    VIOLET   = imgui.ImVec4(0.62, 0.48, 1.00, 1.00),
+    WHITE    = imgui.ImVec4(1.00, 1.00, 1.00, 1.00),
+    BLACK    = imgui.ImVec4(0.00, 0.00, 0.00, 1.00),
+    ACCENT   = imgui.ImVec4(0.00, 0.73, 0.75, 1.00),
+    ACCENT2  = imgui.ImVec4(0.20, 0.45, 1.00, 1.00),
+    ON_ACC   = imgui.ImVec4(1.00, 1.00, 1.00, 1.00),
+}
+
+function SMI_UI.refreshColors()
+    SMI_UI.updateMoonMonet()
+    local baseArgb = SMI_UI.getBaseColorArgb()
+    local ac = SMI_UI.argbToVec4(baseArgb, 1.0)
+    SMI_UI.fx = (settings == nil) or (settings.smiFxEnabled ~= false)
+    SMI_UI.C.ACCENT  = ac
+    SMI_UI.C.ACCENT2 = SMI_UI.partner(ac)
+    SMI_UI.C.ON_ACC  = SMI_UI.contrast(SMI_UI.lerpC(ac, SMI_UI.C.ACCENT2, 0.5))
+
+    local deep = imgui.ImVec4(0.034, 0.037, 0.051, 1.0)
+    local side = imgui.ImVec4(0.054, 0.058, 0.080, 1.0)
+    SMI_UI.C.BG_MAIN = SMI_UI.a(SMI_UI.lerpC(deep, ac, 0.045), 0.97)
+    SMI_UI.C.BG_SIDE = SMI_UI.a(SMI_UI.lerpC(side, ac, 0.070), 0.99)
+
+    SMI_UI.C.TEXT = imgui.ImVec4(0.94, 0.95, 0.97, 1.00)
+    SMI_UI.C.DIM  = imgui.ImVec4(0.69, 0.71, 0.77, 1.00)
+    SMI_UI.C.MUTE = imgui.ImVec4(0.46, 0.48, 0.55, 1.00)
+    if SMI_UI.mmColors then
+        pcall(function()
+            local M = SMI_UI.mmColors
+            SMI_UI.C.TEXT = SMI_UI.argbToVec4(M.neutral1.color_50, 1.00)
+            SMI_UI.C.DIM  = SMI_UI.argbToVec4(M.neutral2.color_200, 0.92)
+            SMI_UI.C.MUTE = SMI_UI.argbToVec4(M.neutral2.color_400, 0.85)
+        end)
+    end
+end
+
+function SMI_UI.applyStyle()
+    SMI_UI.refreshColors()
+    local s, K = imgui.GetStyle(), imgui.Col
+    local c = s.Colors
+    local SC = SMI_UI.SC
+
+    s.WindowRounding      = SC(16)
+    s.ChildWindowRounding = SC(12)
+    s.FrameRounding       = SC(10)
+    s.GrabRounding        = SC(6)
+    s.ScrollbarRounding   = SC(8)
+    s.ScrollbarSize       = SC(9)
+    s.GrabMinSize         = SC(13)
+    s.AntiAliasedLines    = true
+    s.AntiAliasedShapes   = true
+    s.WindowTitleAlign    = SMI_UI.v2(0.5, 0.5)
+    s.ButtonTextAlign     = SMI_UI.v2(0.5, 0.5)
+    s.WindowPadding       = SMI_UI.v2(SC(16), SC(16))
+    s.FramePadding        = SMI_UI.v2(SC(11), SC(7))
+    s.ItemSpacing         = SMI_UI.v2(SC(8), SC(6))
+    s.ItemInnerSpacing    = SMI_UI.v2(SC(7), SC(5))
+
+    local none = imgui.ImVec4(0, 0, 0, 0)
+    local C = SMI_UI.C
+    c[K.Text]                 = C.TEXT
+    c[K.TextDisabled]         = C.MUTE
+    c[K.WindowBg]             = C.BG_MAIN
+    if K.ChildWindowBg then c[K.ChildWindowBg] = none end
+    c[K.PopupBg]              = SMI_UI.a(C.BG_SIDE, 0.98)
+    c[K.Border]               = C.EDGE
+    c[K.BorderShadow]         = none
+    c[K.FrameBg]              = imgui.ImVec4(0, 0, 0, 0.28)
+    c[K.FrameBgHovered]       = imgui.ImVec4(0, 0, 0, 0.38)
+    c[K.FrameBgActive]        = imgui.ImVec4(C.ACCENT.x, C.ACCENT.y, C.ACCENT.z, 0.24)
+    c[K.Button]               = C.SURFACE2
+    c[K.ButtonHovered]        = SMI_UI.a(C.ACCENT, 0.26)
+    c[K.ButtonActive]         = SMI_UI.a(C.ACCENT, 0.42)
+    c[K.Header]               = C.SURFACE
+    c[K.HeaderHovered]        = SMI_UI.a(C.ACCENT, 0.20)
+    c[K.HeaderActive]         = SMI_UI.a(C.ACCENT, 0.34)
+    c[K.Separator]            = C.LINE
+    c[K.SeparatorHovered]     = SMI_UI.a(C.ACCENT, 0.50)
+    c[K.SeparatorActive]      = C.ACCENT
+    c[K.CheckMark]            = C.ACCENT
+    c[K.SliderGrab]           = C.ACCENT
+    c[K.SliderGrabActive]     = C.ACCENT2
+    c[K.ScrollbarBg]          = none
+    c[K.ScrollbarGrab]        = SMI_UI.a(C.ACCENT, 0.35)
+    c[K.ScrollbarGrabHovered] = SMI_UI.a(C.ACCENT, 0.60)
+    c[K.ScrollbarGrabActive]  = SMI_UI.a(C.ACCENT, 0.85)
+    c[K.ResizeGrip]           = none
+    c[K.ResizeGripHovered]    = SMI_UI.a(C.ACCENT, 0.35)
+    c[K.ResizeGripActive]     = SMI_UI.a(C.ACCENT, 0.60)
+    c[K.TitleBg]              = C.BG_MAIN
+    c[K.TitleBgActive]        = C.BG_MAIN
+    c[K.TitleBgCollapsed]     = C.BG_MAIN
+    c[K.TextSelectedBg]       = SMI_UI.a(C.ACCENT, 0.35)
+    if K.CloseButton then c[K.CloseButton] = C.SURFACE2 end
+    if K.CloseButtonHovered then c[K.CloseButtonHovered] = SMI_UI.a(C.DANGER, 0.85) end
+    if K.CloseButtonActive then c[K.CloseButtonActive] = C.DANGER end
+    if K.ComboBg then c[K.ComboBg] = SMI_UI.a(C.BG_SIDE, 0.98) end
+    if K.MenuBarBg then c[K.MenuBarBg] = C.BG_SIDE end
+    if K.ModalWindowDarkening then c[K.ModalWindowDarkening] = imgui.ImVec4(0, 0, 0, 0.55) end
+    if K.PlotHistogram then c[K.PlotHistogram] = C.ACCENT end
+    if K.PlotLines then c[K.PlotLines] = C.ACCENT end
+
+    if useCustomTheme and CUSTOM_THEME then
+        c[K.Text]                 = CUSTOM_THEME.contentText or C.TEXT
+        c[K.Button]               = CUSTOM_THEME.imguiButton or C.SURFACE2
+        c[K.ButtonHovered]        = CUSTOM_THEME.imguiButtonHovered or SMI_UI.a(C.ACCENT, 0.26)
+        c[K.ButtonActive]         = CUSTOM_THEME.imguiButtonActive or SMI_UI.a(C.ACCENT, 0.42)
+        c[K.Header]               = CUSTOM_THEME.collapsingHeader or C.SURFACE
+        c[K.HeaderHovered]        = CUSTOM_THEME.collapsingHeaderHovered or SMI_UI.a(C.ACCENT, 0.20)
+        c[K.HeaderActive]         = CUSTOM_THEME.collapsingHeaderActive or SMI_UI.a(C.ACCENT, 0.34)
+        c[K.Separator]            = CUSTOM_THEME.separatorColor or C.LINE
+        c[K.CheckMark]            = CUSTOM_THEME.checkMark or C.ACCENT
+        c[K.SliderGrab]           = CUSTOM_THEME.sliderGrab or C.ACCENT
+        c[K.SliderGrabActive]     = CUSTOM_THEME.sliderGrabActive or C.ACCENT2
+        c[K.FrameBg]              = CUSTOM_THEME.frameBg or imgui.ImVec4(0, 0, 0, 0.28)
+        c[K.FrameBgHovered]       = CUSTOM_THEME.frameBgHovered or imgui.ImVec4(0, 0, 0, 0.38)
+        c[K.FrameBgActive]        = CUSTOM_THEME.frameBgActive or SMI_UI.a(C.ACCENT, 0.24)
+        c[K.PopupBg]              = CUSTOM_THEME.childBg or SMI_UI.a(C.BG_SIDE, 0.98)
+    end
+
+    -- Keep legacy GoalTracker accent synced smoothly with MoonMonet
+    if colAccent and colAccent.v then
+        colAccent.v[1], colAccent.v[2], colAccent.v[3], colAccent.v[4] = C.ACCENT.x, C.ACCENT.y, C.ACCENT.z, 1.0
+    end
+    SMI_UI.styleApplied = true
+    SMI_UI.needStyleUpdate = false
+end
+
+-- Animation helpers (exact SMI Helper physics)
+function SMI_UI.hover(id, on, speed)
+    local now = os.clock()
+    local rec = SMI_UI._hv[id]
+    if rec == nil then
+        rec = { v = on and 1 or 0, t = now }
+        SMI_UI._hv[id] = rec
+    end
+    rec.t = now
+    local dt = math.min(imgui.GetIO().DeltaTime or 0.016, 0.05)
+    local target = on and 1 or 0
+    rec.v = rec.v + (target - rec.v) * math.min(1, dt * (speed or 14))
+    if math.abs(target - rec.v) < 0.004 then rec.v = target end
+    if now - SMI_UI._hvGc > 30 then
+        SMI_UI._hvGc = now
+        for k, item in pairs(SMI_UI._hv) do
+            if now - item.t > 30 then SMI_UI._hv[k] = nil end
+        end
+    end
+    return rec.v
+end
+
+function SMI_UI.spring(id, target, stiff)
+    local s = SMI_UI._sp[id]
+    if not s then s = { v = target }; SMI_UI._sp[id] = s end
+    local dt = math.min(imgui.GetIO().DeltaTime or 0.016, 0.05)
+    s.v = s.v + (target - s.v) * math.min(1, dt * (stiff or 16))
+    if math.abs(target - s.v) < 0.25 then s.v = target end
+    return s.v
+end
+
+function SMI_UI.num(id, target, dur)
+    local c = SMI_UI._num[id]
+    if not c then
+        c = { from = 0, to = target, at = os.clock(), cur = 0 }
+        SMI_UI._num[id] = c
+    elseif c.to ~= target then
+        c.from, c.to, c.at = c.cur, target, os.clock()
+    end
+    c.cur = SMI_Ease.get(c.from, c.to, c.at, dur or 0.75, 'outQuint')
+    return c.cur
+end
+
+function SMI_UI.resetNums()
+    SMI_UI._num = {}
+end
+
+function SMI_UI.rippleHit(id, pos)
+    local mp = imgui.GetIO().MousePos
+    if SMI_UI._rp[id] == nil then
+        SMI_UI._rpN = SMI_UI._rpN + 1
+        if SMI_UI._rpN > 64 then SMI_UI._rp, SMI_UI._rpN = {}, 0 end
+    end
+    SMI_UI._rp[id] = { x = mp.x - pos.x, y = mp.y - pos.y, at = os.clock() }
+end
+
+function SMI_UI.rippleDraw(dl, id, pos, w, h, col)
+    local r = SMI_UI._rp[id]
+    if not r then return end
+    local k = (os.clock() - r.at) / 0.5
+    if k >= 1 then
+        SMI_UI._rp[id] = nil
+        SMI_UI._rpN = math.max(0, SMI_UI._rpN - 1)
+        return
+    end
+    local maxR = math.sqrt(w * w + h * h)
+    local f = 1 - (1 - k) ^ 3
+    dl:PushClipRect(pos, SMI_UI.v2(pos.x + w, pos.y + h), true)
+    dl:AddCircleFilled(SMI_UI.v2(pos.x + r.x, pos.y + r.y), math.max(1, maxR * f),
+        SMI_UI.u32(SMI_UI.a(col or SMI_UI.C.ACCENT, 0.22 * (1 - k))), 28)
+    dl:PopClipRect()
+end
+
+-- Seam-free MoonImGui gradient rectangle (zero VtxBuffer.Data dependency!)
+function SMI_UI.gradRect(dl, x1, y1, x2, y2, ca, cb, rounding, corners, vertical)
+    local w, h = x2 - x1, y2 - y1
+    if w <= 0 or h <= 0 then return end
+    local r = math.min(rounding or 0, w * 0.5, h * 0.5)
+    corners = corners or 15
+    local uA, uB = SMI_UI.u32(ca), SMI_UI.u32(cb)
+    if r <= 0.6 then
+        if vertical then
+            dl:AddRectFilledMultiColor(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uA, uA, uB, uB)
+        else
+            dl:AddRectFilledMultiColor(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uA, uB, uB, uA)
+        end
+        return
+    end
+    if vertical then
+        if h <= r * 2 + 1 then
+            dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.lerpC(ca, cb, 0.5)), r, corners)
+            return
+        end
+        local topC = bit.band(corners, 3)
+        local botC = bit.band(corners, 12)
+        local yTopEnd = math.floor(y1 + r + 0.5)
+        local yBotBeg = math.floor(y2 - r + 0.5)
+        local uTL = SMI_UI.u32(SMI_UI.lerpC(ca, cb, (yTopEnd - y1) / h))
+        local uBL = SMI_UI.u32(SMI_UI.lerpC(ca, cb, (yBotBeg - y1) / h))
+        if topC ~= 0 then
+            if ca.w > 0.002 then
+                dl:PushClipRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, yTopEnd), true)
+                dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uA, r, topC)
+                dl:PopClipRect()
+            end
+        else
+            dl:AddRectFilledMultiColor(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, yTopEnd), uA, uA, uTL, uTL)
+        end
+        dl:AddRectFilledMultiColor(SMI_UI.v2(x1, yTopEnd), SMI_UI.v2(x2, yBotBeg), uTL, uTL, uBL, uBL)
+        if botC ~= 0 then
+            if cb.w > 0.002 then
+                dl:PushClipRect(SMI_UI.v2(x1, yBotBeg), SMI_UI.v2(x2, y2), true)
+                dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uB, r, botC)
+                dl:PopClipRect()
+            end
+        else
+            dl:AddRectFilledMultiColor(SMI_UI.v2(x1, yBotBeg), SMI_UI.v2(x2, y2), uBL, uBL, uB, uB)
+        end
+    else
+        if w <= r * 2 + 1 then
+            dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.lerpC(ca, cb, 0.5)), r, corners)
+            return
+        end
+        local leftC = bit.band(corners, 5)
+        local rightC = bit.band(corners, 10)
+        local xLeftEnd = math.floor(x1 + r + 0.5)
+        local xRightBeg = math.floor(x2 - r + 0.5)
+        local uL = SMI_UI.u32(SMI_UI.lerpC(ca, cb, (xLeftEnd - x1) / w))
+        local uR = SMI_UI.u32(SMI_UI.lerpC(ca, cb, (xRightBeg - x1) / w))
+        if leftC ~= 0 then
+            if ca.w > 0.002 then
+                dl:PushClipRect(SMI_UI.v2(x1, y1), SMI_UI.v2(xLeftEnd, y2), true)
+                dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uA, r, leftC)
+                dl:PopClipRect()
+            end
+        else
+            dl:AddRectFilledMultiColor(SMI_UI.v2(x1, y1), SMI_UI.v2(xLeftEnd, y2), uA, uL, uL, uA)
+        end
+        dl:AddRectFilledMultiColor(SMI_UI.v2(xLeftEnd, y1), SMI_UI.v2(xRightBeg, y2), uL, uR, uR, uL)
+        if rightC ~= 0 then
+            if cb.w > 0.002 then
+                dl:PushClipRect(SMI_UI.v2(xRightBeg, y1), SMI_UI.v2(x2, y2), true)
+                dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), uB, r, rightC)
+                dl:PopClipRect()
+            end
+        else
+            dl:AddRectFilledMultiColor(SMI_UI.v2(xRightBeg, y1), SMI_UI.v2(x2, y2), uR, uB, uB, uR)
+        end
+    end
+end
+
+-- Gradient text via clipped horizontal character bands (zero VtxBuffer dependency!)
+function SMI_UI.gradText(dl, x, y, text, ca, cb)
+    local sz = imgui.CalcTextSize(text)
+    if sz.x <= 1 then
+        dl:AddText(SMI_UI.v2(x, y), SMI_UI.u32(ca), text)
+        return
+    end
+    local slices = 6
+    local sw = sz.x / slices
+    for i = 0, slices - 1 do
+        local sx0 = x + i * sw
+        local sx1 = (i == slices - 1) and (x + sz.x + 2) or (sx0 + sw)
+        local t = (i + 0.5) / slices
+        dl:PushClipRect(SMI_UI.v2(sx0, y - 2), SMI_UI.v2(sx1, y + sz.y + 4), true)
+        dl:AddText(SMI_UI.v2(x, y), SMI_UI.u32(SMI_UI.lerpC(ca, cb, t)), text)
+        dl:PopClipRect()
+    end
+end
+
+function SMI_UI.glowRect(dl, x1, y1, x2, y2, col, rounding, spread, strength)
+    if not strength or strength <= 0.01 then return end
+    local layers = SMI_UI.fx and 5 or 3
+    for i = layers, 1, -1 do
+        local e = spread * i / layers
+        dl:AddRectFilled(SMI_UI.v2(x1 - e, y1 - e), SMI_UI.v2(x2 + e, y2 + e),
+            SMI_UI.u32(SMI_UI.a(col, strength * 0.16 * (1 - (i - 1) / layers))), (rounding or 0) + e)
+    end
+end
+
+function SMI_UI.glowColor()
+    if SMI_UI.previewC and (os.clock() - SMI_UI.previewAt) < 0.25 then return SMI_UI.previewC end
+    return SMI_UI.C.ACCENT
+end
+
+function SMI_UI.glowColor2()
+    if SMI_UI.previewC and (os.clock() - SMI_UI.previewAt) < 0.25 then return SMI_UI.partner(SMI_UI.previewC) end
+    return SMI_UI.C.ACCENT2
+end
+
+function SMI_UI.roundPath(w, h, r, N)
+    local key = string.format("%d_%d_%d_%d", w, h, r, N)
+    local cached = SMI_UI._path[key]
+    if cached then return cached end
+    if SMI_UI._pathN > 24 then SMI_UI._path, SMI_UI._pathN = {}, 0 end
+    local raw, seg = {}, 10
+    local function arc(cx, cy, a0, a1)
+        for i = 0, seg do
+            local a = a0 + (a1 - a0) * i / seg
+            raw[#raw + 1] = { cx + math.cos(a) * r, cy + math.sin(a) * r }
+        end
+    end
+    arc(w - r, r,     -math.pi / 2, 0)
+    arc(w - r, h - r, 0, math.pi / 2)
+    arc(r,     h - r, math.pi / 2, math.pi)
+    arc(r,     r,     math.pi, math.pi * 1.5)
+    raw[#raw + 1] = { raw[1][1], raw[1][2] }
+    local acc, total = { [1] = 0 }, 0
+    for i = 2, #raw do
+        local dx, dy = raw[i][1] - raw[i - 1][1], raw[i][2] - raw[i - 1][2]
+        total = total + math.sqrt(dx * dx + dy * dy)
+        acc[i] = total
+    end
+    if total <= 0 then return {} end
+    local out, j = {}, 2
+    for i = 0, N - 1 do
+        local d = total * i / N
+        while j < #raw and acc[j] < d do j = j + 1 end
+        local span = acc[j] - acc[j - 1]
+        local t = (span > 0) and ((d - acc[j - 1]) / span) or 0
+        out[i + 1] = {
+            raw[j - 1][1] + (raw[j][1] - raw[j - 1][1]) * t,
+            raw[j - 1][2] + (raw[j][2] - raw[j - 1][2]) * t
+        }
+    end
+    SMI_UI._path[key] = out
+    SMI_UI._pathN = SMI_UI._pathN + 1
+    return out
+end
+
+SMI_UI._blobs = {
+    { 0.18, 0.10, 0.26, 0.070, 0.29 },
+    { 0.86, 0.22, 0.21, 0.058, 0.21 },
+    { 0.55, 0.95, 0.32, 0.048, 0.13 },
+}
+
+function SMI_UI.Ambient(o, w, h)
+    if not SMI_UI.fx then return end
+    local dl = imgui.GetWindowDrawList()
+    local t = os.clock()
+    local cols = { SMI_UI.glowColor(), SMI_UI.glowColor2(), SMI_UI.glowColor() }
+    dl:PushClipRect(o, SMI_UI.v2(o.x + w, o.y + h), true)
+    local B = SMI_UI._blobs
+    for i = 1, 3 do
+        local b = B[i]
+        local cx = o.x + w * (b[1] + 0.055 * math.sin(t * b[5] + i * 1.7))
+        local cy = o.y + h * (b[2] + 0.070 * math.cos(t * b[5] * 1.31 + i * 2.3))
+        local R = math.max(w, h) * b[3]
+        for s = 14, 1, -1 do
+            local f = s / 14
+            dl:AddCircleFilled(SMI_UI.v2(cx, cy), R * f,
+                SMI_UI.u32(SMI_UI.a(cols[i], b[4] * 0.24 * (1 - f * 0.85))), 40)
+        end
+    end
+    local mp = imgui.GetIO().MousePos
+    if mp.x > o.x and mp.x < o.x + w and mp.y > o.y and mp.y < o.y + h then
+        for s = 10, 1, -1 do
+            local f = s / 10
+            dl:AddCircleFilled(SMI_UI.v2(mp.x, mp.y), 160 * f,
+                SMI_UI.u32(SMI_UI.a(cols[1], 0.012 * (1 - f * 0.85))), 32)
+        end
+    end
+    dl:PopClipRect()
+end
+
+function SMI_UI.NeonBorder(o, w, h, r)
+    if not SMI_UI.fx then return end
+    local dl = imgui.GetWindowDrawList()
+    local N = math.max(180, math.min(540, math.floor((w + h) / 3.5)))
+    local ins = 1
+    local p = SMI_UI.roundPath(math.floor(w - ins * 2), math.floor(h - ins * 2), math.max(2, r - ins), N)
+    if #p < N then return end
+    local head = (os.clock() * 0.105) % 1
+    local tails = { SMI_UI.glowColor(), SMI_UI.glowColor2() }
+    for tail = 0, 1 do
+        local AC = tails[tail + 1]
+        local hp = (head + tail * 0.5) % 1
+        for i = 1, N do
+            local d = math.abs((i - 1) / N - hp)
+            if d > 0.5 then d = 1 - d end
+            local k = 1 - d / 0.11
+            if k > 0.02 then
+                local a, b = p[i], p[i % N + 1]
+                dl:AddLine(
+                    SMI_UI.v2(o.x + ins + a[1], o.y + ins + a[2]),
+                    SMI_UI.v2(o.x + ins + b[1], o.y + ins + b[2]),
+                    SMI_UI.u32(SMI_UI.a(AC, 0.90 * k * k)), 2.0)
+            end
+        end
+    end
+end
+
+-- Core UI widgets
+function SMI_UI.IconBadge(dl, x, y, size, iconName, col, round, fallback)
+    local c = col or SMI_UI.C.ACCENT
+    SMI_UI.gradRect(dl, x, y, x + size, y + size,
+        SMI_UI.a(c, 0.26), SMI_UI.a(SMI_UI.lerpC(c, SMI_UI.C.ACCENT2, 0.35), 0.12), round or SMI_UI.SC(9))
+    dl:AddRect(SMI_UI.v2(x, y), SMI_UI.v2(x + size, y + size),
+        SMI_UI.u32(SMI_UI.a(c, 0.30)), round or SMI_UI.SC(9), 15, 1.0)
+    local ic = SMI_UI.icon(iconName, fallback or "")
+    if ic ~= "" then
+        local isz = imgui.CalcTextSize(ic)
+        dl:AddText(SMI_UI.v2(x + (size - isz.x) / 2, y + (size - isz.y) / 2), SMI_UI.u32(c), ic)
+    end
+end
+
+function SMI_UI.SectionTitle(text, first, iconName)
+    local SC = SMI_UI.SC
+    if not first then imgui.Dummy(SMI_UI.v2(0, SC(10))) end
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local availW = imgui.GetContentRegionAvail().x
+    local lh = imgui.GetTextLineHeight()
+    local rowH = lh + SC(10)
+    local cy = pos.y + rowH / 2
+    local x = pos.x
+    if iconName and SMI_UI.icon(iconName) ~= "" then
+        SMI_UI.IconBadge(dl, x, pos.y, rowH, iconName, SMI_UI.C.ACCENT, SC(9))
+        x = x + rowH + SC(10)
+    else
+        SMI_UI.gradRect(dl, x, pos.y + SC(5), x + SC(4), pos.y + rowH - SC(5),
+            SMI_UI.C.ACCENT, SMI_UI.C.ACCENT2, 2, 15, true)
+        x = x + SC(14)
+    end
+    local t = u8(text)
+    local tw = imgui.CalcTextSize(t).x
+    dl:AddText(SMI_UI.v2(x, cy - lh / 2), SMI_UI.u32(SMI_UI.C.TEXT), t)
+    local lx, rx = x + tw + SC(14), pos.x + availW
+    if rx - lx > SC(24) then
+        SMI_UI.gradRect(dl, lx, cy, rx, cy + 1, SMI_UI.a(SMI_UI.C.ACCENT, 0.34), SMI_UI.a(SMI_UI.C.ACCENT, 0.0), 0)
+    end
+    imgui.Dummy(SMI_UI.v2(0, rowH + SC(4)))
+end
+
+function SMI_UI.CardTitle(text, iconName)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local lh = imgui.GetTextLineHeight()
+    local availW = imgui.GetContentRegionAvail().x
+    local x = pos.x
+    if iconName and SMI_UI.icon(iconName) ~= "" then
+        local bs = lh + SC(6)
+        SMI_UI.IconBadge(dl, x, pos.y - SC(3), bs, iconName, SMI_UI.C.ACCENT, SC(8))
+        x = x + bs + SC(10)
+    end
+    dl:AddText(SMI_UI.v2(x, pos.y), SMI_UI.u32(SMI_UI.C.TEXT), u8(text))
+    local ly = pos.y + lh + SC(9)
+    SMI_UI.gradRect(dl, pos.x, ly, pos.x + availW, ly + 1, SMI_UI.a(SMI_UI.C.ACCENT, 0.32), SMI_UI.a(SMI_UI.C.WHITE, 0.03), 0)
+    imgui.Dummy(SMI_UI.v2(0, lh + SC(14)))
+end
+
+function SMI_UI.CardBegin(id, size, title, iconName, scroll)
+    local SC = SMI_UI.SC
+    imgui.PushStyleVar(imgui.StyleVar.ChildWindowRounding, SC(14))
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, SMI_UI.v2(SC(16), SC(14)))
+    imgui.PushStyleColor(imgui.Col.ChildWindowBg, SMI_UI.C.SURFACE)
+    imgui.PushStyleColor(imgui.Col.Border, SMI_UI.C.EDGE)
+    local flags = imgui.WindowFlags.AlwaysUseWindowPadding
+    if not scroll then flags = flags + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse end
+    imgui.BeginChild(id, size, true, flags)
+    SMI_UI._cardOpen = (SMI_UI._cardOpen or 0) + 1
+
+    local dl, wp = imgui.GetWindowDrawList(), imgui.GetWindowPos()
+    local ww = imgui.GetWindowWidth()
+    SMI_UI.gradRect(dl, wp.x + 1, wp.y + 1, wp.x + ww - 1, wp.y + SC(52),
+        SMI_UI.a(SMI_UI.C.WHITE, 0.042), SMI_UI.a(SMI_UI.C.WHITE, 0.0), SC(13), 3, true)
+    if title then SMI_UI.CardTitle(title, iconName) end
+end
+
+function SMI_UI.CardEnd()
+    if (SMI_UI._cardOpen or 0) > 0 then SMI_UI._cardOpen = SMI_UI._cardOpen - 1 end
+    imgui.EndChild()
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+end
+
+function SMI_UI.fitFont(text, maxW)
+    for _, k in ipairs({ 'big', 'main', 'small' }) do
+        if SMI_UI.fonts[k] then
+            imgui.PushFont(SMI_UI.fonts[k])
+            local w = imgui.CalcTextSize(text).x
+            imgui.PopFont()
+            if w <= maxW then return k end
+        end
+    end
+    return 'small'
+end
+
+function SMI_UI.StatTile(caption, value, valueColor, w, h, iconName, subText)
+    local SC = SMI_UI.SC
+    h = SC(h or 88)
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    imgui.InvisibleButton("##smistt_" .. caption, SMI_UI.v2(w, h))
+    local hv = SMI_UI.hover("smistt_" .. caption, imgui.IsItemHovered())
+    local tint = (valueColor == nil or valueColor == SMI_UI.C.TEXT) and SMI_UI.C.ACCENT or valueColor
+    local R = SC(14)
+    local x1, y1, x2, y2 = pos.x, pos.y - hv * 1.5, pos.x + w, pos.y + h - hv * 1.5
+
+    SMI_UI.glowRect(dl, x1, y1 + 2, x2, y2 + 2, tint, R, SC(8), 0.25 * hv)
+    SMI_UI.gradRect(dl, x1, y1, x2, y2, SMI_UI.a(tint, 0.16 + 0.05 * hv), SMI_UI.a(tint, 0.035), R)
+    dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(tint, 0.22 + 0.30 * hv)), R, 15, 1.0)
+    -- Top subtle sheen
+    dl:AddLine(SMI_UI.v2(x1 + R, y1 + 1), SMI_UI.v2(x2 - R, y1 + 1), SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.12)), 1.0)
+
+    local bs = SC(30)
+    if iconName then
+        SMI_UI.IconBadge(dl, x2 - bs - SC(12), y1 + SC(12), bs, iconName, tint, SC(9))
+    end
+
+    SMI_UI.withFont('small', function()
+        dl:PushClipRect(SMI_UI.v2(x1 + SC(10), y1), SMI_UI.v2(x2 - bs - SC(16), y2), true)
+        dl:AddText(SMI_UI.v2(x1 + SC(14), y1 + SC(13)), SMI_UI.u32(SMI_UI.C.DIM), u8(caption))
+        dl:PopClipRect()
+    end)
+
+    local v = u8(value)
+    local fk = SMI_UI.fitFont(v, w - SC(28))
+    SMI_UI.withFont(fk, function()
+        local vsz = imgui.CalcTextSize(v)
+        dl:PushClipRect(SMI_UI.v2(x1 + SC(10), y1), SMI_UI.v2(x2 - SC(8), y2), true)
+        local vy = subText and (y2 - SC(28) - vsz.y) or (y2 - SC(12) - vsz.y)
+        dl:AddText(SMI_UI.v2(x1 + SC(14), vy), SMI_UI.u32(valueColor or SMI_UI.C.TEXT), v)
+        dl:PopClipRect()
+    end)
+
+    if subText and subText ~= "" then
+        SMI_UI.withFont('small', function()
+            dl:PushClipRect(SMI_UI.v2(x1 + SC(10), y1), SMI_UI.v2(x2 - SC(10), y2), true)
+            dl:AddText(SMI_UI.v2(x1 + SC(14), y2 - SC(10) - imgui.GetTextLineHeight()), SMI_UI.u32(SMI_UI.C.MUTE), u8(subText))
+            dl:PopClipRect()
+        end)
+    end
+end
+
+function SMI_UI.drawSwitch(dl, x, y, w, h, p, hv)
+    local SC = SMI_UI.SC
+    local r = h / 2
+    dl:AddRectFilled(SMI_UI.v2(x, y), SMI_UI.v2(x + w, y + h),
+        SMI_UI.u32(SMI_UI.lerpC(SMI_UI.a(SMI_UI.C.WHITE, 0.10), SMI_UI.a(SMI_UI.C.WHITE, 0.17), hv or 0)), r)
+    if p > 0.01 then
+        SMI_UI.glowRect(dl, x, y, x + w, y + h, SMI_UI.C.ACCENT, r, SC(7), 0.55 * p)
+        SMI_UI.gradRect(dl, x, y, x + w, y + h, SMI_UI.a(SMI_UI.C.ACCENT, p), SMI_UI.a(SMI_UI.C.ACCENT2, p), r)
+    end
+    local kr = math.max(2, r - SC(3))
+    local kx = x + r + (w - 2 * r) * p
+    dl:AddCircleFilled(SMI_UI.v2(kx, y + r + 1.5), kr, SMI_UI.u32(SMI_UI.a(SMI_UI.C.BLACK, 0.35)), 20)
+    dl:AddCircleFilled(SMI_UI.v2(kx, y + r), kr,
+        SMI_UI.u32(SMI_UI.lerpC(imgui.ImVec4(0.78, 0.80, 0.85, 1), SMI_UI.C.WHITE, p)), 20)
+end
+
+function SMI_UI.ToggleRow(id, label, isOn, hint)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local w, H = imgui.GetContentRegionAvail().x, SC(38)
+    imgui.InvisibleButton("##smitg_" .. id, SMI_UI.v2(w, H))
+    local hov = imgui.IsItemHovered()
+    local clicked = imgui.IsItemClicked()
+    local hv = SMI_UI.hover("smitg_" .. id, hov)
+    if hv > 0.002 then
+        dl:AddRectFilled(pos, SMI_UI.v2(pos.x + w, pos.y + H),
+            SMI_UI.u32(SMI_UI.a(SMI_UI.C.HOVER, SMI_UI.C.HOVER.w * hv)), SC(10))
+    end
+    local p = SMI_UI.hover("smitg_on_" .. id, isOn and true or false, 16)
+    local sw, sh = SC(40), SC(22)
+    local tx, ty = pos.x + SC(10), pos.y + (H - sh) / 2
+    SMI_UI.drawSwitch(dl, tx, ty, sw, sh, p, hv)
+    local lbl, lx = u8(label), tx + sw + SC(14)
+    local lsz = imgui.CalcTextSize(lbl)
+    dl:AddText(SMI_UI.v2(lx, pos.y + (H - lsz.y) / 2),
+        SMI_UI.u32(SMI_UI.lerpC(SMI_UI.C.DIM, SMI_UI.C.TEXT, math.max(p, hv))), lbl)
+    if hint and hint ~= "" then
+        local ic = SMI_UI.icon('info-circle', '?')
+        local isz = imgui.CalcTextSize(ic)
+        local hx, hy = lx + lsz.x + SC(10), pos.y + (H - isz.y) / 2
+        local mp = imgui.GetIO().MousePos
+        local onHint = hov and mp.x >= hx - 6 and mp.x <= hx + isz.x + 6
+        dl:AddText(SMI_UI.v2(hx, hy), SMI_UI.u32(onHint and SMI_UI.C.ACCENT or SMI_UI.a(SMI_UI.C.MUTE, 0.85)), ic)
+        if onHint and rhTip then rhTip(u8(hint)) end
+    end
+    return clicked
+end
+
+function SMI_UI.Button(label, w, h, kind, progress, iconName)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    h = SC(h or 36)
+    if w <= 0 then w = imgui.GetContentRegionAvail().x + w end
+    w = math.max(1, w)
+    local key = label:match("##(.+)$") or label
+    imgui.InvisibleButton("##smib_" .. key, SMI_UI.v2(w, h))
+    local disabled = (kind == 'disabled')
+    local hov = imgui.IsItemHovered() and not disabled
+    local act = imgui.IsItemActive() and not disabled
+    local clicked = imgui.IsItemClicked() and not disabled
+    if clicked then SMI_UI.rippleHit("smib_" .. key, pos) end
+    local hv = SMI_UI.hover("smib_" .. key, hov)
+    local pr = SMI_UI.hover("smibp_" .. key, act, 30)
+    local ins = math.min(w, h) * 0.03 * pr
+    local x1, y1, x2, y2 = pos.x + ins, pos.y + ins, pos.x + w - ins, pos.y + h - ins
+    local R = math.min(SC(10), h / 2)
+    local C = SMI_UI.C
+    local fg, icCol
+    if kind == 'accent' then
+        local mid = SMI_UI.lerpC(C.ACCENT, C.ACCENT2, 0.5)
+        SMI_UI.glowRect(dl, x1, y1 + 2, x2, y2 + 2, mid, R, (h < SC(32)) and SC(6) or SC(9), 0.25 + 0.42 * hv)
+        SMI_UI.gradRect(dl, x1, y1, x2, y2, SMI_UI.shade(C.ACCENT, 0.06 * hv), SMI_UI.shade(C.ACCENT2, 0.06 * hv), R)
+        dl:AddLine(SMI_UI.v2(x1 + R, y1 + 1), SMI_UI.v2(x2 - R, y1 + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.22)), 1.0)
+        fg, icCol = C.ON_ACC, C.ON_ACC
+    elseif kind == 'danger' then
+        if hv > 0.01 then SMI_UI.glowRect(dl, x1, y1, x2, y2, C.DANGER, R, SC(7), 0.30 * hv) end
+        dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(C.DANGER, act and 0.42 or (0.12 + 0.16 * hv))), R)
+        dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(C.DANGER, 0.32 + 0.40 * hv)), R, 15, 1.0)
+        fg = SMI_UI.lerpC(C.DANGER, imgui.ImVec4(1, 0.93, 0.94, 1), hv)
+        icCol = fg
+    elseif disabled then
+        dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.035)), R)
+        dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(C.EDGE), R, 15, 1.0)
+        fg, icCol = C.MUTE, C.MUTE
+    else
+        dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(act and C.ACTIVE or SMI_UI.lerpC(C.SURFACE2, C.HOVER, hv)), R)
+        dl:AddLine(SMI_UI.v2(x1 + R, y1 + 1), SMI_UI.v2(x2 - R, y1 + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.08)), 1.0)
+        dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.lerpC(C.EDGE, SMI_UI.a(C.ACCENT, 0.55), hv)), R, 15, 1.0)
+        fg = SMI_UI.lerpC(C.DIM, C.TEXT, hv)
+        icCol = SMI_UI.lerpC(SMI_UI.a(C.ACCENT, 0.85), C.ACCENT, hv)
+    end
+    if progress and progress > 0.001 then
+        dl:PushClipRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x1 + (x2 - x1) * math.min(1, progress), y2), true)
+        dl:AddRectFilled(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.20)), R)
+        dl:PopClipRect()
+    end
+    SMI_UI.rippleDraw(dl, "smib_" .. key, SMI_UI.v2(x1, y1), math.max(1, x2 - x1), math.max(1, y2 - y1),
+        (kind == 'accent') and C.ON_ACC or C.ACCENT)
+    local t = u8((label:gsub("##.*", "")))
+    local ic = iconName and SMI_UI.icon(iconName) or ""
+    local ts = imgui.CalcTextSize(t)
+    local is = (ic ~= "") and imgui.CalcTextSize(ic) or nil
+    local gap = (is and t ~= "") and SC(7) or 0
+    local total = ts.x + (is and is.x or 0) + gap
+    local tx = (x1 + x2) / 2 - total / 2
+    local cy = (y1 + y2) / 2
+    if is then
+        dl:AddText(SMI_UI.v2(tx, cy - is.y / 2), SMI_UI.u32(icCol), ic)
+        tx = tx + is.x + gap
+    end
+    if t ~= "" then
+        dl:AddText(SMI_UI.v2(tx, cy - ts.y / 2), SMI_UI.u32(fg), t)
+    end
+    return clicked
+end
+
+function SMI_UI.IconButton(id, iconName, tip, lit, badgeCount)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local S = SC(34)
+    imgui.InvisibleButton(id, SMI_UI.v2(S, S))
+    local hov, cl = imgui.IsItemHovered(), imgui.IsItemClicked()
+    if cl then SMI_UI.rippleHit("smiib_" .. id, pos) end
+    local hv = SMI_UI.hover("smiib_" .. id, hov)
+    local col = lit or SMI_UI.C.ACCENT
+    local R = SC(10)
+    dl:AddRectFilled(pos, SMI_UI.v2(pos.x + S, pos.y + S),
+        SMI_UI.u32(SMI_UI.lerpC(SMI_UI.C.SURFACE, SMI_UI.a(col, 0.22), hv)), R)
+    if lit then
+        local pl = 0.5 + 0.5 * math.sin(os.clock() * 2.4)
+        SMI_UI.glowRect(dl, pos.x, pos.y, pos.x + S, pos.y + S, lit, R, SC(6), 0.25 + 0.20 * pl)
+        dl:AddRect(pos, SMI_UI.v2(pos.x + S, pos.y + S), SMI_UI.u32(SMI_UI.a(lit, 0.45 + 0.25 * pl)), R, 15, 1.0)
+    else
+        dl:AddRect(pos, SMI_UI.v2(pos.x + S, pos.y + S),
+            SMI_UI.u32(SMI_UI.lerpC(SMI_UI.C.EDGE, SMI_UI.a(col, 0.55), hv)), R, 15, 1.0)
+    end
+    SMI_UI.rippleDraw(dl, "smiib_" .. id, pos, S, S, col)
+    local ic = SMI_UI.icon(iconName, "*")
+    local isz = imgui.CalcTextSize(ic)
+    dl:AddText(SMI_UI.v2(pos.x + (S - isz.x) / 2, pos.y + (S - isz.y) / 2),
+        SMI_UI.u32(lit and SMI_UI.lerpC(lit, SMI_UI.C.TEXT, hv * 0.45) or SMI_UI.lerpC(SMI_UI.C.DIM, SMI_UI.C.ACCENT, hv)), ic)
+    if badgeCount and badgeCount > 0 then
+        local bt = tostring(math.min(99, badgeCount))
+        local bx, by = pos.x + S - SC(4), pos.y + SC(3)
+        dl:AddCircleFilled(SMI_UI.v2(bx, by), SC(7), SMI_UI.u32(SMI_UI.C.BG_SIDE), 16)
+        dl:AddCircleFilled(SMI_UI.v2(bx, by), SC(5.5), SMI_UI.u32(SMI_UI.C.DANGER), 16)
+        if badgeCount < 10 then
+            SMI_UI.withFont('small', function()
+                local bs = imgui.CalcTextSize(bt)
+                dl:AddText(SMI_UI.v2(bx - bs.x / 2, by - bs.y / 2), SMI_UI.u32(SMI_UI.C.WHITE), bt)
+            end)
+        end
+    end
+    if hov and tip and rhTip then rhTip(u8(tip)) end
+    return cl, hov
+end
+
+function SMI_UI.ColorDot(id, argb, isActive)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local S = SC(38)
+    imgui.InvisibleButton(id, SMI_UI.v2(S, S))
+    local hov, cl = imgui.IsItemHovered(), imgui.IsItemClicked()
+    local hv = SMI_UI.hover("smicd_" .. id, hov)
+    local ctr = SMI_UI.v2(pos.x + S / 2, pos.y + S / 2)
+    local sw = SMI_UI.argbToVec4(argb, 1.0)
+    local sw2 = SMI_UI.partner(sw)
+    if hov then
+        SMI_UI.previewC, SMI_UI.previewAt = sw, os.clock()
+        local nm = SMI_UI.ACCENT_NAMES[argb]
+        if nm and rhTip then rhTip(u8("Акцентный цвет: " .. nm)) end
+    end
+    if hv > 0.01 or isActive then
+        local k = math.max(hv, isActive and 0.65 or 0)
+        for s = 3, 1, -1 do
+            dl:AddCircleFilled(ctr, SC(12) + SC(3) * s * k, SMI_UI.u32(SMI_UI.a(sw, 0.11 * k)), 24)
+        end
+    end
+    local r = SC(11) + 1.5 * hv + (isActive and 1.5 or 0)
+    dl:AddCircleFilled(ctr, r, SMI_UI.u32(sw), 28)
+    -- Specular half-ring hint
+    dl:PathClear()
+    dl:PathArcTo(ctr, r - 1.5, math.pi * 0.9, math.pi * 1.9, 12)
+    dl:PathStroke(SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.25)), false, 1.4)
+    if isActive then
+        local rot = os.clock() * 1.1
+        for i = 0, 15 do
+            local a = rot + i * math.pi / 8
+            local a2 = a + math.pi / 11
+            dl:AddLine(
+                SMI_UI.v2(ctr.x + math.cos(a) * SC(16), ctr.y + math.sin(a) * SC(16)),
+                SMI_UI.v2(ctr.x + math.cos(a2) * SC(16), ctr.y + math.sin(a2) * SC(16)),
+                SMI_UI.u32(SMI_UI.a(sw2, 0.92)), 1.8)
+        end
+        local ic = SMI_UI.icon('check', "")
+        if ic ~= "" then
+            local isz = imgui.CalcTextSize(ic)
+            dl:AddText(SMI_UI.v2(ctr.x - isz.x / 2, ctr.y - isz.y / 2), SMI_UI.u32(SMI_UI.contrast(sw)), ic)
+        end
+    end
+    return cl
+end
+
+function SMI_UI.Bar(label, pct, valueText, dotColor, iconName, clickableId)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail().x
+    local lh = imgui.GetTextLineHeight()
+    local rowH = lh + SC(20)
+    local col = dotColor or SMI_UI.C.ACCENT
+    local clicked, hov = false, false
+    if clickableId then
+        imgui.InvisibleButton(clickableId, SMI_UI.v2(w, rowH))
+        hov = imgui.IsItemHovered()
+        clicked = imgui.IsItemClicked()
+        local hv = SMI_UI.hover("smibar_" .. clickableId, hov)
+        if hv > 0.01 then
+            dl:AddRectFilled(SMI_UI.v2(pos.x - SC(6), pos.y - SC(2)), SMI_UI.v2(pos.x + w + SC(6), pos.y + rowH - SC(2)),
+                SMI_UI.u32(SMI_UI.a(col, 0.08 * hv)), SC(8))
+        end
+    end
+    local tx = pos.x + SC(18)
+    local ic = iconName and SMI_UI.icon(iconName) or ""
+    if ic ~= "" then
+        dl:AddText(SMI_UI.v2(pos.x, pos.y), SMI_UI.u32(col), ic)
+        tx = pos.x + imgui.CalcTextSize(ic).x + SC(8)
+    else
+        dl:AddCircleFilled(SMI_UI.v2(pos.x + 5, pos.y + lh / 2), 4.2, SMI_UI.u32(col), 14)
+    end
+    dl:AddText(SMI_UI.v2(tx, pos.y), SMI_UI.u32(hov and SMI_UI.C.TEXT or SMI_UI.C.DIM), u8(label))
+    if valueText then
+        local vt = u8(valueText)
+        dl:AddText(SMI_UI.v2(pos.x + w - imgui.CalcTextSize(vt).x, pos.y), SMI_UI.u32(SMI_UI.C.TEXT), vt)
+    end
+    local by = pos.y + lh + SC(6)
+    local bh = SC(6)
+    dl:AddRectFilled(SMI_UI.v2(pos.x, by), SMI_UI.v2(pos.x + w, by + bh), SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.07)), bh / 2)
+    local p = math.max(0, math.min(1, (pct or 0) / 100))
+    if p > 0.002 then
+        local ex = pos.x + math.max(bh, w * p)
+        SMI_UI.gradRect(dl, pos.x, by, ex, by + bh, SMI_UI.a(col, 0.65), col, bh / 2)
+        dl:AddCircleFilled(SMI_UI.v2(ex - bh / 2, by + bh / 2), bh * 1.35, SMI_UI.u32(SMI_UI.a(col, 0.22)), 14)
+    end
+    if not clickableId then imgui.Dummy(SMI_UI.v2(w, rowH)) end
+    return clicked
+end
+
+function SMI_UI.Ring(id, pct, radius, thickness, cap1, cap2, w, colorOverride)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    radius = SC(radius)
+    thickness = SC(thickness)
+    local blockW = w or (radius * 2 + SC(20))
+    local H = radius * 2 + SC(10) + (cap1 and SC(18) or 0) + (cap2 and SC(16) or 0)
+    local cx, cy = pos.x + blockW / 2, pos.y + radius + 2
+    local animPct = SMI_UI.num("smirg_" .. id, pct or 0, 0.90)
+    local colA = colorOverride or SMI_UI.C.ACCENT
+    local colB = colorOverride and SMI_UI.partner(colorOverride) or SMI_UI.C.ACCENT2
+
+    dl:AddCircle(SMI_UI.v2(cx, cy), radius, SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.07)), 48, thickness)
+    local p = math.max(0, math.min(1, (animPct or 0) / 100))
+    if p > 0.004 then
+        local a0 = -math.pi / 2
+        local segs = math.max(8, math.floor(48 * p))
+        local da = (math.pi * 2 * p) / segs
+        for i = 0, segs - 1 do
+            local sa0 = a0 + i * da
+            local sa1 = sa0 + da + 0.02
+            local t = i / math.max(1, segs - 1)
+            dl:PathClear()
+            dl:PathArcTo(SMI_UI.v2(cx, cy), radius, sa0, sa1, 2)
+            dl:PathStroke(SMI_UI.u32(SMI_UI.lerpC(colA, colB, t)), false, thickness)
+        end
+        local a1 = a0 + math.pi * 2 * p
+        local hx, hy = cx + math.cos(a1) * radius, cy + math.sin(a1) * radius
+        dl:AddCircleFilled(SMI_UI.v2(hx, hy), thickness * 1.85, SMI_UI.u32(SMI_UI.a(colB, 0.24)), 16)
+        dl:AddCircleFilled(SMI_UI.v2(hx, hy), thickness * 0.55, SMI_UI.u32(SMI_UI.C.WHITE), 12)
+    end
+    local vt = string.format("%d%%", math.floor((animPct or 0) + 0.5))
+    local vs = imgui.CalcTextSize(vt)
+    dl:AddText(SMI_UI.v2(cx - vs.x / 2, cy - vs.y / 2), SMI_UI.u32(SMI_UI.C.TEXT), vt)
+    SMI_UI.withFont('small', function()
+        local ty = cy + radius + SC(7)
+        if cap1 then
+            local t = u8(cap1)
+            dl:AddText(SMI_UI.v2(cx - imgui.CalcTextSize(t).x / 2, ty), SMI_UI.u32(SMI_UI.C.DIM), t)
+            ty = ty + SC(17)
+        end
+        if cap2 then
+            local t = u8(cap2)
+            dl:AddText(SMI_UI.v2(cx - imgui.CalcTextSize(t).x / 2, ty), SMI_UI.u32(SMI_UI.C.MUTE), t)
+        end
+    end)
+    imgui.Dummy(SMI_UI.v2(blockW, H))
+end
+
+function SMI_UI.KV(key, value, valueColor)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local w, lh = imgui.GetContentRegionAvail().x, imgui.GetTextLineHeight()
+    local kt = u8(key)
+    local vt = u8(tostring(value))
+    local ks, vs = imgui.CalcTextSize(kt), imgui.CalcTextSize(vt)
+    dl:AddText(SMI_UI.v2(pos.x, pos.y + SC(3)), SMI_UI.u32(SMI_UI.C.DIM), kt)
+    dl:AddText(SMI_UI.v2(pos.x + w - vs.x, pos.y + SC(3)), SMI_UI.u32(valueColor or SMI_UI.C.TEXT), vt)
+    local lx0, lx1 = pos.x + ks.x + SC(10), pos.x + w - vs.x - SC(10)
+    local ly = pos.y + SC(3) + lh * 0.72
+    if lx1 - lx0 > SC(14) then
+        local dotCol = SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.11))
+        local x = lx0
+        while x < lx1 do
+            dl:AddRectFilled(SMI_UI.v2(x, ly), SMI_UI.v2(x + 2, ly + 1), dotCol)
+            x = x + SC(6)
+        end
+    end
+    imgui.Dummy(SMI_UI.v2(w, lh + SC(10)))
+end
+
+function SMI_UI.Chip(text, color, bgAlpha, iconName)
+    local SC = SMI_UI.SC
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    local t = u8(text)
+    local ts = imgui.CalcTextSize(t)
+    local ic = iconName and SMI_UI.icon(iconName) or ""
+    local iw = (ic ~= "") and (imgui.CalcTextSize(ic).x + SC(6)) or 0
+    local w, h = ts.x + SC(20) + iw, ts.y + SC(8)
+    local col = color or SMI_UI.C.ACCENT
+    SMI_UI.gradRect(dl, pos.x, pos.y, pos.x + w, pos.y + h,
+        SMI_UI.a(col, (bgAlpha or 0.16) + 0.06), SMI_UI.a(col, (bgAlpha or 0.16) * 0.5), h / 2)
+    dl:AddRect(pos, SMI_UI.v2(pos.x + w, pos.y + h), SMI_UI.u32(SMI_UI.a(col, 0.38)), h / 2, 15, 1.0)
+    local tx = pos.x + SC(10)
+    if ic ~= "" then
+        dl:AddText(SMI_UI.v2(tx, pos.y + SC(4)), SMI_UI.u32(col), ic)
+        tx = tx + iw
+    end
+    dl:AddText(SMI_UI.v2(tx, pos.y + SC(4)), SMI_UI.u32(col), t)
+    imgui.Dummy(SMI_UI.v2(w, h))
+end
+
+function SMI_UI.Tile(id, title, line1, line2, iconName, w, h, color, badgeText)
+    local SC = SMI_UI.SC
+    h = SC(h or 106)
+    local col = color or SMI_UI.C.ACCENT
+    local dl, pos = imgui.GetWindowDrawList(), imgui.GetCursorScreenPos()
+    imgui.InvisibleButton(id, SMI_UI.v2(w, h))
+    local hov, cl = imgui.IsItemHovered(), imgui.IsItemClicked()
+    if cl then SMI_UI.rippleHit("smitl_" .. id, pos) end
+    local hv = SMI_UI.hover("smitl_" .. id, hov)
+    local lift = 2.0 * hv
+    local x1, y1, x2, y2 = pos.x, pos.y - lift, pos.x + w, pos.y + h - lift
+    local R = SC(14)
+
+    SMI_UI.glowRect(dl, x1, y1 + 3, x2, y2 + 3, col, R, SC(9), 0.32 * hv)
+    SMI_UI.gradRect(dl, x1, y1, x2, y2, SMI_UI.a(col, 0.16 + 0.07 * hv), SMI_UI.a(col, 0.04), R)
+    dl:AddLine(SMI_UI.v2(x1 + R, y1 + 1), SMI_UI.v2(x2 - R, y1 + 1), SMI_UI.u32(SMI_UI.a(SMI_UI.C.WHITE, 0.12)), 1.0)
+    dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), SMI_UI.u32(SMI_UI.a(col, 0.22 + 0.40 * hv)), R, 15, 1.0)
+    SMI_UI.rippleDraw(dl, "smitl_" .. id, SMI_UI.v2(x1, y1), w, h, col)
+
+    dl:PushClipRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2), true)
+    -- Giant watermark icon in bottom-right corner (exact SMI Helper signature!)
+    local ic = SMI_UI.icon(iconName)
+    if ic ~= "" then
+        local fk = SMI_UI.fonts.huge and 'huge' or (SMI_UI.fonts.big and 'big' or 'main')
+        SMI_UI.withFont(fk, function()
+            local isz = imgui.CalcTextSize(ic)
+            dl:AddText(SMI_UI.v2(x2 - isz.x + SC(4), y2 - isz.y + SC(6)),
+                SMI_UI.u32(SMI_UI.a(col, 0.10 + 0.09 * hv)), ic)
+        end)
+    end
+    local bs = SC(34)
+    SMI_UI.IconBadge(dl, x1 + SC(14), y1 + SC(14), bs, iconName, col, SC(10))
+    local lh = imgui.GetTextLineHeight()
+    local titleMax = badgeText and (x2 - SC(90)) or (x2 - SC(12))
+    dl:PushClipRect(SMI_UI.v2(x1 + SC(14) + bs + SC(10), y1 + SC(8)), SMI_UI.v2(titleMax, y1 + SC(50)), true)
+    dl:AddText(SMI_UI.v2(x1 + SC(14) + bs + SC(10), y1 + SC(14) + (bs - lh) / 2), SMI_UI.u32(SMI_UI.C.TEXT), u8(title))
+    dl:PopClipRect()
+
+    if badgeText and badgeText ~= "" then
+        SMI_UI.withFont('small', function()
+            local bt = u8(badgeText)
+            local bsz = imgui.CalcTextSize(bt)
+            local bw = bsz.x + SC(14)
+            local bh = bsz.y + SC(4)
+            local bx = x2 - bw - SC(12)
+            local by = y1 + SC(14) + (bs - bh) / 2
+            dl:AddRectFilled(SMI_UI.v2(bx, by), SMI_UI.v2(bx + bw, by + bh), SMI_UI.u32(SMI_UI.a(col, 0.20)), bh / 2)
+            dl:AddRect(SMI_UI.v2(bx, by), SMI_UI.v2(bx + bw, by + bh), SMI_UI.u32(SMI_UI.a(col, 0.45)), bh / 2, 15, 1.0)
+            dl:AddText(SMI_UI.v2(bx + SC(7), by + SC(2)), SMI_UI.u32(col), bt)
+        end)
+    end
+
+    SMI_UI.withFont('small', function()
+        local sy = y1 + SC(14) + bs + SC(10)
+        if line1 and line1 ~= "" then
+            dl:AddText(SMI_UI.v2(x1 + SC(14), sy), SMI_UI.u32(SMI_UI.C.DIM), u8(line1))
+            sy = sy + imgui.GetTextLineHeight() + SC(3)
+        end
+        if line2 and line2 ~= "" then
+            dl:AddText(SMI_UI.v2(x1 + SC(14), sy), SMI_UI.u32(SMI_UI.C.MUTE), u8(line2))
+        end
+    end)
+
+    -- Subtle arrow nudge on hover
+    local arr = SMI_UI.icon('chevron-right', '>')
+    if arr ~= "" and hv > 0.08 then
+        local asz = imgui.CalcTextSize(arr)
+        dl:AddText(SMI_UI.v2(x2 - asz.x - SC(14) + SC(3) * hv, y2 - asz.y - SC(10)),
+            SMI_UI.u32(SMI_UI.a(col, hv)), arr)
+    end
+    dl:PopClipRect()
+    return cl
+end
+
+-- ArzFinanceHub Sidebar Header (orbiting arc + glowing badge + shimmering brand + live status!)
+function SMI_UI.SidebarHeader(sideW)
+    local SC = SMI_UI.SC
+    local dl, o = imgui.GetWindowDrawList(), imgui.GetWindowPos()
+    local tm = os.clock()
+    local C = SMI_UI.C
+    local box = SC(54)
+    local bx = o.x + (sideW - box) / 2
+    local by = o.y + SC(18)
+    local cx, cy = o.x + sideW / 2, by + box / 2
+    local R = SC(16)
+
+    -- Soft diffused outer aura
+    local breath = 0.5 + 0.5 * math.sin(tm * 2.0)
+    local midAcc = SMI_UI.lerpC(C.ACCENT, C.ACCENT2, 0.5)
+    for s = 6, 1, -1 do
+        local e = SC(s * 3.0)
+        dl:AddRectFilled(SMI_UI.v2(bx - e, by - e), SMI_UI.v2(bx + box + e, by + box + e),
+            SMI_UI.u32(SMI_UI.a(midAcc, (0.028 + 0.014 * breath) * (1 - s / 7))), R + e)
+    end
+
+    -- Sleek orbiting arc trail with twin glow dot
+    local orbR = box * 0.66
+    local head = tm * 0.78
+    local segN = SMI_UI.fx and 28 or 0
+    for i = 0, segN - 1 do
+        local f = i / segN
+        local a = head - f * math.pi * 1.10
+        local a2 = head - (f + 1 / segN) * math.pi * 1.10
+        dl:AddLine(
+            SMI_UI.v2(cx + math.cos(a) * orbR, cy + math.sin(a) * orbR),
+            SMI_UI.v2(cx + math.cos(a2) * orbR, cy + math.sin(a2) * orbR),
+            SMI_UI.u32(SMI_UI.a(SMI_UI.lerpC(C.ACCENT, C.ACCENT2, f), 0.78 * (1 - f) * (1 - f))), 2.0)
+    end
+    if SMI_UI.fx then
+        local ox, oy = cx + math.cos(head) * orbR, cy + math.sin(head) * orbR
+        dl:AddCircleFilled(SMI_UI.v2(ox, oy), 5.2, SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.25)), 12)
+        dl:AddCircleFilled(SMI_UI.v2(ox, oy), 2.6, SMI_UI.u32(C.WHITE), 12)
+    end
+
+    -- Obsidian glass squircle crest with subtle gradient wash & crisp gradient border
+    local coreDark = SMI_UI.lerpC(imgui.ImVec4(0.04, 0.05, 0.075, 1.0), C.ACCENT, 0.14)
+    local coreDeep = SMI_UI.lerpC(imgui.ImVec4(0.025, 0.032, 0.052, 1.0), C.ACCENT2, 0.12)
+    SMI_UI.gradRect(dl, bx, by, bx + box, by + box, coreDark, coreDeep, R, 15, true)
+    SMI_UI.gradRect(dl, bx + 2, by + 2, bx + box - 2, by + box * 0.48,
+        SMI_UI.a(C.WHITE, 0.12), SMI_UI.a(C.WHITE, 0.0), R - 2, 3, true)
+    dl:AddRect(SMI_UI.v2(bx, by), SMI_UI.v2(bx + box, by + box),
+        SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.78)), R, 15, 1.6)
+    dl:AddLine(SMI_UI.v2(bx + R * 0.75, by + 1), SMI_UI.v2(bx + box - R * 0.75, by + 1),
+        SMI_UI.u32(SMI_UI.a(C.WHITE, 0.42)), 1.0)
+
+    -- Custom Vector Fintech Mark: 3 ascending rounded bars + glowing zigzag growth arrow
+    local bw = SC(5.5)
+    local baseY = cy + SC(12.5)
+    local barGap = SC(8.5)
+    local bars = {
+        { x = cx - barGap - bw * 0.5, h = SC(9.5),  c = SMI_UI.a(C.ACCENT, 0.50) },
+        { x = cx - bw * 0.5,          h = SC(15.0), c = SMI_UI.a(SMI_UI.lerpC(C.ACCENT, C.ACCENT2, 0.5), 0.70) },
+        { x = cx + barGap - bw * 0.5, h = SC(22.0), c = SMI_UI.a(C.ACCENT2, 0.92) },
+    }
+    for _, br in ipairs(bars) do
+        dl:AddRectFilled(SMI_UI.v2(br.x, baseY - br.h), SMI_UI.v2(br.x + bw, baseY), SMI_UI.u32(br.c), SC(2.5))
+    end
+    -- Rising trendline + subtle glow + apex node
+    local p1 = SMI_UI.v2(cx - SC(12.5), cy + SC(4.0))
+    local p2 = SMI_UI.v2(cx - SC(3.0),  cy - SC(2.5))
+    local p3 = SMI_UI.v2(cx + SC(2.0),  cy + SC(1.0))
+    local p4 = SMI_UI.v2(cx + SC(12.0), cy - SC(11.0))
+    dl:AddLine(p1, p2, SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.35)), 4.6)
+    dl:AddLine(p2, p3, SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.35)), 4.6)
+    dl:AddLine(p3, p4, SMI_UI.u32(SMI_UI.a(C.ACCENT2, 0.40)), 4.6)
+    dl:AddLine(p1, p2, SMI_UI.u32(C.WHITE), 2.1)
+    dl:AddLine(p2, p3, SMI_UI.u32(C.WHITE), 2.1)
+    dl:AddLine(p3, p4, SMI_UI.u32(C.WHITE), 2.1)
+    -- Crisp arrowhead at p4
+    dl:AddLine(p4, SMI_UI.v2(p4.x - SC(6.0), p4.y + SC(1.0)), SMI_UI.u32(C.WHITE), 2.0)
+    dl:AddLine(p4, SMI_UI.v2(p4.x - SC(0.8), p4.y + SC(6.2)), SMI_UI.u32(C.WHITE), 2.0)
+    -- Subtle glowing apex dot
+    dl:AddCircleFilled(p4, 4.5, SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.32)), 12)
+    dl:AddCircleFilled(p4, 2.0, SMI_UI.u32(C.WHITE), 10)
+
+    -- Two-tone luxury brand wordmark: "Arz" (white) + "FinanceHub" (accent gradient + shimmer)
+    local w1, w2 = "Arz", "FinanceHub"
+    local s1, s2 = imgui.CalcTextSize(w1), imgui.CalcTextSize(w2)
+    local totalW = s1.x + s2.x
+    local tx, ty = o.x + (sideW - totalW) / 2, by + box + SC(14)
+    dl:AddText(SMI_UI.v2(tx, ty), SMI_UI.u32(C.TEXT), w1)
+    SMI_UI.gradText(dl, tx + s1.x, ty, w2, C.ACCENT, C.ACCENT2)
+    local sh = ((tm * 0.40) % 3.4) - 0.15
+    if SMI_UI.fx and sh >= 0 and sh <= 1 then
+        local px = tx + totalW * sh
+        dl:PushClipRect(SMI_UI.v2(px - 16, ty - 2), SMI_UI.v2(px + 16, ty + s1.y + 2), true)
+        dl:AddText(SMI_UI.v2(tx, ty), SMI_UI.u32(C.WHITE), w1 .. w2)
+        dl:PopClipRect()
+    end
+
+    -- Version + pulsing live status indicator
+    SMI_UI.withFont('small', function()
+        local ver = "v" .. tostring(scr and scr.version or "1.0.6")
+        local st = u8("Активен")
+        local stCol = SMI_UI.C.SUCCESS
+        local vs, ss = imgui.CalcTextSize(ver), imgui.CalcTextSize(st)
+        local dotW = SC(14)
+        local rowW = vs.x + SC(10) + dotW + ss.x
+        local rx = o.x + (sideW - rowW) / 2
+        local ry = ty + ts.y + SC(5)
+        dl:AddText(SMI_UI.v2(rx, ry), SMI_UI.u32(SMI_UI.C.MUTE), ver)
+        local dx = rx + vs.x + SC(10)
+        local pl = 0.5 + 0.5 * math.sin(tm * 3.0)
+        dl:AddCircleFilled(SMI_UI.v2(dx + 4, ry + vs.y / 2), 6 + 2 * pl, SMI_UI.u32(SMI_UI.a(stCol, 0.18)), 14)
+        dl:AddCircleFilled(SMI_UI.v2(dx + 4, ry + vs.y / 2), 3.3, SMI_UI.u32(stCol), 12)
+        dl:AddText(SMI_UI.v2(dx + dotW, ry), SMI_UI.u32(stCol), st)
+    end)
+end
+
+-- ArzFinanceHub Window Chrome (sidebar + ambient + neon border + progress header + close button!)
+function SMI_UI.WindowChrome(title, sideW, dayProgress, iconName)
+    local SC = SMI_UI.SC
+    local dl = imgui.GetWindowDrawList()
+    local o = imgui.GetWindowPos()
+    local w, h = imgui.GetWindowWidth(), imgui.GetWindowHeight()
+    local R = SC(16)
+    local HH = SC(SMI_UI.HEADER_H)
+    local C = SMI_UI.C
+
+    -- Main window backing & ambient top tint
+    dl:AddRectFilled(o, SMI_UI.v2(o.x + w, o.y + h), SMI_UI.u32(C.BG_MAIN), R)
+    SMI_UI.gradRect(dl, o.x, o.y, o.x + w, o.y + h * 0.55,
+        SMI_UI.a(C.ACCENT, 0.070), SMI_UI.a(C.ACCENT, 0.0), R, 3, true)
+
+    -- Left Sidebar with accent wash + fading vertical divider
+    if sideW > 0 then
+        dl:AddRectFilled(o, SMI_UI.v2(o.x + sideW, o.y + h), SMI_UI.u32(C.BG_SIDE), R, 5)
+        SMI_UI.gradRect(dl, o.x, o.y, o.x + sideW, o.y + h,
+            SMI_UI.a(C.ACCENT, 0.11), SMI_UI.a(C.ACCENT2, 0.025), R, 5, true)
+        local midY = o.y + h / 2
+        SMI_UI.gradRect(dl, o.x + sideW - 1, o.y + R, o.x + sideW, midY,
+            SMI_UI.a(C.ACCENT, 0.0), SMI_UI.a(C.ACCENT, 0.42), 0, 15, true)
+        SMI_UI.gradRect(dl, o.x + sideW - 1, midY, o.x + sideW, o.y + h - R,
+            SMI_UI.a(C.ACCENT2, 0.42), SMI_UI.a(C.ACCENT2, 0.0), 0, 15, true)
+    end
+
+    -- Living ambient glow blobs + chasing neon border
+    SMI_UI.Ambient(o, w, h)
+    dl:AddRect(o, SMI_UI.v2(o.x + w, o.y + h), SMI_UI.u32(SMI_UI.a(SMI_UI.glowColor(), 0.24)), R, 15, 1.2)
+    SMI_UI.NeonBorder(o, w, h, R)
+
+    -- Top specular hairline
+    local hl0, hl1 = SMI_UI.u32(SMI_UI.a(C.TEXT, 0.00)), SMI_UI.u32(SMI_UI.a(C.TEXT, 0.28))
+    local mid = o.x + w / 2
+    dl:AddRectFilledMultiColor(SMI_UI.v2(o.x + R, o.y + 1), SMI_UI.v2(mid, o.y + 2), hl0, hl1, hl1, hl0)
+    dl:AddRectFilledMultiColor(SMI_UI.v2(mid, o.y + 1), SMI_UI.v2(o.x + w - R, o.y + 2), hl1, hl0, hl0, hl1)
+
+    -- Centered header icon badge + active tab title
+    local t = u8(title)
+    local ts = imgui.CalcTextSize(t)
+    local bs = SC(32)
+    local hasIcon = iconName and SMI_UI.icon(iconName) ~= ""
+    local total = ts.x + (hasIcon and (bs + SC(12)) or 0)
+    local tx = o.x + sideW + (w - sideW - total) / 2
+    local cy = o.y + HH / 2
+    if hasIcon then
+        SMI_UI.glowRect(dl, tx, cy - bs / 2, tx + bs, cy + bs / 2, C.ACCENT, SC(10), SC(7), 0.34)
+        SMI_UI.gradRect(dl, tx, cy - bs / 2, tx + bs, cy + bs / 2, C.ACCENT, C.ACCENT2, SC(10))
+        local ic = SMI_UI.icon(iconName)
+        local isz = imgui.CalcTextSize(ic)
+        dl:AddText(SMI_UI.v2(tx + (bs - isz.x) / 2, cy - isz.y / 2), SMI_UI.u32(C.ON_ACC), ic)
+        tx = tx + bs + SC(12)
+    end
+    dl:AddText(SMI_UI.v2(tx, cy - ts.y / 2), SMI_UI.u32(C.TEXT), t)
+
+    -- Header bottom divider with live daily goal progress bar + glowing tip dot
+    local lx0, lx1 = o.x + sideW + SC(20), o.x + w - SC(20)
+    SMI_UI.gradRect(dl, lx0, o.y + HH, lx1, o.y + HH + 1, SMI_UI.a(C.WHITE, 0.04), SMI_UI.a(C.WHITE, 0.10), 0)
+    if dayProgress and dayProgress > 0.002 then
+        local px = lx0 + (lx1 - lx0) * math.min(1, dayProgress)
+        SMI_UI.gradRect(dl, lx0, o.y + HH - 1, px, o.y + HH + 1, C.ACCENT, C.ACCENT2, 1)
+        dl:AddCircleFilled(SMI_UI.v2(px, o.y + HH), 7.0, SMI_UI.u32(SMI_UI.a(C.ACCENT2, 0.28)), 14)
+        dl:AddCircleFilled(SMI_UI.v2(px, o.y + HH), 3.0, SMI_UI.u32(C.WHITE), 12)
+    end
+
+    -- Rounded-square close button (glowing red on hover)
+    local S = SC(34)
+    local cpx, cpy = w - S - SC(16), (HH - S) / 2
+    imgui.SetCursorPos(SMI_UI.v2(cpx, cpy))
+    imgui.InvisibleButton("##smichrome_close", SMI_UI.v2(S, S))
+    local hov, cl = imgui.IsItemHovered(), imgui.IsItemClicked()
+    local hv = SMI_UI.hover("smichrome_close", hov)
+    local cp = SMI_UI.v2(o.x + cpx, o.y + cpy)
+    if hv > 0.01 then
+        SMI_UI.glowRect(dl, cp.x, cp.y, cp.x + S, cp.y + S, C.DANGER, SC(10), SC(8), 0.45 * hv)
+    end
+    dl:AddRectFilled(cp, SMI_UI.v2(cp.x + S, cp.y + S),
+        SMI_UI.u32(SMI_UI.lerpC(SMI_UI.a(C.WHITE, 0.06), SMI_UI.a(C.DANGER, 0.90), hv)), SC(10))
+    local xic = SMI_UI.icon('x', 'X')
+    local xs = imgui.CalcTextSize(xic)
+    dl:AddText(SMI_UI.v2(cp.x + (S - xs.x) / 2, cp.y + (S - xs.y) / 2),
+        SMI_UI.u32(SMI_UI.lerpC(C.DIM, C.WHITE, hv)), xic)
+    if hov and rhTip then rhTip(u8("Закрыть меню (ESC)")) end
+    return cl
+end
+
+-- ArzFinanceHub Spring-Animated SideTabs with velocity stretch & pill badges!
+function SMI_UI.SideTabs(list, activeKey, introAt, badges)
+    local SC = SMI_UI.SC
+    local dl = imgui.GetWindowDrawList()
+    local base = imgui.GetCursorScreenPos()
+    local w = imgui.GetContentRegionAvail().x
+    local H = (#list >= 10) and SC(37) or SC(40)
+    local GAP = (#list >= 10) and SC(4) or SC(5)
+    local PAD = SC(4)
+    local step = H + GAP
+    local y0 = base.y + PAD
+    local R = SC(11)
+    local C = SMI_UI.C
+
+    local activeIdx = 1
+    for i = 1, #list do
+        if list[i].id == activeKey then activeIdx = i; break end
+    end
+    local goal = (activeIdx - 1) * step
+    local by = SMI_UI.spring("smi_sidetabs", goal, 16)
+    local vel = math.abs(by - goal)
+    local strt = math.min(2 * PAD, vel * 0.45)
+    local top, bot = y0 + by - strt * 0.5, y0 + by + H + strt * 0.5
+
+    SMI_UI.glowRect(dl, base.x, top + 2, base.x + w, bot + 2, SMI_UI.lerpC(C.ACCENT, C.ACCENT2, 0.5), R, SC(9), 0.52)
+    SMI_UI.gradRect(dl, base.x, top, base.x + w, bot, C.ACCENT, C.ACCENT2, R)
+    dl:AddLine(SMI_UI.v2(base.x + R, top + 1), SMI_UI.v2(base.x + w - R, top + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.22)), 1.0)
+
+    local clicked = nil
+    for i = 1, #list do
+        local item = list[i]
+        local y = y0 + (i - 1) * step
+        imgui.SetCursorScreenPos(SMI_UI.v2(base.x, y))
+        imgui.InvisibleButton("##smist_" .. item.id, SMI_UI.v2(w, H))
+        local hov = imgui.IsItemHovered()
+        if imgui.IsItemClicked() then clicked = item end
+        local hv = SMI_UI.hover("smist_" .. item.id, hov)
+        local cov = math.max(0, math.min(1, (math.min(bot, y + H) - math.max(top, y)) / H))
+        local isHi = (item.highlighted == true)
+        local hiHasUpd = isHi and (GT and GT.hasUpdate and GT.hasUpdate() == true)
+        local hiCol = hiHasUpd and C.GOLD or C.ACCENT
+        if isHi and cov < 0.98 then
+            local pulse = 0.5 + 0.5 * math.sin(os.clock() * (hiHasUpd and 4.2 or 2.0))
+            local alphaBg = (hiHasUpd and 0.14 or 0.085) + 0.05 * hv + 0.025 * pulse
+            local alphaBr = (hiHasUpd and 0.52 or 0.30) + 0.22 * hv + 0.08 * pulse
+            SMI_UI.glowRect(dl, base.x, y, base.x + w, y + H, hiCol, R, SC(5), (hiHasUpd and 0.22 or 0.10) * (1 - cov))
+            SMI_UI.gradRect(dl, base.x, y, base.x + w, y + H,
+                SMI_UI.a(hiCol, alphaBg * (1 - cov)), SMI_UI.a(C.ACCENT2, (alphaBg * 0.42) * (1 - cov)), R)
+            dl:AddRect(SMI_UI.v2(base.x, y), SMI_UI.v2(base.x + w, y + H),
+                SMI_UI.u32(SMI_UI.a(hiCol, alphaBr * (1 - cov))), R, 15, 1.0)
+        elseif hv > 0.002 and cov < 0.98 then
+            dl:AddRectFilled(SMI_UI.v2(base.x, y), SMI_UI.v2(base.x + w, y + H),
+                SMI_UI.u32(SMI_UI.a(C.HOVER, C.HOVER.w * hv * (1 - cov))), R)
+        end
+        local dx = introAt and SMI_Ease.get(-20, 0, introAt + (i - 1) * 0.035, 0.30, 'outQuint') or 0
+        local baseFg = isHi and SMI_UI.lerpC(C.TEXT, C.WHITE, hv * 0.5) or SMI_UI.lerpC(C.DIM, C.TEXT, hv)
+        local col = SMI_UI.lerpC(baseFg, C.ON_ACC, cov)
+        local tx = base.x + SC(14) + dx
+        local ic = SMI_UI.icon(item.icon)
+        if ic ~= "" then
+            local isz = imgui.CalcTextSize(ic)
+            local icBase = isHi and hiCol or SMI_UI.lerpC(SMI_UI.a(C.ACCENT, 0.85), C.ACCENT, hv)
+            local icCol = SMI_UI.lerpC(icBase, C.ON_ACC, cov)
+            dl:AddText(SMI_UI.v2(tx, y + (H - isz.y) / 2), SMI_UI.u32(icCol), ic)
+            tx = tx + isz.x + SC(11)
+        end
+        local t = u8(item.label)
+        dl:AddText(SMI_UI.v2(tx, y + (H - imgui.CalcTextSize(t).y) / 2), SMI_UI.u32(col), t)
+
+        local badge = badges and badges[item.id]
+        if badge and badge ~= "" then
+            SMI_UI.withFont('small', function()
+                local bt = u8(badge)
+                local bs = imgui.CalcTextSize(bt)
+                local bh = bs.y + SC(4)
+                local bw = math.max(bh, bs.x + SC(10))
+                local bx = base.x + w - bw - SC(9)
+                local bcy = y + H / 2
+                local bgBadge = hiHasUpd
+                    and SMI_UI.lerpC(SMI_UI.a(C.GOLD, 0.24), SMI_UI.a(C.ON_ACC, 0.24), cov)
+                    or SMI_UI.lerpC(SMI_UI.a(C.WHITE, 0.08), SMI_UI.a(C.ON_ACC, 0.22), cov)
+                local fgBadge = hiHasUpd and SMI_UI.lerpC(C.GOLD, C.ON_ACC, cov) or col
+                dl:AddRectFilled(SMI_UI.v2(bx, bcy - bh / 2), SMI_UI.v2(bx + bw, bcy + bh / 2),
+                    SMI_UI.u32(bgBadge), bh / 2)
+                if hiHasUpd and cov < 0.9 then
+                    dl:AddRect(SMI_UI.v2(bx, bcy - bh / 2), SMI_UI.v2(bx + bw, bcy + bh / 2),
+                        SMI_UI.u32(SMI_UI.a(C.GOLD, 0.55 * (1 - cov))), bh / 2, 15, 1.0)
+                end
+                dl:AddText(SMI_UI.v2(bx + (bw - bs.x) / 2, bcy - bs.y / 2), SMI_UI.u32(fgBadge), bt)
+            end)
+        elseif isHi and cov < 0.95 then
+            -- Subtle status dot when up-to-date
+            local dotX = base.x + w - SC(16)
+            local dotY = y + H / 2
+            dl:AddCircleFilled(SMI_UI.v2(dotX, dotY), SC(3.4), SMI_UI.u32(SMI_UI.a(C.SUCCESS, 0.90 * (1 - cov))), 12)
+        end
+    end
+    imgui.SetCursorScreenPos(SMI_UI.v2(base.x, y0 + #list * step))
+    return clicked
+end
+
+-- Navigation map covering 100% of ArzFinanceHub tabs (1..32)
 AFH_V2 = AFH_V2 or {}
 
-AFH_V2.TOP_NAV = {
-    { id = "home",  label = "Обзор",       icon = fa.ICON_HOME,          tab = 1,  tabs = {1} },
-    { id = "goals", label = "Цели",        icon = fa.ICON_BULLSEYE,      tab = 7,  tabs = {7, 25, 27, 28} },
-    { id = "jobs",  label = "Работы",      icon = fa.ICON_BRIEFCASE,     tab = 22, tabs = {22, 2, 3, 4, 12, 21, 23, 32, 31} },
-    { id = "side",  label = "Доход",       icon = fa.ICON_SHOPPING_CART, tab = 5,  tabs = {5, 16, 17, 18, 19, 20, 24, 29, 30} },
-    { id = "stats", label = "Статистика",  icon = fa.ICON_LINE_CHART,    tab = 26, tabs = {26} },
-    { id = "tools", label = "Инструменты", icon = fa.ICON_COG,           tab = 13, tabs = {13, 9, 14, 15, 10, 11} },
+AFH_V2.SIDE_NAV = {
+    { id = "home",     label = "Главная",       icon = "home",                   tab = 1,  tabs = {1} },
+    { id = "goals",    label = "Цели",          icon = "target",                 tab = 7,  tabs = {7, 25, 27, 28} },
+    { id = "jobs",     label = "Работы",        icon = "briefcase",              tab = 22, tabs = {22, 2, 3, 4, 12, 21, 23, 32, 31} },
+    { id = "side",     label = "Доход",         icon = "coins",                  tab = 5,  tabs = {5, 16, 17, 18, 19, 20, 24, 29, 30} },
+    { id = "stats",    label = "Статистика",    icon = "chart-bar",              tab = 26, tabs = {26, 6} },
+    { id = "ach",      label = "Достижения",    icon = "award",                  tab = 8,  tabs = {8} },
+    { id = "tools",    label = "Инструменты",   icon = "apps",                   tab = 13, tabs = {13, 9, 14, 15} },
+    { id = "settings", label = "Настройки",     icon = "adjustments-horizontal", tab = 10, tabs = {10} },
+    { id = "info",     label = "Информация",    icon = "info-circle",            tab = 11, tabs = {11} },
+    { id = "updates",  label = "Обновления",    icon = "rocket",                 tab = 33, tabs = {33}, highlighted = true },
 }
 
 AFH_V2.SUB_NAV = {
     goals = {
-        { label = "Мои цели",   icon = fa.ICON_BULLSEYE,  tab = 7  },
-        { label = "Графики",    icon = fa.ICON_BAR_CHART, tab = 25 },
-        { label = "Источники",  icon = fa.ICON_SLIDERS,   tab = 27 },
-        { label = "Настройки",  icon = fa.ICON_COG,       tab = 28 },
+        { label = "Мои цели",   icon = "target",     tab = 7  },
+        { label = "Графики",    icon = "chart-bar",  tab = 25 },
+        { label = "Источники",  icon = "database",   tab = 27 },
+        { label = "Параметры",  icon = "settings",   tab = 28 },
     },
     jobs = {
-        { label = "Все",        icon = fa.ICON_TH,        tab = 22 },
-        { label = "Ферма",      icon = fa.ICON_LEAF,      tab = 2,  workType = WORK_TYPES.FARM },
-        { label = "Шахта",      icon = fa.ICON_GAVEL,     tab = 3,  workType = WORK_TYPES.MINE },
-        { label = "Лесопилка",  icon = fa.ICON_TREE,      tab = 4,  workType = WORK_TYPES.SAWMILL },
-        { label = "Нефть",      icon = fa.ICON_FIRE,      tab = 12 },
-        { label = "Такси",      icon = fa.ICON_TAXI,      tab = 21 },
-        { label = "Инкассатор", icon = fa.ICON_MONEY,     tab = 23, isIncass = true },
-        { label = "Дороги",     icon = fa.ICON_WRENCH,    tab = 32 },
-        { label = "Бонусы",     icon = fa.ICON_STAR,      tab = 31 },
+        { label = "Все",         icon = "layout-dashboard", tab = 22 },
+        { label = "Ферма",       icon = "leaf",             tab = 2,  workType = WORK_TYPES.FARM },
+        { label = "Шахта",       icon = "hammer",           tab = 3,  workType = WORK_TYPES.MINE },
+        { label = "Лесопилка",   icon = "trees",            tab = 4,  workType = WORK_TYPES.SAWMILL },
+        { label = "Нефть",       icon = "gas-station",      tab = 12 },
+        { label = "Такси",       icon = "car",              tab = 21 },
+        { label = "Инкассатор",  icon = "shield",           tab = 23, isIncass = true },
+        { label = "Дороги",      icon = "road",             tab = 32 },
+        { label = "Бонусы",      icon = "star",             tab = 31 },
     },
     side = {
-        { label = "Все",        icon = fa.ICON_TH,            tab = 5  },
-        { label = "Пейдеи",     icon = fa.ICON_MONEY,         tab = 16 },
-        { label = "Аренда",     icon = fa.ICON_SHOPPING_CART, tab = 17 },
-        { label = "Осколки",    icon = fa.ICON_STAR,          tab = 18 },
-        { label = "Кейсы",      icon = fa.ICON_BRIEFCASE,     tab = 19 },
-        { label = "Крипта",     icon = fa.ICON_USD,           tab = 20 },
-        { label = "NFT",        icon = fa.ICON_TROPHY,        tab = 24 },
-        { label = "Лавка",      icon = fa.ICON_SHOPPING_CART, tab = 29 },
-        { label = "Скупу",      icon = fa.ICON_MONEY,         tab = 30 },
-    },
-    tools = {
-        { label = "Обзор",       icon = fa.ICON_TH,          tab = 13 },
-        { label = "Биндер",      icon = fa.ICON_KEYBOARD_O,  tab = 9  },
-        { label = "Автопиар",    icon = fa.ICON_BULLHORN,    tab = 14 },
-        { label = "Фильтр чата", icon = fa.ICON_FILTER,      tab = 15 },
-        { label = "Настройки",   icon = fa.ICON_WRENCH,      tab = 10 },
-        { label = "О скрипте",   icon = fa.ICON_INFO_CIRCLE, tab = 11 },
-    },
-    home = {
-        { label = "Цели",        icon = fa.ICON_BULLSEYE,    tab = 7  },
-        { label = "Графики",     icon = fa.ICON_BAR_CHART,   tab = 25 },
-        { label = "Настройки",   icon = fa.ICON_WRENCH,      tab = 10 },
-        { label = "О скрипте",   icon = fa.ICON_INFO_CIRCLE, tab = 11 },
+        { label = "Все",       icon = "layout-dashboard", tab = 5  },
+        { label = "Пейдеи",    icon = "cash",             tab = 16 },
+        { label = "Аренда",    icon = "shopping-cart",    tab = 17 },
+        { label = "Осколки",   icon = "diamond",          tab = 18 },
+        { label = "Кейсы",     icon = "box",              tab = 19 },
+        { label = "Крипта",    icon = "currency-bitcoin", tab = 20 },
+        { label = "NFT",       icon = "photo",            tab = 24 },
+        { label = "Лавка",     icon = "building-store",   tab = 29 },
+        { label = "Скуп",      icon = "tag",              tab = 30 },
     },
     stats = {
-        { label = "Статистика",  icon = fa.ICON_LINE_CHART,  tab = 26 },
-        { label = "Графики",     icon = fa.ICON_BAR_CHART,   tab = 25 },
-        { label = "Мои цели",    icon = fa.ICON_BULLSEYE,    tab = 7  },
+        { label = "Аналитика",  icon = "chart-line", tab = 26 },
+        { label = "Графики",    icon = "chart-bar",  tab = 25 },
+        { label = "Лидерборд",  icon = "trophy",     tab = 6  },
+    },
+    tools = {
+        { label = "Обзор",       icon = "apps",         tab = 13 },
+        { label = "Биндер",      icon = "keyboard",     tab = 9  },
+        { label = "Автопиар",    icon = "speakerphone", tab = 14 },
+        { label = "Фильтр чата", icon = "filter",       tab = 15 },
     },
 }
 
+AFH_V2.TAB_TITLES = {
+    [1]  = { "Главная панель",       "home" },
+    [2]  = { "Ферма льна и хлопка",  "leaf" },
+    [3]  = { "Шахта",                "hammer" },
+    [4]  = { "Лесопилка",            "trees" },
+    [5]  = { "Сторонний доход",      "coins" },
+    [6]  = { "Лидерборд игроков",    "trophy" },
+    [7]  = { "Трекер целей",         "target" },
+    [8]  = { "Достижения",           "award" },
+    [9]  = { "Биндер",               "keyboard" },
+    [10] = { "Настройки",            "adjustments-horizontal" },
+    [11] = { "Информация",           "info-circle" },
+    [12] = { "Нефтевышки",           "gas-station" },
+    [13] = { "Инструменты",          "apps" },
+    [14] = { "Автопиар",             "speakerphone" },
+    [15] = { "Фильтр чата",          "filter" },
+    [16] = { "Пейдеи",               "cash" },
+    [17] = { "Аренда",               "shopping-cart" },
+    [18] = { "Осколки",              "diamond" },
+    [19] = { "Кейсы и ларцы",        "box" },
+    [20] = { "Криптовалюта",         "currency-bitcoin" },
+    [21] = { "Работа в такси",       "car" },
+    [22] = { "Работы",               "briefcase" },
+    [23] = { "Инкассатор",           "shield" },
+    [24] = { "NFT контейнеры",       "photo" },
+    [25] = { "Графики доходов",      "chart-bar" },
+    [26] = { "Подробная статистика", "chart-line" },
+    [27] = { "Источники дохода",     "database" },
+    [28] = { "Параметры целей",      "settings" },
+    [29] = { "Продажа в лавке",      "building-store" },
+    [30] = { "Продажа скупу",        "tag" },
+    [31] = { "Бонусы к работам",     "star" },
+    [32] = { "Ремонт дорог",         "road" },
+    [33] = { "Обновления",           "rocket" },
+}
+
+-- Keep compatibility with AFH_JOB_BONUSES and external callers
 function AFH_V2.getActiveGroup()
-    for _, grp in ipairs(AFH_V2.TOP_NAV) do
+    for _, grp in ipairs(AFH_V2.SIDE_NAV) do
         for _, tid in ipairs(grp.tabs) do
             if tid == currentTab then return grp.id end
         end
@@ -32470,79 +34488,105 @@ function AFH_V2.switchTab(tabId, workType, isIncass)
         switchWorkType(workType); workTypeSelected = true
         if not scannedThisSession[workType] then pendingScan = workType end
     end
+    SMI_UI.resetNums()
 end
 
 function AFH_V2.getTheme()
-    local theme
-    if useCustomTheme then
-        theme = CUSTOM_THEME
-    else
-        theme = THEME_CONFIGS[currentTheme] or THEME_CONFIGS[THEMES.DEFAULT]
-    end
-    return theme or THEME_CONFIGS[THEMES.DEFAULT]
+    SMI_UI.refreshColors()
+    local C = SMI_UI.C
+    local accU32 = SMI_UI.u32(C.ACCENT)
+    return {
+        name = "ArzFinanceHub",
+        accent = accU32,
+        borderActive = accU32,
+        windowBg = SMI_UI.u32(C.BG_MAIN),
+        leftPanelBg = SMI_UI.u32(C.BG_SIDE),
+        childBg = SMI_UI.u32(C.BG_MAIN),
+        borderColor = SMI_UI.u32(C.EDGE),
+        contentText = C.TEXT,
+    }
 end
 
 function AFH_V2.colHex(v)
     if type(v) == "number" then return v end
     if v and imVec4ToHex then return imVec4ToHex(v) end
-    return 0xFF1AE591
+    return SMI_UI.u32(SMI_UI.C.ACCENT)
 end
 
--- Override drawMainMenu with Command Deck 2.0 (2-row Topbar + full-width Content + Telemetry Footer)
+function getColorHex(colorValue)
+    return AFH_V2.colHex(colorValue)
+end
+
+-- Compact number formatting helper for KPI cards
+function SMI_UI.compactMoney(n)
+    n = tonumber(n) or 0
+    local absn = math.abs(n)
+    if absn >= 1000000000 then
+        return string.format("%.2fB", n / 1000000000):gsub("%.00B", "B")
+    elseif absn >= 1000000 then
+        return string.format("%.2fM", n / 1000000):gsub("%.00M", "M")
+    elseif absn >= 100000 then
+        return string.format("%.0fk", n / 1000)
+    end
+    return formatNumber(math.floor(n + 0.5))
+end
+
+-- ============================================================================
+-- MAIN WINDOW SHELL
+-- ============================================================================
 function drawMainMenu()
-    local theme = AFH_V2.getTheme()
-    function getColorHex(colorValue) return AFH_V2.colHex(colorValue) end
+    if SMI_UI.needStyleUpdate or not SMI_UI.styleApplied then SMI_UI.applyStyle() end
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+
+    if mainWin.v and not SMI_UI.wasOpen then
+        SMI_UI.winIntroAt = os.clock()
+        SMI_UI.resetNums()
+    end
+    SMI_UI.wasOpen = mainWin.v
 
     local sw, sh = getScreenResolution()
-    local winW, winH = 1080, 668
-    imgui.SetNextWindowSize(imgui.ImVec2(winW, winH), imgui.Cond.Always)
+    local winW = math.min(SC(1180), sw - 36)
+    local winH = math.min(SC(760), sh - 44)
+    local SIDE = SC(SMI_UI.SIDE_W)
+
+    imgui.SetNextWindowSize(SMI_UI.v2(winW, winH), imgui.Cond.Always)
     if not mainWinPosInitialized then
         mainWinPos.x = math.floor((sw - winW) / 2)
         mainWinPos.y = math.floor((sh - winH) / 2)
         mainWinPosInitialized = true
     end
-    imgui.SetNextWindowPos(imgui.ImVec2(mainWinPos.x, mainWinPos.y), imgui.Cond.Always)
+    mainWinPos.x = math.max(0, math.min(mainWinPos.x, sw - winW))
+    mainWinPos.y = math.max(0, math.min(mainWinPos.y, sh - winH))
+    imgui.SetNextWindowPos(SMI_UI.v2(mainWinPos.x, mainWinPos.y), imgui.Cond.Always)
 
-    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, imgui.ImVec2(0, 0))
+    local openAlpha = SMI_Ease.get(0, 1, SMI_UI.winIntroAt, 0.22, 'outSine')
+    local winAlpha = math.min(openAlpha, windowAnimAlpha or 1.0)
+    if winAlpha < 0.02 then winAlpha = 1.0 end
+    SMI_UI.alpha = 1.0
+
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, SMI_UI.v2(0, 0))
+    imgui.PushStyleVar(imgui.StyleVar.Alpha, winAlpha)
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
 
+    local _pushedMainFont = false
+    if SMI_UI.fonts.main then
+        imgui.PushFont(SMI_UI.fonts.main)
+        _pushedMainFont = true
+    end
     local title = u8("ArzFinanceHub v" .. scr.version)
-    imgui.Begin(title, mainWin, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoBringToFrontOnFocus)
+    imgui.Begin(title, mainWin,
+        imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar +
+        imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoBringToFrontOnFocus)
 
     local winPos = imgui.GetWindowPos()
     local winSize = imgui.GetWindowSize()
-    local dl = imgui.GetWindowDrawList()
     local mouse = imgui.GetMousePos()
-    local P = imgui.ImVec2
     headerWinPos = winPos
     headerWinSize = winSize
-
-    local accent = AFH_V2.colHex(theme.accent)
-    local bgMain = AFH_V2.colHex(theme.windowBg)
-    local bgHeader = AFH_V2.colHex(theme.leftPanelBg)
-    local borderCol = AFH_V2.colHex(theme.borderColor)
-    local R = 16
-    local glass = AFH_UI and AFH_UI.isGlass()
-
-    -- Window shell: soft shadow, dark surface, header surface, bottom footer strip, accent top hairline
-    if glass then
-        AFH_UI.drawSoftShadow(dl, winPos.x, winPos.y, winSize.x, winSize.y, R, 1.35)
-    end
-    dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), bgMain, R)
-    -- Top command deck header band (92px total: 54px primary + 38px subnav)
-    dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + 54), bgHeader, R, 3)
-    dl:AddRectFilled(P(winPos.x, winPos.y + 54), P(winPos.x + winSize.x, winPos.y + 92), rhLerpColor(bgHeader, bgMain, 0.42), 0)
-    -- Bottom telemetry bar (28px)
-    dl:AddRectFilled(P(winPos.x, winPos.y + winSize.y - 28), P(winPos.x + winSize.x, winPos.y + winSize.y), bgHeader, R, 12)
-    -- Hairlines & outer border
-    if glass then
-        dl:AddLine(P(winPos.x + R, winPos.y + 1), P(winPos.x + winSize.x - R, winPos.y + 1), rhAlpha(accent, 0.45), 1.4)
-    end
-    dl:AddLine(P(winPos.x + 12, winPos.y + 54), P(winPos.x + winSize.x - 12, winPos.y + 54), rhAlpha(borderCol, 0.55), 1.0)
-    dl:AddLine(P(winPos.x + 12, winPos.y + 92), P(winPos.x + winSize.x - 12, winPos.y + 92), rhAlpha(borderCol, 0.70), 1.0)
-    dl:AddLine(P(winPos.x + 12, winPos.y + winSize.y - 28), P(winPos.x + winSize.x - 12, winPos.y + winSize.y - 28), rhAlpha(borderCol, 0.55), 1.0)
-    dl:AddRect(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), rhLerpColor(borderCol, accent, glass and 0.25 or 0.0), R, 15, 1.0)
+    SMI_UI.winPos = winPos
+    SMI_UI.winSize = winSize
 
     if not homeDashCache or os.clock() - homeDashCacheTime > 15 then
         refreshHomeDashboard()
@@ -32552,232 +34596,137 @@ function drawMainMenu()
         lbEnabledCacheTime = os.clock()
     end
 
-    -- ROW 1 LEFT: Brand Mark
-    do
-        local lx, ly = winPos.x + 16, winPos.y + 12
-        if glass then
-            dl:AddRectFilled(P(lx - 2, ly - 2), P(lx + 32, ly + 32), rhAlpha(accent, 0.11), 11)
-        end
-        dl:AddRectFilled(P(lx, ly), P(lx + 30, ly + 30), rhAlpha(accent, 0.20), 9)
-        dl:AddRect(P(lx, ly), P(lx + 30, ly + 30), rhAlpha(accent, 0.65), 9, 15, 1.1)
-        local icSz = imgui.CalcTextSize(fa.ICON_LINE_CHART)
-        dl:AddText(P(lx + 15 - icSz.x / 2, ly + 15 - icSz.y / 2), accent, fa.ICON_LINE_CHART)
-        dl:AddText(P(lx + 40, ly + 2), 0xFFFFFFFF, "ArzFinance")
-        local fW = imgui.CalcTextSize("ArzFinance").x
-        dl:AddText(P(lx + 40 + fW, ly + 2), accent, "Hub")
-        dl:AddText(P(lx + 40, ly + 17), 0xFF7B838E, u8("Финансовая панель"))
+    -- Day goal progress for header bottom edge bar
+    local dash = homeDashCache or {}
+    local dayGoal = math.max(1, tonumber(settings.totalIncomeGoal) or 1000000)
+    local dayProg = math.min(1.0, (dash.total or 0) / dayGoal)
+    local tMeta = AFH_V2.TAB_TITLES[currentTab] or { "ArzFinanceHub", "home" }
+
+    -- Chrome: sidebar, ambient blobs, neon chasing border, top header bar, close button
+    if SMI_UI.WindowChrome(tMeta[1], SIDE, dayProg, tMeta[2]) then
+        mainWin.v = false
+        profilePopupOpen = false
+        notifHistoryPopupOpen = false
+        imgui.ShowCursor = false
     end
 
-    -- ROW 1 CENTER: Floating Segmented Pill Navigation (6 top-level modules)
-    local activeGrp = AFH_V2.getActiveGroup()
-    do
-        local navItems = AFH_V2.TOP_NAV
-        local itemPadX = 14
-        local itemGap = 4
-        local totalNavW = 8
-        local widths = {}
-        for i, it in ipairs(navItems) do
-            local txt = it.icon .. "  " .. u8(it.label)
-            local w = math.floor(imgui.CalcTextSize(txt).x + itemPadX * 2)
-            widths[i] = w
-            totalNavW = totalNavW + w + (i < #navItems and itemGap or 0)
-        end
-        local navH = 34
-        local navX = winPos.x + math.floor((winSize.x - totalNavW) / 2) + 8
-        local navY = winPos.y + 10
-        -- Outer glass capsule
-        dl:AddRectFilled(P(navX, navY), P(navX + totalNavW, navY + navH), rhLerpColor(bgMain, 0xFF000000, 0.25), 11)
-        dl:AddRect(P(navX, navY), P(navX + totalNavW, navY + navH), rhAlpha(borderCol, 0.70), 11, 15, 1.0)
+    -- Sidebar Header (orbiting logo + shimmering gradient name + pulsing status)
+    SMI_UI.SidebarHeader(SIDE)
 
-        -- Compute active pill target X & W for smooth sliding highlight
-        local curX = navX + 4
-        local tgtX, tgtW = curX, widths[1]
-        local itemPos = {}
-        for i, it in ipairs(navItems) do
-            itemPos[i] = { x = curX, w = widths[i] }
-            if it.id == activeGrp then tgtX, tgtW = curX, widths[i] end
-            curX = curX + widths[i] + itemGap
-        end
-        local slX = rhAnim("v2_nav_x", tgtX - winPos.x, 16) + winPos.x
-        local slW = rhAnim("v2_nav_w", tgtW, 16)
-        -- Sliding active highlight pill
-        dl:AddRectFilled(P(slX, navY + 3), P(slX + slW, navY + navH - 3), rhAlpha(accent, 0.20), 8)
-        dl:AddRect(P(slX, navY + 3), P(slX + slW, navY + navH - 3), rhAlpha(accent, 0.72), 8, 15, 1.0)
-        if glass then
-            dl:AddLine(P(slX + 8, navY + 4), P(slX + slW - 8, navY + 4), rhAlpha(0xFFFFFFFF, 0.16), 1.0)
-        end
-
-        for i, it in ipairs(navItems) do
-            local ix, iw = itemPos[i].x, itemPos[i].w
-            local isAct = (it.id == activeGrp)
-            local hov = (mouse.x >= ix and mouse.x <= ix + iw and mouse.y >= navY + 2 and mouse.y <= navY + navH - 2)
-            local ha = rhAnim("v2_top_" .. it.id, (hov and not isAct) and 1 or 0, 14)
-            if ha > 0.02 then
-                dl:AddRectFilled(P(ix, navY + 3), P(ix + iw, navY + navH - 3), rhAlpha(0xFFFFFFFF, 0.05 * ha), 8)
-            end
-            local txt = it.icon .. "  " .. u8(it.label)
-            local tsz = imgui.CalcTextSize(txt)
-            local col = isAct and accent or rhLerpColor(0xFF9EA6B2, 0xFFFFFFFF, ha)
-            dl:AddText(P(ix + (iw - tsz.x) / 2, navY + (navH - tsz.y) / 2), col, txt)
-            imgui.SetCursorScreenPos(P(ix, navY + 2))
-            if imgui.InvisibleButton("##v2_topbtn_" .. it.id, P(iw, navH - 4)) then
-                AFH_V2.switchTab(it.tab)
-            end
-        end
-    end
-
-    -- ROW 1 RIGHT: Compact Action Cluster (HUD, Settings, Profile, Reload, Close)
-    local function topIconBtn(id, cx, cy, icon, colHover, activeOn, tipText, onClick)
-        local r = 14
-        local hov = (mouse.x >= cx - r and mouse.x <= cx + r and mouse.y >= cy - r and mouse.y <= cy + r)
-        local a = rhAnim("v2_act_" .. id, (hov or activeOn) and 1 or 0, 15)
-        dl:AddCircleFilled(P(cx, cy), r, rhLerpColor(0xFF1B1E23, rhAlpha(colHover, 0.24), a), 24)
-        dl:AddCircle(P(cx, cy), r, rhLerpColor(0xFF2C313A, rhAlpha(colHover, 0.80), a), 24, 1.0)
-        local sz = imgui.CalcTextSize(icon)
-        dl:AddText(P(cx - sz.x / 2, cy - sz.y / 2), activeOn and colHover or rhLerpColor(0xFF9AA2AC, 0xFFFFFFFF, a), icon)
-        imgui.SetCursorScreenPos(P(cx - r, cy - r))
-        if imgui.InvisibleButton("##v2_actbtn_" .. id, P(r * 2, r * 2)) then onClick() end
-        if hov and tipText then rhTip(u8(tipText)) end
-        return hov
-    end
-
-    local actY = winPos.y + 27
+    -- 5 Quick Action Icon Buttons (centered in sidebar below header)
+    local iconS, iconGap = SC(34), SC(8)
+    local rowW = iconS * 5 + iconGap * 4
+    imgui.SetCursorPos(SMI_UI.v2((SIDE - rowW) / 2, SC(142)))
+    imgui.BeginChild("##smi_side_icons", SMI_UI.v2(rowW + 2, iconS + 4), false, imgui.WindowFlags.NoScrollbar)
     local hudOn = (GT and GT.isHudEnabled and GT.isHudEnabled()) == true
-    topIconBtn("hud", winPos.x + winSize.x - 160, actY, hudOn and fa.ICON_EYE or fa.ICON_EYE_SLASH, accent, hudOn,
+    if SMI_UI.IconButton("##smi_ic_hud", hudOn and 'eye' or 'eye-off',
         hudOn and "HUD-оверлей целей: ВКЛ" or "HUD-оверлей целей: ВЫКЛ",
-        function() if GT and GT.toggleHud then GT.toggleHud() end end)
-
-    topIconBtn("cfg", winPos.x + winSize.x - 126, actY, fa.ICON_WRENCH, accent, currentTab == 10,
-        "Настройки оформления и скрипта",
-        function() AFH_V2.switchTab(10) end)
-
-    local profHov = topIconBtn("prof", winPos.x + winSize.x - 92, actY, fa.ICON_USER, accent, profilePopupOpen,
-        "Профиль игрока",
-        function() profilePopupOpen = not profilePopupOpen end)
-    avatarHoveredGlobal = profHov
-    local tgOk = tgConfig.enabled and tgConfig.botToken ~= "" and tgConfig.chatId ~= ""
-    local dotCol = (tgOk or lbEnabledCache) and 0xFF33DD77 or 0xFF6A727C
-    dl:AddCircleFilled(P(winPos.x + winSize.x - 92 + 10, actY + 10), 4, bgHeader, 12)
-    dl:AddCircleFilled(P(winPos.x + winSize.x - 92 + 10, actY + 10), 2.8, dotCol, 12)
-
-    topIconBtn("rld", winPos.x + winSize.x - 58, actY, fa.ICON_REPEAT, accent, false,
-        "Перезагрузить скрипт",
-        function() consumeWindowMessage(true, false); showCursor(false); scr:reload() end)
-
-    topIconBtn("cls", winPos.x + winSize.x - 24, actY, fa.ICON_TIMES, 0xFF4A4AE0, false,
-        "Закрыть меню (ESC)",
-        function() mainWin.v = false; imgui.ShowCursor = false end)
-
-    -- ROW 2: Contextual Sub-Navigation Pills (Left) + Live Telemetry Pill (Right)
-    do
-        local subList = AFH_V2.SUB_NAV[activeGrp] or {}
-        local sx = winPos.x + 16
-        local sy = winPos.y + 60
-        local shSub = 26
-        for idx, sub in ipairs(subList) do
-            local isAct = (sub.tab == currentTab)
-            local lbl = sub.icon .. "  " .. u8(sub.label)
-            local swBtn = math.floor(imgui.CalcTextSize(lbl).x + 22)
-            local hov = (mouse.x >= sx and mouse.x <= sx + swBtn and mouse.y >= sy and mouse.y <= sy + shSub)
-            local a = rhAnim("v2_sub_" .. activeGrp .. "_" .. idx, (hov or isAct) and 1 or 0, 15)
-            local pBg = isAct and rhAlpha(accent, 0.18) or rhAlpha(0xFFFFFFFF, 0.035 * a)
-            local pBrd = isAct and rhAlpha(accent, 0.65) or rhAlpha(borderCol, 0.45 * a)
-            if isAct or a > 0.02 then
-                dl:AddRectFilled(P(sx, sy), P(sx + swBtn, sy + shSub), pBg, 7)
-                dl:AddRect(P(sx, sy), P(sx + swBtn, sy + shSub), pBrd, 7, 15, 1.0)
-            end
-            local tsz = imgui.CalcTextSize(lbl)
-            dl:AddText(P(sx + (swBtn - tsz.x) / 2, sy + (shSub - tsz.y) / 2), isAct and accent or rhLerpColor(0xFF969EA8, 0xFFFFFFFF, a), lbl)
-            imgui.SetCursorScreenPos(P(sx, sy))
-            if imgui.InvisibleButton("##v2_subbtn_" .. activeGrp .. "_" .. idx, P(swBtn, shSub)) then
-                AFH_V2.switchTab(sub.tab, sub.workType, sub.isIncass)
-            end
-            sx = sx + swBtn + 6
-        end
-
-        -- Right: Live Telemetry Capsule (if doesn't collide with sub-nav)
-        local dashTot = (homeDashCache and homeDashCache.total) or 0
-        local dashAz = (homeDashCache and ((homeDashCache.paydayAZ or 0) + (homeDashCache.oilAZ or 0))) or 0
-        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
-        local tickTxt = "+" .. formatNumber(dashTot) .. "$" .. (dashAz > 0 and (" | " .. formatNumber(dashAz) .. " AZ") or "") .. "  •  PD " .. pdStr
-        local tSz = imgui.CalcTextSize(tickTxt)
-        local pillW, pillH = tSz.x + 26, 24
-        local pillX = winPos.x + winSize.x - 16 - pillW
-        local pillY = winPos.y + 61
-        if pillX > sx + 12 then
-            local tHov = (mouse.x >= pillX and mouse.x <= pillX + pillW and mouse.y >= pillY and mouse.y <= pillY + pillH)
-            local ta = rhAnim("v2_ticker", tHov and 1 or 0)
-            dl:AddRectFilled(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(bgMain, rhAlpha(accent, 0.14), ta), 12)
-            dl:AddRect(P(pillX, pillY), P(pillX + pillW, pillY + pillH), rhLerpColor(borderCol, rhAlpha(accent, 0.65), ta), 12, 15, 1.0)
-            if AFH_UI and AFH_UI.drawGlowDot then
-                AFH_UI.drawGlowDot(dl, pillX + 11, pillY + pillH / 2, 2.6, accent, 3.0)
-            end
-            dl:AddText(P(pillX + 19, pillY + (pillH - tSz.y) / 2), 0xFFDCE2EA, tickTxt)
-            imgui.SetCursorScreenPos(P(pillX, pillY))
-            if imgui.InvisibleButton("##v2_ticker_btn", P(pillW, pillH)) then
-                AFH_V2.switchTab(25)
-            end
-            if tHov then rhTip(u8("Живая сводка дня и таймер до PayDay ? нажмите для графиков")) end
-        end
+        hudOn and C.SUCCESS or nil) then
+        if GT and GT.toggleHud then GT.toggleHud() end
     end
+    imgui.SameLine(0, iconGap)
+    local pClick, pHov = SMI_UI.IconButton("##smi_ic_prof", 'user', "Профиль игрока",
+        profilePopupOpen and C.ACCENT or nil)
+    avatarHoveredGlobal = pHov
+    if pClick then
+        profilePopupOpen = not profilePopupOpen
+        if profilePopupOpen then notifHistoryPopupOpen = false end
+    end
+    imgui.SameLine(0, iconGap)
+    local notifCnt = announcementHistory and #announcementHistory or 0
+    local nClick, nHov = SMI_UI.IconButton("##smi_ic_bell", 'bell', "История уведомлений и скан",
+        notifHistoryPopupOpen and C.WARNC or nil, notifCnt > 0 and notifCnt or nil)
+    notifBellHoveredGlobal = nHov
+    if nClick then
+        notifHistoryPopupOpen = not notifHistoryPopupOpen
+        if notifHistoryPopupOpen then profilePopupOpen = false end
+    end
+    imgui.SameLine(0, iconGap)
+    local hasUpd = (GT and GT.hasUpdate and GT.hasUpdate()) == true
+    if SMI_UI.IconButton("##smi_ic_upd", hasUpd and 'download' or 'rocket',
+        hasUpd and ("Обновления: доступна v" .. tostring(GT.getUpdateVersion())) or "Центр обновлений",
+        hasUpd and C.GOLD or (currentTab == 33 and C.ACCENT or nil), hasUpd and 1 or nil) then
+        AFH_V2.switchTab(33)
+    end
+    imgui.SameLine(0, iconGap)
+    if SMI_UI.IconButton("##smi_ic_rld", 'rotate-clockwise', "Перезагрузить скрипт", nil) then
+        consumeWindowMessage(true, false)
+        showCursor(false)
+        scr:reload()
+    end
+    imgui.EndChild()
 
-    -- CONTENT AREA (Full width!)
-    drawRightPanelContent(winPos, 0, winSize, theme)
+    -- Live badges for sidebar tabs
+    local gTot, gDone = 0, 0
+    if GT and GT.getGoalsSummary then gTot, gDone = GT.getGoalsSummary() end
+    local achDone, achTot = dash.achCompleted or 0, dash.achTotal or 0
+    local updSt = (GT and GT.getUpdateState) and GT.getUpdateState() or nil
+    local badges = {
+        goals   = (gTot > 0) and (gDone .. "/" .. gTot) or nil,
+        ach     = (achTot > 0) and (achDone .. "/" .. achTot) or nil,
+        updates = hasUpd and "NEW" or ((updSt and updSt.checking) and "..." or nil),
+    }
 
-    -- BOTTOM TELEMETRY STATUS BAR (28px)
+    -- Spring-animated vertical side tabs
+    local activeGrp = AFH_V2.getActiveGroup()
+    local tabsH = math.max(SC(420), winH - SC(190) - SC(122))
+    imgui.SetCursorPos(SMI_UI.v2(SC(14), SC(190)))
+    imgui.BeginChild("##smi_side_tabs", SMI_UI.v2(SIDE - SC(28), tabsH), false, imgui.WindowFlags.NoScrollbar)
+    local picked = SMI_UI.SideTabs(AFH_V2.SIDE_NAV, activeGrp, SMI_UI.winIntroAt, badges)
+    if picked then
+        AFH_V2.switchTab(picked.tab)
+    end
+    imgui.EndChild()
+
+    -- Bottom Live Telemetry Card inside sidebar (super informative, matches SMI aesthetic!)
     do
-        local fy = winPos.y + winSize.y - 28
-        local fcy = fy + 14
+        local dl = imgui.GetWindowDrawList()
+        local pad = SC(14)
+        local cardW = SIDE - pad * 2
+        local cardH = SC(102)
+        local cx = winPos.x + pad
+        local cy = winPos.y + winH - cardH - pad
+        SMI_UI.gradRect(dl, cx, cy, cx + cardW, cy + cardH,
+            SMI_UI.a(C.ACCENT, 0.13), SMI_UI.a(C.ACCENT2, 0.04), SC(12))
+        dl:AddRect(SMI_UI.v2(cx, cy), SMI_UI.v2(cx + cardW, cy + cardH),
+            SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.25)), SC(12), 15, 1.0)
+
         local _, ppid = sampGetPlayerIdByCharHandle(PLAYER_PED)
         local nick = (sampGetPlayerNickname and ppid and sampGetPlayerNickname(ppid)) or "Player"
-        local srvName = (getRealServer and getRealServer()) or "Arizona RP"
-        local sessionSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
-        local timeStr = string.format("%02d:%02d:%02d", math.floor(sessionSec / 3600), math.floor((sessionSec % 3600) / 60), sessionSec % 60)
+        local srv = (getRealServer and getRealServer()) or "Arizona RP"
+        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
+        local totDay = dash.total or 0
+        local totAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
+        local sessSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+        local timeStr = string.format("%02d:%02d", math.floor(sessSec / 3600), math.floor((sessSec % 3600) / 60))
 
-        if AFH_UI and AFH_UI.drawGlowDot then
-            AFH_UI.drawGlowDot(dl, winPos.x + 18, fcy, 2.8, 0xFF33DD77, 2.5)
-        end
-        local leftTxt = u8(nick .. "  •  " .. srvName .. "  •  В игре " .. timeStr)
-        local lsz = imgui.CalcTextSize(leftTxt)
-        dl:AddText(P(winPos.x + 28, fcy - lsz.y / 2), 0xFF8C94A0, leftTxt)
+        dl:PushClipRect(SMI_UI.v2(cx + SC(10), cy + SC(6)), SMI_UI.v2(cx + cardW - SC(10), cy + cardH - SC(6)), true)
+        dl:AddCircleFilled(SMI_UI.v2(cx + SC(15), cy + SC(17)), 3.2, SMI_UI.u32(C.SUCCESS), 12)
+        dl:AddText(SMI_UI.v2(cx + SC(24), cy + SC(9)), SMI_UI.u32(C.TEXT), u8(nick))
 
-        -- Right: Update button or Version + Check Updates button
-        if GT and GT.hasUpdate and GT.hasUpdate() then
-            local ut = fa.ICON_DOWNLOAD .. u8("  Доступно обновление v") .. GT.getUpdateVersion()
-            local uw = imgui.CalcTextSize(ut).x + 22
-            local ux, uy, uh = winPos.x + winSize.x - 14 - uw, fy + 4, 20
-            local uHov = (mouse.x >= ux and mouse.x <= ux + uw and mouse.y >= uy and mouse.y <= uy + uh)
-            local ua = rhAnim("v2_upd_btn", uHov and 1 or 0)
-            dl:AddRectFilled(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.18 + 0.16 * ua), 10)
-            dl:AddRect(P(ux, uy), P(ux + uw, uy + uh), rhAlpha(accent, 0.65 + 0.30 * ua), 10, 15, 1.0)
-            local usz = imgui.CalcTextSize(ut)
-            dl:AddText(P(ux + (uw - usz.x) / 2, uy + (uh - usz.y) / 2), accent, ut)
-            imgui.SetCursorScreenPos(P(ux, uy))
-            if imgui.InvisibleButton("##v2_upd_open", P(uw, uh)) then GT.openUpdatePrompt() end
-        else
-            local chkTxt = fa.ICON_REFRESH .. u8(" Проверить")
-            local cw2 = imgui.CalcTextSize(chkTxt).x + 16
-            local cx2, cy2, ch2 = winPos.x + winSize.x - 14 - cw2, fy + 4, 20
-            local cHov = (mouse.x >= cx2 and mouse.x <= cx2 + cw2 and mouse.y >= cy2 and mouse.y <= cy2 + ch2)
-            local ca = rhAnim("v2_upd_chk", cHov and 1 or 0)
-            dl:AddRectFilled(P(cx2, cy2), P(cx2 + cw2, cy2 + ch2), rhLerpColor(0xFF1A1D22, rhAlpha(accent, 0.22), ca), 10)
-            dl:AddRect(P(cx2, cy2), P(cx2 + cw2, cy2 + ch2), rhLerpColor(0xFF2A2F37, rhAlpha(accent, 0.70), ca), 10, 15, 1.0)
-            local csz = imgui.CalcTextSize(chkTxt)
-            dl:AddText(P(cx2 + (cw2 - csz.x) / 2, cy2 + (ch2 - csz.y) / 2), rhLerpColor(0xFF8E96A0, accent, ca), chkTxt)
-            imgui.SetCursorScreenPos(P(cx2, cy2))
-            if imgui.InvisibleButton("##v2_upd_chkbtn", P(cw2, ch2)) and GT and GT.checkUpdates then
-                GT.checkUpdates(true)
-            end
-            if cHov then rhTip(u8("Проверить наличие обновлений на GitHub")) end
-
-            local verTxt = "ArzFinanceHub v" .. scr.version
-            local vsz = imgui.CalcTextSize(verTxt)
-            dl:AddText(P(cx2 - vsz.x - 12, fcy - vsz.y / 2), 0xFF6B737E, verTxt)
-        end
+        SMI_UI.withFont('small', function()
+            dl:AddText(SMI_UI.v2(cx + SC(12), cy + SC(29)), SMI_UI.u32(C.MUTE), u8(srv .. "  |  " .. timeStr))
+            local rowY = cy + SC(50)
+            dl:AddLine(SMI_UI.v2(cx + SC(12), rowY), SMI_UI.v2(cx + cardW - SC(12), rowY), SMI_UI.u32(C.LINE), 1.0)
+            local dy = rowY + SC(7)
+            dl:AddText(SMI_UI.v2(cx + SC(12), dy), SMI_UI.u32(C.DIM), u8("Сегодня:"))
+            local mt = "$" .. SMI_UI.compactMoney(totDay)
+            dl:AddText(SMI_UI.v2(cx + cardW - SC(12) - imgui.CalcTextSize(mt).x, dy), SMI_UI.u32(C.SUCCESS), mt)
+            local dy2 = dy + SC(18)
+            dl:AddText(SMI_UI.v2(cx + SC(12), dy2), SMI_UI.u32(C.DIM), "PayDay " .. pdStr)
+            local at = "+" .. formatNumber(totAZ) .. " AZ"
+            dl:AddText(SMI_UI.v2(cx + cardW - SC(12) - imgui.CalcTextSize(at).x, dy2), SMI_UI.u32(C.GOLD), at)
+        end)
+        dl:PopClipRect()
     end
 
-    -- Drag window cleanly by empty areas of the top header bar
-    local inDragBar = imgui.IsMouseHoveringRect(winPos, P(winPos.x + winSize.x, winPos.y + 54), false)
+    -- Content Area (right of sidebar, below header)
+    local theme = AFH_V2.getTheme()
+    drawRightPanelContent(winPos, SIDE, winSize, theme)
+
+    -- Window dragging strictly by top header bar empty area (never interferes with buttons!)
+    local hdrEnd = winPos.x + winSize.x - SC(62)
+    local inDragBar = imgui.IsMouseHoveringRect(SMI_UI.v2(winPos.x, winPos.y), SMI_UI.v2(hdrEnd, winPos.y + SC(SMI_UI.HEADER_H)), false)
     if (dragStartPos or (inDragBar and not imgui.IsAnyItemHovered())) and imgui.IsMouseDown(0) then
         if not dragStartPos then
             dragStartPos = { x = mouse.x - winPos.x, y = mouse.y - winPos.y }
@@ -32788,64 +34737,23 @@ function drawMainMenu()
         dragStartPos = nil
     end
 
-    if windowAnimAlpha < 1.0 then
-        local maskColor = applyAlpha(bgMain, 1.0 - windowAnimAlpha)
-        dl:AddRectFilled(winPos, P(winPos.x + winSize.x, winPos.y + winSize.y), maskColor, R)
-    end
-
     imgui.End()
+    if _pushedMainFont then imgui.PopFont() end
     imgui.PopStyleColor(2)
-    imgui.PopStyleVar(1)
+    imgui.PopStyleVar(2)
+    SMI_UI.alpha = 1.0
 end
 
--- Override drawRightPanelContent for full-width Command Deck workspace
+-- ============================================================================
+-- CONTENT AREA WITH CONTEXTUAL SUB-NAV PILL BAR & SMOOTH TRANSITIONS
+-- ============================================================================
 function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
-    local padX = 14
-    local topY = 98
-    local botPad = 34
-    imgui.SetCursorPos(imgui.ImVec2(padX, topY))
-    local childX = winPos.x + padX
-    local childY = winPos.y + topY
-    local childW = winSize.x - padX * 2
-    local childH = winSize.y - topY - botPad
-    local rpFlags = imgui.WindowFlags.NoScrollbar
-    if RI and RI.tableHover then rpFlags = rpFlags + (imgui.WindowFlags.NoScrollWithMouse or 0) end
-    if RI then RI.tableHover = false end
-    imgui.BeginChild("right_panel", imgui.ImVec2(childW, childH), false, rpFlags)
-
-    if useCustomTheme then
-        local style = imgui.GetStyle(); local colors = style.Colors; local clr = imgui.Col
-        colors[clr.Text] = CUSTOM_THEME.contentText; colors[clr.Button] = CUSTOM_THEME.imguiButton
-        colors[clr.ButtonHovered] = CUSTOM_THEME.imguiButtonHovered; colors[clr.ButtonActive] = CUSTOM_THEME.imguiButtonActive
-        colors[clr.Header] = CUSTOM_THEME.collapsingHeader; colors[clr.HeaderHovered] = CUSTOM_THEME.collapsingHeaderHovered
-        colors[clr.HeaderActive] = CUSTOM_THEME.collapsingHeaderActive; colors[clr.Separator] = CUSTOM_THEME.separatorColor
-        colors[clr.CheckMark] = CUSTOM_THEME.checkMark; colors[clr.SliderGrab] = CUSTOM_THEME.sliderGrab
-        colors[clr.SliderGrabActive] = CUSTOM_THEME.sliderGrabActive; colors[clr.FrameBg] = CUSTOM_THEME.frameBg
-        colors[clr.FrameBgHovered] = CUSTOM_THEME.frameBgHovered; colors[clr.FrameBgActive] = CUSTOM_THEME.frameBgActive
-        colors[clr.TitleBgActive] = CUSTOM_THEME.titleBgActive; colors[clr.TitleBgCollapsed] = CUSTOM_THEME.titleBgCollapsed
-        colors[clr.PopupBg] = CUSTOM_THEME.childBg
-    end
-    if rhVc() then
-        local colors = imgui.GetStyle().Colors; local clr = imgui.Col
-        colors[clr.FrameBg] = imgui.ImVec4(0.31, 0.49, 0.71, 1.0)
-        colors[clr.FrameBgHovered] = imgui.ImVec4(0.38, 0.57, 0.80, 1.0)
-        colors[clr.FrameBgActive] = imgui.ImVec4(0.66, 0.44, 0.65, 0.90)
-        colors[clr.CheckMark] = imgui.ImVec4(1.0, 0.56, 0.78, 1.0)
-        colors[clr.SliderGrab] = imgui.ImVec4(1.0, 0.56, 0.78, 1.0)
-        colors[clr.SliderGrabActive] = imgui.ImVec4(1.0, 0.70, 0.85, 1.0)
-        colors[clr.PopupBg] = imgui.ImVec4(0.20, 0.36, 0.56, 0.98)
-        colors[clr.Border] = imgui.ImVec4(0.61, 0.77, 0.93, 0.60)
-        colors[clr.Button] = imgui.ImVec4(0.40, 0.58, 0.82, 0.85)
-        colors[clr.ButtonHovered] = imgui.ImVec4(1.0, 0.56, 0.78, 0.40)
-        colors[clr.ButtonActive] = imgui.ImVec4(1.0, 0.56, 0.78, 0.60)
-        colors[clr.Header] = imgui.ImVec4(0.31, 0.49, 0.71, 0.50)
-        colors[clr.HeaderHovered] = imgui.ImVec4(1.0, 0.56, 0.78, 0.40)
-        colors[clr.HeaderActive] = imgui.ImVec4(1.0, 0.56, 0.78, 0.60)
-        RH_VC_STYLE = true
-    elseif RH_VC_STYLE then
-        RH_VC_STYLE = false
-        pcall(styleWin)
-    end
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local HH = SC(SMI_UI.HEADER_H)
+    local padX = SC(22)
+    local topY = HH + SC(12)
+    local botPad = SC(16)
 
     lastTabValue = lastTabValue or currentTab
     tabSwitchTime = tabSwitchTime or os.clock()
@@ -32854,669 +34762,1365 @@ function drawRightPanelContent(winPos, leftPanelWidth, winSize, theme)
         tabSwitchTime = os.clock()
         if GT and GT.onTabChanged then GT.onTabChanged(currentTab) end
     end
-    local tabFadeAlpha = settings.smoothWindowEnabled and math.min((os.clock() - tabSwitchTime) / 0.18, 1.0) or 1.0
-    if tabFadeAlpha < 1.0 then
-        local slideOff = math.floor((1 - tabFadeAlpha) * (1 - tabFadeAlpha) * 8)
-        if slideOff > 0 then imgui.Dummy(imgui.ImVec2(1, slideOff)) end
-    end
-    local rightPanelAlpha = math.min(tabFadeAlpha, windowAnimAlpha)
 
-    if currentTab == 1 then drawHomeTab()
-    elseif currentTab == 2 then drawFarmTab()
-    elseif currentTab == 3 then drawMineTab()
-    elseif currentTab == 4 then drawSawmillTab()
-    elseif currentTab == 5 then drawSideIncomeHubTab()
-    elseif currentTab == 6 then drawLeaderboardTab()
-    elseif currentTab == 7 then GT.renderGoalsPage()
-    elseif currentTab == 25 then GT.renderChartsPage()
-    elseif currentTab == 26 then GT.renderStatsPage()
-    elseif currentTab == 27 then GT.renderSourcesPage()
-    elseif currentTab == 28 then GT.renderSettingsPage()
-    elseif currentTab == 8 then drawAchievementsTab()
-    elseif currentTab == 9 then drawBinderTab()
-    elseif currentTab == 10 then drawSettingsTab()
-    elseif currentTab == 11 then drawAboutTab()
-    elseif currentTab == 12 then drawOilTab()
-    elseif currentTab == 13 then drawFuncHubTab()
-    elseif currentTab == 14 then drawAutoAdTab()
-    elseif currentTab == 15 then drawChatFilterTab()
-    elseif currentTab == 16 then drawPaydayTab()
-    elseif currentTab == 17 then drawRentTab()
-    elseif currentTab == 18 then drawShardTab()
-    elseif currentTab == 19 then drawInvestmentTab()
-    elseif currentTab == 20 then drawCryptoTab()
-    elseif currentTab == 24 then drawNftTab()
-    elseif currentTab == 29 then AFH_LAVKA.draw("shop_sell")
-    elseif currentTab == 30 then AFH_LAVKA.draw("buyer_sell")
-    elseif currentTab == 21 then drawTaxiTab()
-    elseif currentTab == 23 then drawIncassTab()
-    elseif currentTab == 22 then drawJobsHubTab()
-    elseif currentTab == 31 then AFH_JOB_BONUSES.draw()
-    elseif currentTab == 32 then drawRoadTab() end
+    local cdx = SMI_Ease.get(18, 0, tabSwitchTime, 0.26, 'outQuint')
+    local activeGrp = AFH_V2.getActiveGroup()
+    local subList = AFH_V2.SUB_NAV[activeGrp]
 
-    if rightPanelAlpha < 1.0 then
-        local maskColor = applyAlpha(AFH_V2.colHex(theme.childBg), 1.0 - rightPanelAlpha)
-        imgui.GetWindowDrawList():AddRectFilled(imgui.ImVec2(childX, childY), imgui.ImVec2(childX + childW, childY + childH), maskColor, 4)
+    -- Contextual SMI Helper pill sub-navigation bar
+    if subList and #subList > 0 then
+        imgui.SetCursorPos(SMI_UI.v2(leftPanelWidth + padX, topY))
+        local barW = winSize.x - leftPanelWidth - padX * 2
+        local barH = SC(34)
+        imgui.BeginChild("##smi_subnav_" .. activeGrp, SMI_UI.v2(barW, barH), false, imgui.WindowFlags.NoScrollbar)
+        local dl = imgui.GetWindowDrawList()
+        local wp = imgui.GetWindowPos()
+        local sx = wp.x
+        local sy = wp.y + SC(2)
+        local ph = SC(28)
+        for idx, sub in ipairs(subList) do
+            local isAct = (sub.tab == currentTab)
+            local ic = SMI_UI.icon(sub.icon)
+            local lbl = (ic ~= "" and (ic .. "  ") or "") .. u8(sub.label)
+            local tsz = imgui.CalcTextSize(lbl)
+            local swBtn = math.floor(tsz.x + SC(22))
+            if sx + swBtn > wp.x + barW then break end
+            imgui.SetCursorScreenPos(SMI_UI.v2(sx, sy))
+            imgui.InvisibleButton("##smisub_" .. activeGrp .. "_" .. idx, SMI_UI.v2(swBtn, ph))
+            local hov = imgui.IsItemHovered()
+            local cl = imgui.IsItemClicked()
+            local a = SMI_UI.hover("smisub_" .. activeGrp .. "_" .. idx, hov)
+            if isAct then
+                SMI_UI.glowRect(dl, sx, sy, sx + swBtn, sy + ph, C.ACCENT, SC(9), SC(5), 0.28)
+                SMI_UI.gradRect(dl, sx, sy, sx + swBtn, sy + ph, C.ACCENT, C.ACCENT2, SC(9))
+                dl:AddLine(SMI_UI.v2(sx + SC(8), sy + 1), SMI_UI.v2(sx + swBtn - SC(8), sy + 1), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.22)), 1.0)
+            elseif a > 0.01 then
+                dl:AddRectFilled(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + swBtn, sy + ph), SMI_UI.u32(SMI_UI.a(C.HOVER, C.HOVER.w * a)), SC(9))
+                dl:AddRect(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + swBtn, sy + ph), SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.35 * a)), SC(9), 15, 1.0)
+            else
+                dl:AddRectFilled(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + swBtn, sy + ph), SMI_UI.u32(C.SURFACE), SC(9))
+                dl:AddRect(SMI_UI.v2(sx, sy), SMI_UI.v2(sx + swBtn, sy + ph), SMI_UI.u32(C.EDGE), SC(9), 15, 1.0)
+            end
+            dl:AddText(SMI_UI.v2(sx + (swBtn - tsz.x) / 2, sy + (ph - tsz.y) / 2),
+                SMI_UI.u32(isAct and C.ON_ACC or SMI_UI.lerpC(C.DIM, C.TEXT, a)), lbl)
+            if cl then AFH_V2.switchTab(sub.tab, sub.workType, sub.isIncass) end
+            sx = sx + swBtn + SC(6)
+        end
+        imgui.EndChild()
+        topY = topY + barH + SC(8)
     end
+
+    local childW = winSize.x - leftPanelWidth - padX * 2 - cdx
+    local childH = winSize.y - topY - botPad
+    imgui.SetCursorPos(SMI_UI.v2(leftPanelWidth + padX + cdx, topY))
+    local rpFlags = 0
+    if RI and RI.tableHover then rpFlags = rpFlags + (imgui.WindowFlags.NoScrollWithMouse or 0) end
+    if RI then RI.tableHover = false end
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, SMI_UI.v2(0, 0))
+    imgui.BeginChild("right_panel", SMI_UI.v2(math.max(100, childW), math.max(100, childH)), false, rpFlags)
+
+    local savedCards = SMI_UI._cardOpen or 0
+    local ok, err = pcall(function()
+        if currentTab == 1 then drawHomeTab()
+        elseif currentTab == 2 then drawFarmTab()
+        elseif currentTab == 3 then drawMineTab()
+        elseif currentTab == 4 then drawSawmillTab()
+        elseif currentTab == 5 then drawSideIncomeHubTab()
+        elseif currentTab == 6 then drawLeaderboardTab()
+        elseif currentTab == 7 then GT.renderGoalsPage()
+        elseif currentTab == 25 then GT.renderChartsPage()
+        elseif currentTab == 26 then GT.renderStatsPage()
+        elseif currentTab == 27 then GT.renderSourcesPage()
+        elseif currentTab == 28 then GT.renderSettingsPage()
+        elseif currentTab == 8 then drawAchievementsTab()
+        elseif currentTab == 9 then drawBinderTab()
+        elseif currentTab == 10 then drawSettingsTab()
+        elseif currentTab == 11 then drawAboutTab()
+        elseif currentTab == 12 then drawOilTab()
+        elseif currentTab == 13 then drawFuncHubTab()
+        elseif currentTab == 14 then drawAutoAdTab()
+        elseif currentTab == 15 then drawChatFilterTab()
+        elseif currentTab == 16 then drawPaydayTab()
+        elseif currentTab == 17 then drawRentTab()
+        elseif currentTab == 18 then drawShardTab()
+        elseif currentTab == 19 then drawInvestmentTab()
+        elseif currentTab == 20 then drawCryptoTab()
+        elseif currentTab == 24 then drawNftTab()
+        elseif currentTab == 29 then AFH_LAVKA.draw("shop_sell")
+        elseif currentTab == 30 then AFH_LAVKA.draw("buyer_sell")
+        elseif currentTab == 21 then drawTaxiTab()
+        elseif currentTab == 23 then drawIncassTab()
+        elseif currentTab == 22 then drawJobsHubTab()
+        elseif currentTab == 31 then AFH_JOB_BONUSES.draw()
+        elseif currentTab == 32 then drawRoadTab()
+        elseif currentTab == 33 then SMI_UI.renderUpdatesTab() end
+    end)
+    if not ok then
+        while (SMI_UI._cardOpen or 0) > savedCards do
+            SMI_UI._cardOpen = SMI_UI._cardOpen - 1
+            imgui.EndChild()
+            imgui.PopStyleColor(2)
+            imgui.PopStyleVar(2)
+        end
+        if SMI_UI._lastTabErr ~= tostring(err) then
+            SMI_UI._lastTabErr = tostring(err)
+            print('[ArzFinanceHub][UI ERROR] tab=' .. tostring(currentTab) .. ': ' .. tostring(err))
+        end
+        imgui.TextColored(C.DANGER, u8("Ошибка отрисовки вкладки: " .. tostring(err)))
+    end
+
     imgui.EndChild()
+    imgui.PopStyleVar(1)
 end
 
--- Override drawHomeTab with completely original Asymmetric Bento Dashboard
+-- ============================================================================
+-- HOME TAB :: BENTO DASHBOARD (5 KPI + 2 Cards + Quick Tiles)
+-- ============================================================================
 function drawHomeTab()
-    local dl = imgui.GetWindowDrawList()
-    local cw = imgui.GetWindowWidth() - 12
-    local mp = imgui.GetMousePos()
-    local P = imgui.ImVec2
-    local bgCol, borderCol, iconCol = homeCardColors()
-    local theme = AFH_V2.getTheme()
-    local accent = AFH_V2.colHex(theme.accent)
-    local glass = AFH_UI and AFH_UI.isGlass()
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local availW = imgui.GetContentRegionAvail().x
+    local gap = SC(12)
 
     if not homeDashCache or os.clock() - homeDashCacheTime > 15 then refreshHomeDashboard() end
     local dash = homeDashCache or {}
-    if not settings.hiddenHomeTiles then settings.hiddenHomeTiles = {} end
-
-    local accentOf = {
-        payday = 0xFF33DD77, farm = 0xFF1AE591, mine = 0xFF28AAFF, sawmill = 0xFF99D334,
-        oil = 0xFFFA8BA7, taxi = 0xFF15CCFA, incass = 0xFFF8BD38, road = 0xFF4A6BFF, other = 0xFFB672F4
-    }
-    local labelOf = {
-        payday = "Пейдей", farm = "Ферма", mine = "Шахта", sawmill = "Лесопилка",
-        oil = "Нефть", taxi = "Такси", incass = "Инкассатор", road = "Дороги", other = "Сторонний"
-    }
-    local valueOf = {
-        payday = dash.payday or 0, farm = dash.farm or 0, mine = dash.mine or 0, sawmill = dash.sawmill or 0,
-        oil = dash.oil or 0, taxi = dash.taxi or 0, incass = dash.incass or 0, road = dash.road or 0, other = dash.other or 0
-    }
-    local barOrder = {"payday", "other", "farm", "mine", "sawmill", "oil", "taxi", "incass", "road"}
     local total = dash.total or 0
     local totalAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
+    local sessSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+    local hourly = (sessSec >= 60) and math.floor(total / math.max(sessSec / 3600, 1 / 60)) or total
+    local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
+    local timeStr = string.format("%02d:%02d", math.floor(sessSec / 3600), math.floor((sessSec % 3600) / 60))
+    local dayGoal = math.max(1, tonumber(settings.totalIncomeGoal) or 1000000)
+    local dayPct = math.min(100, (total / dayGoal) * 100)
 
-    -- ROW 1: ASYMMETRIC BENTO HERO (60% Balance & Shares | 40% Active Goals)
-    local r1Pos = imgui.GetCursorScreenPos()
-    local r1H = 170
-    local gap = 12
-    local leftW = math.floor((cw - gap) * 0.59)
-    local rightW = cw - gap - leftW
+    local function animI(id, v) return math.floor(SMI_UI.num(id, v or 0, 0.75) + 0.5) end
 
-    -- Left Hero Balance Card
-    do
-        local hx, hy = r1Pos.x, r1Pos.y
-        rhCardBox(dl, hx, hy, leftW, r1H, bgCol, rhLerpColor(borderCol, accent, 0.30), 14)
-        if glass then
-            dl:AddRectFilled(P(hx + 16, hy), P(hx + leftW - 16, hy + 2), rhAlpha(accent, 0.85), 1)
-            dl:AddRectFilled(P(hx + 2, hy + 2), P(hx + leftW - 2, hy + 52), rhAlpha(accent, 0.04), 12, 3)
-        end
-        dl:AddText(P(hx + 20, hy + 14), 0xFF8B93A0, u8("ФИНАНСОВЫЙ ИТОГ ДНЯ"))
+    -- Row 1: 5 SMI Helper StatTiles
+    local tw = (availW - gap * 4) / 5
+    local tiles = {
+        { "За сегодня",  "$" .. SMI_UI.compactMoney(animI("h_tot", total)),    C.SUCCESS, "cash",      string.format("%.0f%% цели дня", dayPct) },
+        { "В час",       "$" .. SMI_UI.compactMoney(animI("h_hr", hourly)),    C.INFO,    "bolt",      "по темпу сессии" },
+        { "AZ-Coins",    "+" .. formatNumber(animI("h_az", totalAZ)),       C.GOLD,    "coins",     "за текущий день" },
+        { "До PayDay",   pdStr,                                             C.VIOLET,  "clock",     "следующая выплата" },
+        { "В игре",      timeStr,                                           C.TEXT,    "activity",  string.format("достиж. %d/%d", dash.achCompleted or 0, dash.achTotal or 0) },
+    }
+    for i = 1, 5 do
+        SMI_UI.StatTile(tiles[i][1], tiles[i][2], tiles[i][3], tw, 92, tiles[i][4], tiles[i][5])
+        if i < 5 then imgui.SameLine(0, gap) end
+    end
 
-        -- Top-right badges: AZ-Coins + PayDay timer
-        local rxBadge = hx + leftW - 18
-        local pdStr = (GT and GT.getPdTimerStr) and GT.getPdTimerStr() or "--:--"
-        local pdTxt = "PD " .. pdStr
-        local pdW = imgui.CalcTextSize(pdTxt).x + 18
-        rxBadge = rxBadge - pdW
-        dl:AddRectFilled(P(rxBadge, hy + 11), P(rxBadge + pdW, hy + 31), rhAlpha(0xFF38BDF8, 0.14), 10)
-        dl:AddRect(P(rxBadge, hy + 11), P(rxBadge + pdW, hy + 31), rhAlpha(0xFF38BDF8, 0.45), 10, 15, 1.0)
-        dl:AddText(P(rxBadge + 9, hy + 14), 0xFF38BDF8, pdTxt)
+    imgui.Dummy(SMI_UI.v2(0, gap))
 
-        if totalAZ > 0 then
-            local azTxt = formatNumber(totalAZ) .. " AZ"
-            local _hasAzIc = false
-            local azW = imgui.CalcTextSize(azTxt).x + 34
-            rxBadge = rxBadge - azW - 8
-            dl:AddRectFilled(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.16), 10)
-            dl:AddRect(P(rxBadge, hy + 11), P(rxBadge + azW, hy + 31), rhAlpha(0xFFF5B82E, 0.55), 10, 15, 1.0)
-            if RHICON and RHICON.draw then
-                local _okA, _dA = pcall(RHICON.draw, dl, 4605, rxBadge + 6, hy + 13.5, 15)
-                _hasAzIc = _okA and _dA == true
-            end
-            dl:AddText(P(rxBadge + (_hasAzIc and 24 or 17), hy + 14), 0xFFF5B82E, azTxt)
-        end
+    -- Row 2: 2 Balanced Cards (Structure of Income | Goals & Progress Rings)
+    local colW = (availW - gap) / 2
+    local cardH = SC(304)
 
-        -- Big Animated Income Counter
-        local animTotal = (AFH_UI and AFH_UI.animNumber) and math.floor(AFH_UI.animNumber("v2_home_tot", total, 8.5) + 0.5) or total
-        local bigStr = "+" .. formatNumber(animTotal) .. "$"
-        if rhBigFont then
-            imgui.PushFont(rhBigFont)
-            imgui.SetCursorScreenPos(P(hx + 20, hy + 38))
-            imgui.TextColored(imgui.ImVec4(0.96, 0.98, 1.0, 1.0), bigStr)
-            imgui.PopFont()
-        else
-            dl:AddText(P(hx + 20, hy + 44), 0xFFFFFFFF, bigStr)
-        end
-
-        local sessionSec = math.max(60, (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time())))
-        local rateHr = math.floor(total / (sessionSec / 3600))
-        dl:AddText(P(hx + 20, hy + 84), accent, u8("Средний темп: ~" .. formatNumber(rateHr) .. "$ / час"))
-
-        -- Segmented Structure Bar
-        local bx0, bx1, by = hx + 20, hx + leftW - 20, hy + 114
-        dl:AddRectFilled(P(bx0, by), P(bx1, by + 9), rhTrack(0xFF1F2228), 4.5)
-        local rankedShares = {}
-        if total > 0 then
-            for _, k in ipairs(barOrder) do
-                if (valueOf[k] or 0) > 0 then
-                    table.insert(rankedShares, { key = k, val = valueOf[k], col = accentOf[k], name = labelOf[k] })
-                end
-            end
-            table.sort(rankedShares, function(a, b) return a.val > b.val end)
-            local sgGap = 2
-            local usable = (bx1 - bx0) - sgGap * math.max(0, #rankedShares - 1)
-            local cx = bx0
-            for _, item in ipairs(rankedShares) do
-                local w = math.max(4, usable * (item.val / total))
-                dl:AddRectFilled(P(cx, by), P(math.min(bx1, cx + w), by + 9), item.col, 4)
-                cx = cx + w + sgGap
-            end
-        end
-
-        -- Top-3 Share Legend below bar
-        local lx = bx0
-        local ly = hy + 136
-        if #rankedShares == 0 then
-            dl:AddText(P(lx, ly), 0xFF6B737E, u8("Заработки за сегодня автоматически отобразятся здесь"))
-        else
-            for i = 1, math.min(3, #rankedShares) do
-                local item = rankedShares[i]
-                local pct = math.floor((item.val / total) * 100 + 0.5)
-                local txt = u8(item.name .. " " .. pct .. "%")
-                dl:AddCircleFilled(P(lx + 4, ly + 7), 3.5, item.col, 12)
-                dl:AddText(P(lx + 13, ly), 0xFFB8C0CC, txt)
-                lx = lx + 13 + imgui.CalcTextSize(txt).x + 18
+    -- Left Card: Income Structure
+    local bx, by = imgui.GetCursorPosX(), imgui.GetCursorPosY()
+    SMI_UI.CardBegin("##smi_home_struct", SMI_UI.v2(colW, cardH), "Структура заработка", "chart-bar", true)
+    local sources = {
+        { id = "payday",  name = "Пейдеи",      val = dash.payday or 0,  col = C.SUCCESS, icon = "cash",          tab = 16 },
+        { id = "farm",    name = "Ферма",       val = dash.farm or 0,    col = C.ACCENT,  icon = "leaf",          tab = 2, workType = WORK_TYPES.FARM },
+        { id = "mine",    name = "Шахта",       val = dash.mine or 0,    col = C.INFO,    icon = "hammer",        tab = 3, workType = WORK_TYPES.MINE },
+        { id = "sawmill", name = "Лесопилка",   val = dash.sawmill or 0, col = imgui.ImVec4(0.60, 0.85, 0.25, 1.0), icon = "trees", tab = 4, workType = WORK_TYPES.SAWMILL },
+        { id = "oil",     name = "Нефтевышки",  val = dash.oil or 0,     col = C.PINK,    icon = "gas-station",   tab = 12 },
+        { id = "taxi",    name = "Такси",       val = dash.taxi or 0,    col = C.INFO,    icon = "car",           tab = 21 },
+        { id = "incass",  name = "Инкассатор",  val = dash.incass or 0,  col = C.GOLD,    icon = "shield",        tab = 23, isIncass = true },
+        { id = "road",    name = "Ремонт дорог",val = dash.road or 0,    col = C.VIOLET,  icon = "road",          tab = 32 },
+        { id = "other",   name = "Сторонний",   val = dash.other or 0,   col = C.WARNC,   icon = "shopping-cart", tab = 5 },
+    }
+    table.sort(sources, function(a, b) return a.val > b.val end)
+    local maxSrc = math.max(1, total)
+    local shownSrc = 0
+    for _, s in ipairs(sources) do
+        if s.val > 0 or SMI_UI.showEmptySources then
+            shownSrc = shownSrc + 1
+            local pct = (s.val / maxSrc) * 100
+            local vtxt = "$" .. SMI_UI.compactMoney(s.val) .. string.format(" (%.0f%%)", pct)
+            if SMI_UI.Bar(s.name, pct, vtxt, s.col, s.icon, "##hsrc_" .. s.id) then
+                AFH_V2.switchTab(s.tab, s.workType, s.isIncass)
             end
         end
     end
+    if shownSrc == 0 then
+        SMI_UI.withFont('small', function()
+            imgui.TextColored(C.MUTE, u8("За сегодня доходов пока нет. Начните работать или включите отображение всех."))
+        end)
+        imgui.Dummy(SMI_UI.v2(0, SC(10)))
+    end
+    imgui.Dummy(SMI_UI.v2(0, SC(4)))
+    if SMI_UI.Button(SMI_UI.showEmptySources and "Скрыть пустые##h_tog_emp" or "Показать все источники##h_tog_emp", 0, 30, nil, nil, "filter") then
+        SMI_UI.showEmptySources = not SMI_UI.showEmptySources
+    end
+    SMI_UI.CardEnd()
 
-    -- Right Active Goals Bento Card
-    do
-        local gx, gy = r1Pos.x + leftW + gap, r1Pos.y
-        local hov = (mp.x >= gx and mp.x <= gx + rightW and mp.y >= gy and mp.y <= gy + r1H)
-        local ga = rhAnim("v2_home_goals", hov and 1 or 0)
-        rhCardBox(dl, gx, gy, rightW, r1H, rhLerpColor(bgCol, 0xFFFFFFFF, 0.02 * ga), rhLerpColor(borderCol, accent, 0.45 * ga), 14)
-        dl:AddText(P(gx + 18, gy + 14), 0xFF8B93A0, u8("АКТИВНЫЕ ЦЕЛИ"))
-        local allStr = u8("Открыть  ") .. fa.ICON_ANGLE_RIGHT
-        local asz = imgui.CalcTextSize(allStr)
-        dl:AddText(P(gx + rightW - 18 - asz.x, gy + 14), rhLerpColor(0xFF7B838E, accent, ga), allStr)
+    -- Right Card: Active Goals & Rings
+    imgui.SetCursorPos(SMI_UI.v2(bx + colW + gap, by))
+    SMI_UI.CardBegin("##smi_home_goals", SMI_UI.v2(colW, cardH), "Цели и прогресс", "target", true)
+    local gTot, gDone = 0, 0
+    if GT and GT.getGoalsSummary then gTot, gDone = GT.getGoalsSummary() end
+    local goalsDonePct = (gTot > 0) and (gDone / gTot * 100) or 0
+    local achDone, achTot = dash.achCompleted or 0, dash.achTotal or 0
+    local achPct = (achTot > 0) and (achDone / achTot * 100) or 0
 
-        local goalRows = (GT and GT.getHomeGoals) and GT.getHomeGoals(4) or {}
-        if #goalRows == 0 then
-            dl:AddText(P(gx + 18, gy + 66), 0xFF8C94A0, u8("Цели ещё не созданы"))
-            dl:AddText(P(gx + 18, gy + 86), accent, u8("Нажмите, чтобы добавить первую цель"))
-        else
-            for i, r in ipairs(goalRows) do
-                local ry = gy + 44 + (i - 1) * 30
-                local p = r.goal > 0 and math.min(r.cur / r.goal, 1) or 0
-                local animP = (AFH_UI and AFH_UI.animNumber) and AFH_UI.animNumber("v2_hg_" .. i, p * 100, 9.0) / 100 or p
-                local done = r.cur >= r.goal
-                local barCol = done and 0xFF33DD77 or r.col
-                dl:PushClipRect(P(gx + 18, ry - 2), P(gx + rightW - 68, ry + 16), true)
-                dl:AddText(P(gx + 18, ry), 0xFFE2E6EC, r.name)
-                dl:PopClipRect()
-                local vStr = done and u8("100%") or (math.floor(p * 100) .. "%")
-                local vsz = imgui.CalcTextSize(vStr)
-                dl:AddText(P(gx + rightW - 18 - vsz.x, ry), done and 0xFF33DD77 or 0xFF9EA6B2, vStr)
-                AFH_UI.drawGradientBar(dl, gx + 18, ry + 17, rightW - 36, 5, animP, barCol, rhLerpColor(barCol, 0xFFFFFFFF, 0.25), not done and animP > 0.02)
+    local ringW = (imgui.GetContentRegionAvail().x - SC(8)) / 3
+    SMI_UI.Ring("hr_day", dayPct, 30, 5, "Цель дня", "$" .. SMI_UI.compactMoney(dayGoal), ringW, C.ACCENT)
+    imgui.SameLine(0, SC(4))
+    SMI_UI.Ring("hr_gls", goalsDonePct, 30, 5, "Цели", gDone .. " / " .. gTot, ringW, C.SUCCESS)
+    imgui.SameLine(0, SC(4))
+    SMI_UI.Ring("hr_ach", achPct, 30, 5, "Достиж.", achDone .. " / " .. achTot, ringW, C.GOLD)
+
+    imgui.Dummy(SMI_UI.v2(0, SC(6)))
+    local homeGoals = (GT and GT.getHomeGoals) and GT.getHomeGoals(2) or {}
+    if #homeGoals > 0 then
+        for i, g in ipairs(homeGoals) do
+            local gp = (g.goal > 0) and math.min(100, (g.cur / g.goal) * 100) or 0
+            local gc = SMI_UI.u32ToVec4(g.col or SMI_UI.u32(C.ACCENT))
+            -- g.name is already UTF-8 from GT.getHomeGoals
+            local dl = imgui.GetWindowDrawList()
+            local p = imgui.GetCursorScreenPos()
+            local w = imgui.GetContentRegionAvail().x
+            local lh = imgui.GetTextLineHeight()
+            dl:AddText(p, SMI_UI.u32(C.DIM), g.name)
+            local vt = string.format("%d%%", math.floor(gp + 0.5))
+            dl:AddText(SMI_UI.v2(p.x + w - imgui.CalcTextSize(vt).x, p.y), SMI_UI.u32(C.TEXT), vt)
+            local bby = p.y + lh + SC(5)
+            dl:AddRectFilled(SMI_UI.v2(p.x, bby), SMI_UI.v2(p.x + w, bby + SC(5)), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.07)), SC(2.5))
+            if gp > 0.5 then
+                SMI_UI.gradRect(dl, p.x, bby, p.x + math.max(SC(5), w * gp / 100), bby + SC(5), SMI_UI.a(gc, 0.7), gc, SC(2.5))
             end
+            imgui.Dummy(SMI_UI.v2(w, lh + SC(16)))
         end
-        imgui.SetCursorScreenPos(P(gx, gy))
-        if imgui.InvisibleButton("##v2_home_goals_btn", P(rightW, r1H)) then
-            AFH_V2.switchTab(7)
+    else
+        SMI_UI.KV("Дневной лимит", "$" .. formatNumber(dayGoal), C.ACCENT)
+        SMI_UI.KV("Осталось до цели", "$" .. SMI_UI.compactMoney(math.max(0, dayGoal - total)), C.DIM)
+    end
+    if SMI_UI.Button("Открыть цели##h_open_goals", 0, 32, 'accent', nil, "target") then
+        AFH_V2.switchTab(7)
+    end
+    SMI_UI.CardEnd()
+
+    -- Row 3: Quick Access Module Tiles (4 columns)
+    imgui.Dummy(SMI_UI.v2(0, gap))
+    SMI_UI.SectionTitle("Быстрый доступ", true, "bolt")
+    local qGap = SC(10)
+    local qw = (availW - qGap * 3) / 4
+    local qTiles = {
+        { id = "qh_jobs",  t = "Работы",      l1 = "Ферма, шахта, нефть",    l2 = "и ещё 5 модулей",     ic = "briefcase",      col = C.ACCENT,  tab = 22 },
+        { id = "qh_side",  t = "Доход",       l1 = "Пейдеи, лавка, крипта",  l2 = "NFT, кейсы, аренда",  ic = "coins",          col = C.GOLD,    tab = 5  },
+        { id = "qh_stats", t = "Статистика",  l1 = "Детальные отчёты",       l2 = "графики и лидерборд", ic = "chart-line",     col = C.INFO,    tab = 26 },
+        { id = "qh_tools", t = "Инструменты", l1 = "Биндер и автопиар",      l2 = "фильтр чата",         ic = "apps",           col = C.VIOLET,  tab = 13 },
+    }
+    for i, qt in ipairs(qTiles) do
+        if SMI_UI.Tile(qt.id, qt.t, qt.l1, qt.l2, qt.ic, qw, 96, qt.col) then
+            AFH_V2.switchTab(qt.tab)
+        end
+        if i < 4 then imgui.SameLine(0, qGap) end
+    end
+
+    -- Row 4: Compact recent events strip (if any)
+    local recEvs = (GT and GT.getRecentEvents) and GT.getRecentEvents(4) or {}
+    if #recEvs > 0 then
+        imgui.Dummy(SMI_UI.v2(0, SC(10)))
+        SMI_UI.SectionTitle("Последние события", true, "history")
+        local ew = (availW - qGap * (#recEvs - 1)) / #recEvs
+        for i, ev in ipairs(recEvs) do
+            local amtStr = (ev.isAZ and ("+" .. formatNumber(ev.amount) .. " AZ") or ("+$" .. SMI_UI.compactMoney(ev.amount)))
+            local eCol = ev.isAZ and C.GOLD or C.SUCCESS
+            SMI_UI.StatTile(ev.source .. (ev.time ~= "" and ("  " .. ev.time) or ""), amtStr, eCol, ew, 72, ev.isAZ and "coins" or "cash")
+            if i < #recEvs then imgui.SameLine(0, qGap) end
         end
     end
 
-    imgui.SetCursorScreenPos(P(r1Pos.x, r1Pos.y + r1H + gap))
-
-    -- ROW 2: 2x4 VERTICAL FINTECH SOURCE CARDS
-    if settings.homeShowTiles ~= false then
-        local sources = {
-            {key = "payday",  label = u8("Пейдей"),     value = dash.payday or 0,  az = dash.paydayAZ, icon = fa.ICON_MONEY,         tab = 16},
-            {key = "farm",    label = u8("Ферма"),      value = dash.farm or 0,    icon = fa.ICON_LEAF,          tab = 2,  workType = WORK_TYPES.FARM},
-            {key = "mine",    label = u8("Шахта"),      value = dash.mine or 0,    icon = fa.ICON_GAVEL,         tab = 3,  workType = WORK_TYPES.MINE},
-            {key = "sawmill", label = u8("Лесопилка"),  value = dash.sawmill or 0, icon = fa.ICON_TREE,          tab = 4,  workType = WORK_TYPES.SAWMILL},
-            {key = "oil",     label = u8("Нефтевышка"), value = dash.oil or 0,     az = dash.oilAZ, icon = fa.ICON_FIRE,          tab = 12},
-            {key = "taxi",    label = u8("Такси"),      value = dash.taxi or 0,    icon = fa.ICON_TAXI,          tab = 21},
-            {key = "incass",  label = u8("Инкассатор"), value = dash.incass or 0,  icon = fa.ICON_MONEY,         tab = 23, isIncass = true},
-            {key = "road",    label = u8("Дороги"),     value = dash.road or 0,    icon = fa.ICON_WRENCH,        tab = 32},
-            {key = "other",   label = u8("Сторонний"),  value = dash.other or 0,   icon = fa.ICON_SHOPPING_CART, tab = 5},
-        }
-        local vis = {}
-        for _, t in ipairs(sources) do
-            if not settings.hiddenHomeTiles[t.key] then table.insert(vis, t) end
-        end
-        local cols, tGap, tileH = 3, 10, 68
-        local tileW = (cw - tGap * (cols - 1)) / cols
-        local rows = math.ceil(#vis / cols)
-        local gp = imgui.GetCursorScreenPos()
-        for i, tile in ipairs(vis) do
-            local col = (i - 1) % cols
-            local row = math.floor((i - 1) / cols)
-            local tx = gp.x + col * (tileW + tGap)
-            local ty = gp.y + row * (tileH + tGap)
-            local hov = (mp.x >= tx and mp.x <= tx + tileW and mp.y >= ty and mp.y <= ty + tileH)
-            local ha = rhAnim("v2_tile_" .. tile.key, hov and 1 or 0, 15)
-            local tAcc = useCustomTheme and iconCol or accentOf[tile.key]
-            local bgT = rhLerpColor(bgCol, 0xFFFFFFFF, 0.035 * ha)
-            rhCardBox(dl, tx, ty - ha * 1.5, tileW, tileH, bgT, rhLerpColor(borderCol, tAcc, 0.60 * ha), 12)
-            -- Square rounded icon chip top-left
-            local iy = ty - ha * 1.5 + 10
-            dl:AddRectFilled(P(tx + 12, iy), P(tx + 38, iy + 26), rhAlpha(tAcc, 0.16 + 0.10 * ha), 7)
-            dl:AddRect(P(tx + 12, iy), P(tx + 38, iy + 26), rhAlpha(tAcc, 0.45 + 0.40 * ha), 7, 15, 1.0)
-            local isz = imgui.CalcTextSize(tile.icon)
-            dl:AddText(P(tx + 25 - isz.x / 2, iy + 13 - isz.y / 2), tAcc, tile.icon)
-            -- Label next to icon
-            dl:PushClipRect(P(tx + 44, iy), P(tx + tileW - 44, iy + 26), true)
-            dl:AddText(P(tx + 46, iy + 6), 0xFF9EA6B2, tile.label)
-            dl:PopClipRect()
-            -- Share % top-right
-            local share = total > 0 and (tile.value / total) or 0
-            local sTxt = math.floor(share * 100 + 0.5) .. "%"
-            local ssz = imgui.CalcTextSize(sTxt)
-            dl:AddText(P(tx + tileW - 12 - ssz.x, iy + 6), rhLerpColor(0xFF68707A, tAcc, 0.45 + 0.55 * ha), sTxt)
-            -- Value bottom-left
-            local vTxt = formatNumber(tile.value) .. "$" .. ((tile.az and tile.az > 0) and (" | " .. formatNumber(tile.az) .. " AZ") or "")
-            dl:PushClipRect(P(tx + 12, iy + 30), P(tx + tileW - 12, ty + tileH - 6), true)
-            dl:AddText(P(tx + 12, iy + 34), 0xFFFFFFFF, vTxt)
-            dl:PopClipRect()
-            -- Bottom accent edge progress strip
-            local barW = tileW - 24
-            local by = ty - ha * 1.5 + tileH - 5
-            dl:AddRectFilled(P(tx + 12, by), P(tx + 12 + barW, by + 2.5), rhTrack(0xFF20242A), 1)
-            if share > 0 then
-                dl:AddRectFilled(P(tx + 12, by), P(tx + 12 + math.max(5, barW * share), by + 2.5), tAcc, 1)
-            end
-            imgui.SetCursorScreenPos(P(tx, ty))
-            if imgui.InvisibleButton("##v2_tbtn_" .. tile.key, P(tileW, tileH)) then
-                AFH_V2.switchTab(tile.tab, tile.workType, tile.isIncass)
-            end
-            if hov and imgui.IsMouseClicked(1) then imgui.OpenPopup("##v2_tctx_" .. tile.key) end
-            if imgui.BeginPopup("##v2_tctx_" .. tile.key) then
-                if imgui.Button(fa.ICON_TIMES .. u8("  Скрыть с обзора"), P(170, 26)) then
-                    settings.hiddenHomeTiles[tile.key] = true; saveConfig(); imgui.CloseCurrentPopup()
-                end
-                imgui.EndPopup()
-            end
-        end
-        imgui.SetCursorScreenPos(P(gp.x, gp.y + rows * tileH + math.max(0, rows - 1) * tGap + gap))
-    end
-
-    -- ROW 3: QUICK LAUNCH WORK (46%) + LIVE RECENT FEED (54%)
-    local r3Pos = imgui.GetCursorScreenPos()
-    local r3H = 140
-    local wLeft = math.floor((cw - gap) * 0.45)
-    local wRight = cw - gap - wLeft
-
-    -- Left: Work Status + 4 Quick Launch Buttons
-    do
-        local wx, wy = r3Pos.x, r3Pos.y
-        rhCardBox(dl, wx, wy, wLeft, r3H, bgCol, borderCol, 14)
-        dl:AddText(P(wx + 18, wy + 13), 0xFF8B93A0, u8("РЕЖИМ РАБОТЫ И БЫСТРЫЙ СТАРТ"))
-        local activeWorkName = (config and currentWork) and config.name or "Работа не выбрана"
-        dl:AddText(P(wx + 18, wy + 36), 0xFFFFFFFF, u8(activeWorkName))
-        if config and currentWork then
-            dl:AddText(P(wx + 18, wy + 55), accent, u8("За сессию: +" .. formatNumber(sessionTotal) .. "$"))
-        else
-            dl:AddText(P(wx + 18, wy + 55), 0xFF6B737E, u8("Выберите направление одним кликом ниже"))
-        end
-
-        local quick = {
-            { lbl = "Ферма",  ic = fa.ICON_LEAF,          tab = 2,  wt = WORK_TYPES.FARM, col = 0xFF1AE591 },
-            { lbl = "Шахта",  ic = fa.ICON_GAVEL,         tab = 3,  wt = WORK_TYPES.MINE, col = 0xFF28AAFF },
-            { lbl = "Такси",  ic = fa.ICON_TAXI,          tab = 21, col = 0xFF15CCFA },
-            { lbl = "Лавка",  ic = fa.ICON_SHOPPING_CART, tab = 29, col = 0xFFF8BD38 },
-        }
-        local qGap = 8
-        local qW = (wLeft - 36 - qGap * 3) / 4
-        local qY = wy + r3H - 44
-        for idx, q in ipairs(quick) do
-            local qx = wx + 18 + (idx - 1) * (qW + qGap)
-            local qHov = (mp.x >= qx and mp.x <= qx + qW and mp.y >= qY and mp.y <= qY + 30)
-            local qa = rhAnim("v2_q_" .. idx, qHov and 1 or 0)
-            dl:AddRectFilled(P(qx, qY), P(qx + qW, qY + 30), rhLerpColor(0xFF181B20, rhAlpha(q.col, 0.22), qa), 8)
-            dl:AddRect(P(qx, qY), P(qx + qW, qY + 30), rhLerpColor(0xFF2B3038, rhAlpha(q.col, 0.78), qa), 8, 15, 1.0)
-            local qt = q.ic .. " " .. u8(q.lbl)
-            local qsz = imgui.CalcTextSize(qt)
-            dl:AddText(P(qx + (qW - qsz.x) / 2, qY + (30 - qsz.y) / 2), rhLerpColor(0xFFC2C8D0, q.col, qa), qt)
-            imgui.SetCursorScreenPos(P(qx, qY))
-            if imgui.InvisibleButton("##v2_qbtn_" .. idx, P(qW, 30)) then
-                AFH_V2.switchTab(q.tab, q.wt)
-            end
-        end
-    end
-
-    -- Right: Live Recent Operations Feed
-    do
-        local fx, fy = r3Pos.x + wLeft + gap, r3Pos.y
-        rhCardBox(dl, fx, fy, wRight, r3H, bgCol, borderCol, 14)
-        dl:AddText(P(fx + 18, fy + 13), 0xFF8B93A0, u8("ПОСЛЕДНИЕ НАЧИСЛЕНИЯ"))
-        local stStr = u8("Статистика  ") .. fa.ICON_ANGLE_RIGHT
-        local stSz = imgui.CalcTextSize(stStr)
-        local stHov = (mp.x >= fx + wRight - 22 - stSz.x and mp.x <= fx + wRight - 10 and mp.y >= fy + 8 and mp.y <= fy + 30)
-        dl:AddText(P(fx + wRight - 18 - stSz.x, fy + 13), stHov and accent or 0xFF7B838E, stStr)
-        imgui.SetCursorScreenPos(P(fx + wRight - 22 - stSz.x, fy + 8))
-        if imgui.InvisibleButton("##v2_feed_all", P(stSz.x + 12, 22)) then AFH_V2.switchTab(26) end
-
-        local evs = (GT and GT.getRecentEvents) and GT.getRecentEvents(4) or {}
-        if #evs == 0 then
-            dl:AddText(P(fx + 18, fy + 60), 0xFF6B737E, u8("Новые доходы, PayDay и продажи появятся здесь в реальном времени"))
-        else
-            for i, ev in ipairs(evs) do
-                local ey = fy + 38 + (i - 1) * 24
-                if i % 2 == 1 then
-                    dl:AddRectFilled(P(fx + 12, ey - 2), P(fx + wRight - 12, ey + 19), 0x0AFFFFFF, 5)
-                end
-                dl:AddText(P(fx + 18, ey + 1), 0xFF6F7782, ev.time)
-                dl:PushClipRect(P(fx + 86, ey - 2), P(fx + wRight - 125, ey + 19), true)
-                dl:AddText(P(fx + 88, ey + 1), 0xFFDCE2EA, u8(ev.source))
-                dl:PopClipRect()
-                local amtStr = "+" .. formatNumber(ev.amount) .. (ev.isAZ and " AZ" or "$")
-                local asz = imgui.CalcTextSize(amtStr)
-                dl:AddText(P(fx + wRight - 18 - asz.x, ey + 1), ev.isAZ and 0xFFF5B82E or 0xFF33DD77, amtStr)
-            end
-        end
-    end
-
-    imgui.SetCursorScreenPos(P(r3Pos.x, r3Pos.y + r3H + 10))
-    if settings.homeShowHotkey ~= false then
-        local hkx, hky = imgui.GetCursorScreenPos().x, imgui.GetCursorScreenPos().y
-        local fh = drawHomeHotkeyBar(dl, hkx, hky, cw, bgCol, borderCol, iconCol)
-        imgui.SetCursorScreenPos(P(hkx, hky + fh + 6))
-    end
-    local hasHidden = false
-    for _, v in pairs(settings.hiddenHomeTiles or {}) do if v then hasHidden = true; break end end
-    if hasHidden and settings.homeShowTiles ~= false then
-        local rTxt = fa.ICON_REFRESH .. u8("  Показать скрытые плитки")
-        local rW = imgui.CalcTextSize(rTxt).x
-        local rp = imgui.GetCursorScreenPos()
-        local rHov = (mp.x >= rp.x and mp.x <= rp.x + rW and mp.y >= rp.y and mp.y <= rp.y + 18)
-        dl:AddText(rp, rHov and accent or 0xFF7B838E, rTxt)
-        imgui.SetCursorScreenPos(rp)
-        if imgui.InvisibleButton("##v2_restore_tiles", P(rW, 18)) then
-            settings.hiddenHomeTiles = {}; saveConfig()
-        end
-    end
-    imgui.Dummy(P(cw, 8))
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
 end
 
--- Override drawHubTiles with Modern 3-Column Bento Cards (no ResHelper concentric circles!)
+-- ============================================================================
+-- HUB TILES & MODULE HUBS (PURE SMI HELPER v3.2 TILES)
+-- ============================================================================
+function SMI_UI.hubIconForTab(tabId)
+    local m = AFH_V2.TAB_TITLES[tabId]
+    return m and m[2] or "apps"
+end
+
+function SMI_UI.hubIncomeBadge(tabId)
+    local dash = homeDashCache
+    if not dash then return nil end
+    local v = 0
+    if tabId == 2 then v = dash.farm or 0
+    elseif tabId == 3 then v = dash.mine or 0
+    elseif tabId == 4 then v = dash.sawmill or 0
+    elseif tabId == 12 then v = dash.oil or 0
+    elseif tabId == 21 then v = dash.taxi or 0
+    elseif tabId == 23 then v = dash.incass or 0
+    elseif tabId == 32 then v = dash.road or 0
+    elseif tabId == 16 then v = dash.payday or 0
+    end
+    if v > 0 then return "+$" .. SMI_UI.compactMoney(v) end
+    return nil
+end
+
 function drawHubTiles(idPrefix, cards)
-    local dl = imgui.GetWindowDrawList()
-    local listW = imgui.GetWindowWidth() - 14
-    local gap = 12
-    local cols = (listW >= 820) and 3 or 2
-    local tileW = (listW - gap * (cols - 1)) / cols
-    local tileH = 112
-    local P = imgui.ImVec2
-    local bgBase, brdBase = homeCardColors()
-    imgui.Dummy(P(1, 2))
-    local pos = imgui.GetCursorScreenPos()
+    local SC = SMI_UI.SC
+    local availW = imgui.GetContentRegionAvail().x
+    local gap = SC(12)
+    local cols = (availW >= SC(740)) and 3 or 2
+    local tileW = (availW - gap * (cols - 1)) / cols
+    local tileH = 108
 
     for i, card in ipairs(cards) do
-        local col = (i - 1) % cols
-        local row = math.floor((i - 1) / cols)
-        local tx = pos.x + col * (tileW + gap)
-        local ty = pos.y + row * (tileH + gap)
-        imgui.SetCursorScreenPos(P(tx, ty))
-        local clicked = imgui.InvisibleButton("##v2_hub_" .. idPrefix .. "_" .. i, P(tileW, tileH))
-        local hovered = imgui.IsItemHovered()
-        local a = rhAnim("v2_hub_" .. idPrefix .. "_" .. i, hovered and 1 or 0, 15)
-        local acc = useCustomTheme and imVec4ToHex(CUSTOM_THEME.cardIcon) or card.accent
-        local lift = -2.0 * a
-        local y0 = ty + lift
-        rhCardBox(dl, tx, y0, tileW, tileH, rhLerpColor(bgBase, 0xFFFFFFFF, 0.035 * a), rhLerpColor(brdBase, acc, 0.65 * a), 13)
-        -- Top accent bar
-        dl:AddRectFilled(P(tx + 16, y0), P(tx + tileW - 16, y0 + 2.2), rhAlpha(acc, 0.35 + 0.60 * a), 1)
-        -- Square rounded icon chip
-        dl:AddRectFilled(P(tx + 16, y0 + 16), P(tx + 52, y0 + 52), rhAlpha(acc, 0.16 + 0.12 * a), 10)
-        dl:AddRect(P(tx + 16, y0 + 16), P(tx + 52, y0 + 52), rhAlpha(acc, 0.45 + 0.45 * a), 10, 15, 1.0)
-        local isz = imgui.CalcTextSize(card.icon)
-        dl:AddText(P(tx + 34 - isz.x / 2, y0 + 34 - isz.y / 2), acc, card.icon)
-        -- Title & Description
-        dl:PushClipRect(P(tx + 62, y0 + 12), P(tx + tileW - 14, y0 + 78), true)
-        dl:AddText(P(tx + 64, y0 + 16), 0xFFFFFFFF, card.title)
-        dl:AddText(P(tx + 64, y0 + 38), rhLerpColor(0xFF8C94A0, 0xFFC2C8D0, a), card.desc)
-        dl:PopClipRect()
-        -- Bottom action pill
-        local actTxt = u8("Открыть  ") .. fa.ICON_ANGLE_RIGHT
-        local asz = imgui.CalcTextSize(actTxt)
-        local pw, ph = asz.x + 18, 22
-        local px, py = tx + tileW - pw - 14, y0 + tileH - ph - 12
-        dl:AddRectFilled(P(px, py), P(px + pw, py + ph), rhLerpColor(0xFF191C22, rhAlpha(acc, 0.24), a), 11)
-        dl:AddRect(P(px, py), P(px + pw, py + ph), rhLerpColor(0xFF2B3038, rhAlpha(acc, 0.78), a), 11, 15, 1.0)
-        dl:AddText(P(px + 9 + a * 2, py + (ph - asz.y) / 2), rhLerpColor(0xFF9EA6B2, acc, a), actTxt)
-
-        if clicked then
+        local colIdx = (i - 1) % cols
+        local rawTitle = card.title or ""
+        local rawDesc = card.desc or ""
+        -- Existing callers pass u8()-encoded strings; decode back for SMI_UI.Tile (which calls u8)
+        local tStr = rawTitle
+        local dStr = rawDesc
+        pcall(function() tStr = u8:decode(rawTitle) end)
+        pcall(function() dStr = u8:decode(rawDesc) end)
+        local accentVec = card.accentVec or (card.accent and SMI_UI.u32ToVec4(card.accent)) or SMI_UI.C.ACCENT
+        local tiName = card.tiIcon or SMI_UI.hubIconForTab(card.tab)
+        local badge = card.badge or SMI_UI.hubIncomeBadge(card.tab)
+        -- Split long desc neatly into 2 lines at word boundary
+        local l1, l2 = dStr, ""
+        if #dStr > 34 then
+            local cut = dStr:sub(1, 34):match(".*%s")
+            if cut and #cut > 10 then
+                l1 = cut:gsub("%s+$", "")
+                l2 = dStr:sub(#cut + 1):gsub("^%s+", "")
+            end
+        end
+        if SMI_UI.Tile("##smi_hub_" .. idPrefix .. "_" .. i, tStr, l1, l2, tiName, tileW, tileH, accentVec, badge) then
             AFH_V2.switchTab(card.tab, card.workType, card.isIncass)
         end
+        if colIdx < cols - 1 and i < #cards then
+            imgui.SameLine(0, gap)
+        elseif i < #cards then
+            imgui.Dummy(SMI_UI.v2(0, gap * 0.5))
+        end
     end
-    local rows = math.ceil(#cards / cols)
-    imgui.SetCursorScreenPos(P(pos.x, pos.y + rows * tileH + math.max(0, rows - 1) * gap + 8))
-    imgui.Dummy(P(listW, 4))
+    imgui.Dummy(SMI_UI.v2(0, SC(12)))
 end
 
--- Override drawProfileCard: Top-Right Dropdown Glass Card (no longer floating outside right edge!)
+-- ============================================================================
+-- PROFILE CARD (SMI HELPER GLASS DROPDOWN ANCHORED TO SIDEBAR)
+-- ============================================================================
 function drawProfileCard()
     if not profilePopupOpen then return end
-    if not headerWinPos or not headerWinSize then return end
-    local P = imgui.ImVec2
-    local theme = AFH_V2.getTheme()
-    local accent = AFH_V2.colHex(theme.accent)
-    local bgCard = AFH_V2.colHex(theme.leftPanelBg)
-    local brdCard = AFH_V2.colHex(theme.borderColor)
-    local cardW, cardH = 304, 296
+    if not SMI_UI.winPos then return end
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local cardW, cardH = SC(318), SC(310)
     local sw, sh = getScreenResolution()
-    local cardX = math.min(sw - cardW - 10, math.max(10, headerWinPos.x + headerWinSize.x - cardW - 14))
-    local cardY = math.min(sh - cardH - 10, headerWinPos.y + 52)
+    local cardX = math.min(sw - cardW - 10, math.max(10, SMI_UI.winPos.x + SC(SMI_UI.SIDE_W) + SC(8)))
+    local cardY = math.min(sh - cardH - 10, math.max(10, SMI_UI.winPos.y + SC(120)))
 
-    imgui.SetNextWindowPos(P(cardX, cardY), imgui.Cond.Always)
-    imgui.SetNextWindowSize(P(cardW, cardH), imgui.Cond.Always)
-    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, P(0, 0))
-    imgui.PushStyleVar(imgui.StyleVar.WindowRounding, 14)
+    imgui.SetNextWindowPos(SMI_UI.v2(cardX, cardY), imgui.Cond.Always)
+    imgui.SetNextWindowSize(SMI_UI.v2(cardW, cardH), imgui.Cond.Always)
+    imgui.PushStyleVar(imgui.StyleVar.WindowPadding, SMI_UI.v2(SC(16), SC(16)))
+    imgui.PushStyleVar(imgui.StyleVar.WindowRounding, SC(16))
     imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 0))
     imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0, 0, 0, 0))
-    imgui.Begin("##v2_profile_drop", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+    local _pushedPfFont = false
+    if SMI_UI.fonts.main then
+        imgui.PushFont(SMI_UI.fonts.main)
+        _pushedPfFont = true
+    end
+    imgui.Begin("##smi_profile_card", nil,
+        imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+        imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
 
     local wp = imgui.GetWindowPos()
     local dl = imgui.GetWindowDrawList()
-    local mp = imgui.GetMousePos()
     if imgui.IsMouseClicked(0) and not avatarHoveredGlobal
-        and not imgui.IsMouseHoveringRect(wp, P(wp.x + cardW, wp.y + cardH), false) then
+        and not imgui.IsMouseHoveringRect(wp, SMI_UI.v2(wp.x + cardW, wp.y + cardH), false) then
         profilePopupOpen = false
     end
 
-    rhCardBox(dl, wp.x, wp.y, cardW, cardH, rhAlpha(bgCard, 0.98), rhLerpColor(brdCard, accent, 0.45), 14)
-    -- Accent banner strip at top
-    dl:AddRectFilled(P(wp.x + 1, wp.y + 1), P(wp.x + cardW - 1, wp.y + 72), rhAlpha(accent, 0.12), 13, 3)
-    dl:AddLine(P(wp.x + 14, wp.y + 72), P(wp.x + cardW - 14, wp.y + 72), rhAlpha(brdCard, 0.60), 1.0)
+    dl:AddRectFilled(SMI_UI.v2(wp.x + 2, wp.y + 6), SMI_UI.v2(wp.x + cardW + 2, wp.y + cardH + 6), SMI_UI.u32(SMI_UI.a(C.BLACK, 0.42)), SC(16))
+    dl:AddRectFilled(wp, SMI_UI.v2(wp.x + cardW, wp.y + cardH), SMI_UI.u32(SMI_UI.a(C.BG_SIDE, 0.98)), SC(16))
+    SMI_UI.gradRect(dl, wp.x, wp.y, wp.x + cardW, wp.y + SC(84), SMI_UI.a(C.ACCENT, 0.16), SMI_UI.a(C.ACCENT2, 0.0), SC(16), 3, true)
+    dl:AddRect(wp, SMI_UI.v2(wp.x + cardW, wp.y + cardH), SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.42)), SC(16), 15, 1.2)
 
     local _, ppid = sampGetPlayerIdByCharHandle(PLAYER_PED)
     local nick = (sampGetPlayerNickname and ppid and sampGetPlayerNickname(ppid)) or "Player"
     local srv = (getRealServer and getRealServer()) or "Arizona RP"
     local dash = homeDashCache or {}
     local totalAZ = (dash.paydayAZ or 0) + (dash.oilAZ or 0)
-    local gTot, gDone = (GT and GT.getGoalsSummary) and GT.getGoalsSummary() or 0, 0
-
-    -- Avatar
-    local av = P(wp.x + 38, wp.y + 37)
-    dl:AddCircleFilled(av, 21, rhAlpha(accent, 0.22), 28)
-    dl:AddCircle(av, 21, rhAlpha(accent, 0.80), 28, 1.4)
-    local usz = imgui.CalcTextSize(fa.ICON_USER)
-    dl:AddText(P(av.x - usz.x / 2, av.y - usz.y / 2), accent, fa.ICON_USER)
-    if AFH_UI and AFH_UI.drawGlowDot then AFH_UI.drawGlowDot(dl, av.x + 15, av.y + 15, 3.5, 0xFF33DD77, 2.5) end
-
-    dl:PushClipRect(P(wp.x + 68, wp.y + 12), P(wp.x + cardW - 14, wp.y + 66), true)
-    dl:AddText(P(wp.x + 68, wp.y + 18), 0xFFFFFFFF, u8(nick))
-    local sIcon = getServerIcon and getServerIcon(srv)
-    local sx = wp.x + 68
-    if sIcon then
-        dl:AddImage(sIcon, P(sx, wp.y + 40), P(sx + 15, wp.y + 55))
-        sx = sx + 20
-    end
-    dl:AddText(P(sx, wp.y + 40), 0xFF9EA6B2, u8(srv))
-    dl:PopClipRect()
-
-    -- Two KPI mini-cards
-    local kw = (cardW - 40) / 2
-    local ky = wp.y + 84
-    dl:AddRectFilled(P(wp.x + 16, ky), P(wp.x + 16 + kw, ky + 56), 0x12FFFFFF, 10)
-    dl:AddText(P(wp.x + 26, ky + 9), 0xFF8B93A0, u8("За сегодня"))
-    dl:AddText(P(wp.x + 26, ky + 30), 0xFF33DD77, "+" .. formatNumber(dash.total or 0) .. "$")
-
-    local kx2 = wp.x + 24 + kw
-    dl:AddRectFilled(P(kx2, ky), P(kx2 + kw, ky + 56), 0x12FFFFFF, 10)
-    dl:AddText(P(kx2 + 10, ky + 9), 0xFF8B93A0, u8("AZ-Coins"))
-    dl:AddText(P(kx2 + 10, ky + 30), 0xFFF5B82E, "+" .. formatNumber(totalAZ) .. " AZ")
-
-    -- Session & Goals pills
-    local sessionSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
-    local timeStr = string.format("%02d:%02d:%02d", math.floor(sessionSec / 3600), math.floor((sessionSec % 3600) / 60), sessionSec % 60)
-    local iy = ky + 68
-    dl:AddRectFilled(P(wp.x + 16, iy), P(wp.x + cardW - 16, iy + 30), 0x0EFFFFFF, 8)
-    dl:AddText(P(wp.x + 26, iy + 8), 0xFF9EA6B2, u8("В игре: " .. timeStr))
-    local gStr = u8("Цели: " .. gDone .. "/" .. gTot)
-    local gsz = imgui.CalcTextSize(gStr)
-    dl:AddText(P(wp.x + cardW - 26 - gsz.x, iy + 8), accent, gStr)
-
+    local gTot, gDone = 0, 0
+    if GT and GT.getGoalsSummary then gTot, gDone = GT.getGoalsSummary() end
+    local sessSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+    local timeStr = string.format("%02d:%02d:%02d", math.floor(sessSec / 3600), math.floor((sessSec % 3600) / 60), sessSec % 60)
     local tgOk = tgConfig.enabled and tgConfig.botToken ~= "" and tgConfig.chatId ~= ""
-    local ty2 = iy + 38
-    dl:AddRectFilled(P(wp.x + 16, ty2), P(wp.x + cardW - 16, ty2 + 28), 0x0EFFFFFF, 8)
-    dl:AddText(P(wp.x + 26, ty2 + 7), 0xFF9EA6B2, u8("Telegram-уведомления"))
-    local tgTxt = u8(tgOk and "Активно" or "Выкл")
-    local tsz = imgui.CalcTextSize(tgTxt)
-    dl:AddText(P(wp.x + cardW - 26 - tsz.x, ty2 + 7), tgOk and 0xFF33DD77 or 0xFF707882, tgTxt)
 
-    -- 3 Bottom Quick Action Buttons
-    local by = wp.y + cardH - 44
-    local bw = (cardW - 44) / 3
-    local acts = {
-        { lbl = "Цели",       tab = 7  },
-        { lbl = "Статистика", tab = 26 },
-        { lbl = "Настройки",  tab = 10 },
-    }
-    for i, act in ipairs(acts) do
-        local bx = wp.x + 16 + (i - 1) * (bw + 6)
-        local hov = (mp.x >= bx and mp.x <= bx + bw and mp.y >= by and mp.y <= by + 30)
-        local ha = rhAnim("v2_pf_" .. i, hov and 1 or 0)
-        dl:AddRectFilled(P(bx, by), P(bx + bw, by + 30), rhLerpColor(0xFF1A1D23, rhAlpha(accent, 0.25), ha), 8)
-        dl:AddRect(P(bx, by), P(bx + bw, by + 30), rhLerpColor(0xFF2D333B, rhAlpha(accent, 0.80), ha), 8, 15, 1.0)
-        local t = u8(act.lbl)
-        local sz = imgui.CalcTextSize(t)
-        dl:AddText(P(bx + (bw - sz.x) / 2, by + (30 - sz.y) / 2), rhLerpColor(0xFFD0D6DE, accent, ha), t)
-        imgui.SetCursorScreenPos(P(bx, by))
-        if imgui.InvisibleButton("##v2_pfbtn_" .. i, P(bw, 30)) then
-            AFH_V2.switchTab(act.tab)
-            profilePopupOpen = false
-        end
+    -- Gradient Avatar Circle with Initial
+    local pos = imgui.GetCursorScreenPos()
+    local av = SC(46)
+    local acx, acy = pos.x + av / 2, pos.y + av / 2
+    SMI_UI.glowRect(dl, pos.x, pos.y, pos.x + av, pos.y + av, C.ACCENT, av / 2, SC(7), 0.35)
+    dl:AddCircleFilled(SMI_UI.v2(acx, acy), av / 2, SMI_UI.u32(C.ACCENT), 32)
+    dl:AddCircle(SMI_UI.v2(acx, acy), av / 2, SMI_UI.u32(SMI_UI.a(C.WHITE, 0.25)), 32, 1.2)
+    local initial = string.sub(nick, 1, 1):upper()
+    SMI_UI.withFont('big', function()
+        local isz = imgui.CalcTextSize(initial)
+        dl:AddText(SMI_UI.v2(acx - isz.x / 2, acy - isz.y / 2), SMI_UI.u32(C.ON_ACC), initial)
+    end)
+    local nx = pos.x + av + SC(12)
+    dl:AddText(SMI_UI.v2(nx, pos.y + SC(3)), SMI_UI.u32(C.TEXT), u8(nick))
+    local sIcon = getServerIcon and getServerIcon(srv)
+    local sx = nx
+    if sIcon then
+        dl:AddImage(sIcon, SMI_UI.v2(sx, pos.y + SC(25)), SMI_UI.v2(sx + SC(15), pos.y + SC(40)))
+        sx = sx + SC(20)
+    end
+    SMI_UI.withFont('small', function()
+        dl:AddText(SMI_UI.v2(sx, pos.y + SC(25)), SMI_UI.u32(C.DIM), u8(srv))
+    end)
+    imgui.Dummy(SMI_UI.v2(0, av + SC(12)))
+
+    -- Mini StatTiles
+    local kw = (imgui.GetContentRegionAvail().x - SC(8)) / 2
+    SMI_UI.StatTile("За сегодня", "$" .. SMI_UI.compactMoney(dash.total or 0), C.SUCCESS, kw, 68, "cash")
+    imgui.SameLine(0, SC(8))
+    SMI_UI.StatTile("AZ-Coins", "+" .. formatNumber(totalAZ), C.GOLD, kw, 68, "coins")
+
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
+    SMI_UI.KV("В игре сегодня", timeStr, C.TEXT)
+    SMI_UI.KV("Выполнено целей", gDone .. " / " .. gTot, C.ACCENT)
+    SMI_UI.KV("Telegram", tgOk and "Подключён" or "Выключен", tgOk and C.SUCCESS or C.MUTE)
+    SMI_UI.KV("Лидерборд", lbEnabledCache and "Включён" or "Выключен", lbEnabledCache and C.INFO or C.MUTE)
+
+    imgui.Dummy(SMI_UI.v2(0, SC(6)))
+    local bw = (imgui.GetContentRegionAvail().x - SC(12)) / 3
+    if SMI_UI.Button("Цели##smipf_g", bw, 32, 'accent', nil, "target") then
+        AFH_V2.switchTab(7); profilePopupOpen = false
+    end
+    imgui.SameLine(0, SC(6))
+    if SMI_UI.Button("Отчёты##smipf_s", bw, 32, nil, nil, "chart-line") then
+        AFH_V2.switchTab(26); profilePopupOpen = false
+    end
+    imgui.SameLine(0, SC(6))
+    if SMI_UI.Button("Опции##smipf_o", bw, 32, nil, nil, "settings") then
+        AFH_V2.switchTab(10); profilePopupOpen = false
     end
 
     imgui.End()
+    if _pushedPfFont then imgui.PopFont() end
     imgui.PopStyleColor(2)
     imgui.PopStyleVar(2)
 end
 
--- Override drawAboutTab with original 2-column Showcase
+-- ============================================================================
+-- ABOUT / INFO TAB
+-- ============================================================================
 function drawAboutTab()
-    local dl = imgui.GetWindowDrawList()
-    local w = imgui.GetWindowWidth() - 14
-    local mp = imgui.GetMousePos()
-    local P = imgui.ImVec2
-    local bg, brd = homeCardColors()
-    local theme = AFH_V2.getTheme()
-    local accent = AFH_V2.colHex(theme.accent)
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local availW = imgui.GetContentRegionAvail().x
+    local gap = SC(12)
 
-    local sp = imgui.GetCursorScreenPos()
-    local x, y = sp.x, sp.y + 4
-
-    -- Hero Banner with Brand + Developer + Telegram & FunPay action buttons
-    local heroH = 144
-    rhCardBox(dl, x, y, w, heroH, bg, rhLerpColor(brd, accent, 0.35), 14)
-    dl:AddRectFilled(P(x + 2, y + 2), P(x + w - 2, y + 66), rhAlpha(accent, 0.06), 12, 3)
-    dl:AddRectFilled(P(x + 20, y), P(x + w - 20, y + 2.5), rhAlpha(accent, 0.85), 1)
-
-    dl:AddRectFilled(P(x + 22, y + 22), P(x + 74, y + 74), rhAlpha(accent, 0.18), 14)
-    dl:AddRect(P(x + 22, y + 22), P(x + 74, y + 74), rhAlpha(accent, 0.65), 14, 15, 1.2)
-    local isz = imgui.CalcTextSize(fa.ICON_LINE_CHART)
-    dl:AddText(P(x + 48 - isz.x / 2, y + 48 - isz.y / 2), accent, fa.ICON_LINE_CHART)
-
-    dl:AddText(P(x + 90, y + 22), 0xFFFFFFFF, "ArzFinanceHub")
-    dl:AddText(P(x + 90, y + 44), 0xFF9EA6B2, u8("Единая финансовая экосистема для Arizona RP: цели, аналитика, работы и доходы"))
-    rhPill(dl, x + 90, y + 70, "v" .. scr.version .. " Command Deck", accent)
-
-    -- Developer row inside hero bottom
-    dl:AddLine(P(x + 20, y + 102), P(x + w - 20, y + 102), rhAlpha(brd, 0.55), 1.0)
-    dl:AddText(P(x + 22, y + 114), 0xFF8B93A0, u8("Разработчик:"))
-    dl:AddText(P(x + 112, y + 114), 0xFFFFFFFF, "Alexsander_Bogatov")
-    local srv = "Show-Low"
-    local sIcon = getServerIcon and getServerIcon(srv)
-    local bx = x + 112 + imgui.CalcTextSize("Alexsander_Bogatov").x + 12
-    local bw = 18 + (sIcon and 20 or 0) + imgui.CalcTextSize(srv).x
-    dl:AddRectFilled(P(bx, y + 111), P(bx + bw, y + 131), 0xFF1F2329, 6)
-    local ix = bx + 8
-    if sIcon then dl:AddImage(sIcon, P(ix, y + 113), P(ix + 16, y + 129)); ix = ix + 20 end
-    dl:AddText(P(ix, y + 114), 0xFFB8C0CC, srv)
-
-    -- Telegram & FunPay Buttons on Hero Right
-    local links = {
-        { id = "tg", lbl = fa.ICON_PAPER_PLANE .. "  Telegram", url = "https://t.me/alexsandrov2007", col = 0xFFEEAB2A, tip = "Связаться в Telegram (@alexsandrov2007)" },
-        { id = "fp", lbl = fa.ICON_SHOPPING_CART .. "  FunPay",  url = "https://funpay.com/users/5986058/", col = 0xFF55C1FF, tip = "Открыть профиль на FunPay" },
-    }
-    local lx = x + w - 20
-    for i = #links, 1, -1 do
-        local lk = links[i]
-        local lw = imgui.CalcTextSize(lk.lbl).x + 28
-        lx = lx - lw
-        local ly = y + 109
-        local hov = (mp.x >= lx and mp.x <= lx + lw and mp.y >= ly and mp.y <= ly + 26)
-        local ha = rhAnim("v2_ab_" .. lk.id, hov and 1 or 0)
-        dl:AddRectFilled(P(lx, ly), P(lx + lw, ly + 26), rhLerpColor(rhAlpha(lk.col, 0.14), rhAlpha(lk.col, 0.30), ha), 8)
-        dl:AddRect(P(lx, ly), P(lx + lw, ly + 26), rhAlpha(lk.col, 0.55 + 0.40 * ha), 8, 15, 1.0)
-        local tsz = imgui.CalcTextSize(lk.lbl)
-        dl:AddText(P(lx + (lw - tsz.x) / 2, ly + (26 - tsz.y) / 2), lk.col, lk.lbl)
-        imgui.SetCursorScreenPos(P(lx, ly))
-        if imgui.InvisibleButton("##v2_abbtn_" .. lk.id, P(lw, 26)) then
-            if ABOUT and ABOUT.url then ABOUT.url(lk.url) else setClipboardText(lk.url) end
-        end
-        if hov then rhTip(u8(lk.tip)) end
-        lx = lx - 10
+    SMI_UI.SectionTitle("Быстрые ссылки", true, "link")
+    local tw = (availW - gap * 3) / 4
+    if SMI_UI.Tile("##smi_ab_tg", "Telegram", "Связь с автором", "@alexsandrov2007", "brand-telegram", tw, 100, imgui.ImVec4(0.16, 0.67, 0.93, 1.0)) then
+        if ABOUT and ABOUT.url then ABOUT.url("https://t.me/alexsandrov2007") else setClipboardText("https://t.me/alexsandrov2007") end
     end
+    imgui.SameLine(0, gap)
+    if SMI_UI.Tile("##smi_ab_fp", "FunPay", "Страница", "разработчика", "shopping-cart", tw, 100, C.INFO) then
+        if ABOUT and ABOUT.url then ABOUT.url("https://funpay.com/users/5986058/") else setClipboardText("https://funpay.com/users/5986058/") end
+    end
+    imgui.SameLine(0, gap)
+    if SMI_UI.Tile("##smi_ab_upd", "Обновления", "Открыть центр", "обновлений", "rocket", tw, 100, C.SUCCESS) then
+        AFH_V2.switchTab(33)
+    end
+    imgui.SameLine(0, gap)
+    SMI_UI.Tile("##smi_ab_ver", "ArzFinanceHub", "Версия " .. tostring(scr.version), "личный трекер", "chart-line", tw, 100, C.ACCENT)
 
-    -- 3x2 Modules Grid
-    local my = y + heroH + 18
-    dl:AddText(P(x + 4, my), 0xFF8B93A0, u8("КЛЮЧЕВЫЕ МОДУЛИ ПЛАТФОРМЫ"))
-    my = my + 24
+    imgui.Dummy(SMI_UI.v2(0, SC(12)))
+    local colW = (availW - gap) / 2
+    local bx, by = imgui.GetCursorPosX(), imgui.GetCursorPosY()
+
+    SMI_UI.CardBegin("##smi_ab_left", SMI_UI.v2(colW, SC(256)), "О модификации", "info-circle", false)
+    SMI_UI.KV("Название", "ArzFinanceHub", C.ACCENT)
+    SMI_UI.KV("Версия", "v" .. tostring(scr.version), C.TEXT)
+    SMI_UI.KV("Автор", "Alexsander_Bogatov", C.TEXT)
+    SMI_UI.KV("Разделов", "32 модуля", C.ACCENT2)
+    SMI_UI.KV("Палитра", SMI_UI._mm and "Адаптивная" or "Базовая", C.SUCCESS)
+    SMI_UI.KV("Иконки", SMI_UI._ti and "Векторные" or "Стандартные", C.INFO)
+    SMI_UI.CardEnd()
+
+    imgui.SetCursorPos(SMI_UI.v2(bx + colW + gap, by))
+    SMI_UI.CardBegin("##smi_ab_right", SMI_UI.v2(colW, SC(256)), "Текущая сессия", "activity", false)
+    local _, ppid = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    local nick = (sampGetPlayerNickname and ppid and sampGetPlayerNickname(ppid)) or "Player"
+    local srv = (getRealServer and getRealServer()) or "Arizona RP"
+    local sessSec = (sessionAccumulatedSec or 0) + (os.time() - (gameSessionStartTime or os.time()))
+    local timeStr = string.format("%02d:%02d:%02d", math.floor(sessSec / 3600), math.floor((sessSec % 3600) / 60), sessSec % 60)
+    local dash = homeDashCache or {}
+    SMI_UI.KV("Игрок", nick, C.TEXT)
+    SMI_UI.KV("Сервер", srv, C.TEXT)
+    SMI_UI.KV("Время сегодня", timeStr, C.INFO)
+    SMI_UI.KV("Доход за день", "$" .. formatNumber(dash.total or 0), C.SUCCESS)
+    SMI_UI.KV("AZ за день", "+" .. formatNumber((dash.paydayAZ or 0) + (dash.oilAZ or 0)) .. " AZ", C.GOLD)
+    SMI_UI.KV("Достижений", (dash.achCompleted or 0) .. " / " .. (dash.achTotal or 0), C.ACCENT)
+    SMI_UI.CardEnd()
+
+    imgui.Dummy(SMI_UI.v2(0, SC(12)))
+    SMI_UI.SectionTitle("Модули платформы", true, "apps")
+    local mw = (availW - gap * 2) / 3
     local mods = {
-        { ic = fa.ICON_BULLSEYE,      col = 0xFF1AE591, t = "Трекер Целей",       d = "Цели на день/неделю/месяц, AZ, HUD-оверлей и личные счета", tab = 7  },
-        { ic = fa.ICON_BRIEFCASE,     col = 0xFF28AAFF, t = "Все Работы",         d = "Ферма, Шахта, Лесопилка, Нефть, Такси, Инкассатор + оверлеи", tab = 22 },
-        { ic = fa.ICON_SHOPPING_CART, col = 0xFFF8BD38, t = "Сторонний доход",    d = "Пейдеи, Аренда, Осколки, Кейсы, Крипта, NFT, Лавка и Скуп",  tab = 5  },
-        { ic = fa.ICON_BAR_CHART,     col = 0xFFFA8BA7, t = "Графики и Аналитика",d = "Кольца прогресса, доли доходов, 7-дневная динамика",          tab = 25 },
-        { ic = fa.ICON_LINE_CHART,    col = 0xFF15CCFA, t = "Детальная Статистика",d = "Фильтрация по источникам, периодам и история операций",      tab = 26 },
-        { ic = fa.ICON_COG,           col = 0xFFB672F4, t = "Инструменты и Темы", d = "Биндер, Автопиар, Фильтр чата, 10 тем, Telegram и GitHub",    tab = 13 },
+        { id = "abm1", t = "Трекер целей",      l1 = "День, неделя, месяц",      l2 = "HUD-оверлей и счета",  ic = "target",       col = C.SUCCESS, tab = 7  },
+        { id = "abm2", t = "Все работы",        l1 = "7 работ + бонусы",         l2 = "и live-оверлеи",       ic = "briefcase",    col = C.INFO,    tab = 22 },
+        { id = "abm3", t = "Сторонний доход",   l1 = "Пейдеи, лавка, аренда",    l2 = "крипта, NFT и кейсы",  ic = "coins",        col = C.GOLD,    tab = 5  },
+        { id = "abm4", t = "Аналитика",         l1 = "Отчёты, графики",          l2 = "и таблица лидеров",    ic = "chart-line",   col = C.PINK,    tab = 26 },
+        { id = "abm5", t = "Достижения",        l1 = "Коллекция наград",         l2 = "и прогресс ранга",     ic = "award",        col = C.WARNC,   tab = 8  },
+        { id = "abm6", t = "Инструменты",       l1 = "Биндер, автопиар",         l2 = "и фильтр чата",        ic = "apps",         col = C.VIOLET,  tab = 13 },
     }
-    local cols, gap, mh = 3, 12, 92
-    local mw = (w - gap * (cols - 1)) / cols
     for i, m in ipairs(mods) do
-        local c = (i - 1) % cols
-        local r = math.floor((i - 1) / cols)
-        local mx = x + c * (mw + gap)
-        local mcy = my + r * (mh + gap)
-        local hov = (mp.x >= mx and mp.x <= mx + mw and mp.y >= mcy and mp.y <= mcy + mh)
-        local ha = rhAnim("v2_mod_" .. i, hov and 1 or 0)
-        rhCardBox(dl, mx, mcy - ha * 1.5, mw, mh, rhLerpColor(bg, 0xFFFFFFFF, 0.03 * ha), rhLerpColor(brd, m.col, 0.60 * ha), 12)
-        dl:AddRectFilled(P(mx + 14, mcy - ha * 1.5 + 14), P(mx + 44, mcy - ha * 1.5 + 44), rhAlpha(m.col, 0.16 + 0.10 * ha), 8)
-        dl:AddRect(P(mx + 14, mcy - ha * 1.5 + 14), P(mx + 44, mcy - ha * 1.5 + 44), rhAlpha(m.col, 0.50 + 0.40 * ha), 8, 15, 1.0)
-        local msz = imgui.CalcTextSize(m.ic)
-        dl:AddText(P(mx + 29 - msz.x / 2, mcy - ha * 1.5 + 29 - msz.y / 2), m.col, m.ic)
-        dl:PushClipRect(P(mx + 54, mcy + 10), P(mx + mw - 12, mcy + mh - 10), true)
-        dl:AddText(P(mx + 54, mcy - ha * 1.5 + 16), 0xFFFFFFFF, u8(m.t))
-        local wrapped = rhWrapLines and rhWrapLines(u8(m.d), mw - 68) or {u8(m.d)}
-        for li = 1, math.min(2, #wrapped) do
-            dl:AddText(P(mx + 54, mcy - ha * 1.5 + 38 + (li - 1) * 16), 0xFF8C94A0, wrapped[li])
+        if SMI_UI.Tile(m.id, m.t, m.l1, m.l2, m.ic, mw, 92, m.col) then
+            AFH_V2.switchTab(m.tab)
         end
-        dl:PopClipRect()
-        imgui.SetCursorScreenPos(P(mx, mcy))
-        if imgui.InvisibleButton("##v2_modbtn_" .. i, P(mw, mh)) then AFH_V2.switchTab(m.tab) end
+        if i % 3 ~= 0 then imgui.SameLine(0, gap) else imgui.Dummy(SMI_UI.v2(0, gap * 0.4)) end
     end
-    imgui.SetCursorScreenPos(P(x, my + 2 * mh + gap + 12))
-    imgui.Dummy(P(w, 6))
+    imgui.Dummy(SMI_UI.v2(0, SC(8)))
+end
+
+-- ============================================================================
+-- APPEARANCE PAGE (MoonMonet 8 Presets + FX + Classic Theme Editor)
+-- ============================================================================
+
+-- ============================================================================
+-- UPDATES TAB :: HERO BANNER WITH VECTOR ROCKET + CHANGELOG + PROGRESS STEPPER
+-- ============================================================================
+function SMI_UI.drawUpdateRocket(dl, cx, cy, r, stateName, t)
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local isBusy = (stateName == "checking" or stateName == "downloading")
+    local isReady = (stateName == "ready")
+    local isErr = (stateName == "error")
+    local isOk = (stateName == "uptodate" or stateName == "done" or stateName == "idle")
+
+    local haloCol = isErr and C.DANGER or (isReady and C.GOLD or (isOk and C.ACCENT or C.ACCENT))
+    local bob = isBusy and (math.sin(t * 9.0) * SC(2.5)) or (math.sin(t * 2.1) * SC(2.8))
+    local pulse = 0.5 + 0.5 * math.sin(t * (isBusy and 5.0 or 2.2))
+
+    -- Multi-layer soft radial halo behind rocket
+    for k = 10, 1, -1 do
+        local frac = k / 10
+        local rad = r * (0.58 + frac * 0.56)
+        local alpha = (1 - frac) * (0.045 + 0.018 * pulse)
+        dl:AddCircleFilled(SMI_UI.v2(cx, cy), rad, SMI_UI.u32(SMI_UI.a(haloCol, alpha)), 40)
+    end
+    -- Crisp inner subtle ring
+    dl:AddCircle(SMI_UI.v2(cx, cy), r * 0.88, SMI_UI.u32(SMI_UI.a(haloCol, 0.14 + 0.06 * pulse)), 48, 1.0)
+
+    -- Rotating progress arc when checking/downloading
+    if isBusy then
+        local a0 = t * 3.8
+        dl:PathArcTo(SMI_UI.v2(cx, cy), r * 0.94, a0, a0 + 1.55, 28)
+        dl:PathStroke(SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.72)), false, SC(2.6))
+        dl:PathArcTo(SMI_UI.v2(cx, cy), r * 0.94, a0 + math.pi, a0 + math.pi + 0.85, 18)
+        dl:PathStroke(SMI_UI.u32(SMI_UI.a(C.ACCENT2, 0.45)), false, SC(2.0))
+    end
+
+    -- Launchpad horizontal glowing bar at bottom
+    local padY = cy + r * 0.58
+    local padW = r * 0.86
+    dl:AddRectFilled(SMI_UI.v2(cx - padW, padY), SMI_UI.v2(cx + padW, padY + SC(3)),
+        SMI_UI.u32(SMI_UI.a(C.WHITE, 0.12)), SC(1.5))
+    dl:AddRectFilled(SMI_UI.v2(cx - padW * 0.72, padY), SMI_UI.v2(cx + padW * 0.72, padY + SC(3)),
+        SMI_UI.u32(SMI_UI.a(haloCol, 0.72)), SC(1.5))
+    dl:AddRectFilled(SMI_UI.v2(cx - padW * 0.45, padY + SC(5)), SMI_UI.v2(cx + padW * 0.45, padY + SC(7)),
+        SMI_UI.u32(SMI_UI.a(haloCol, 0.28)), SC(1))
+
+    -- Rocket center shifted slightly upward with gentle hover bob
+    local rx = cx
+    local ry = cy - r * 0.04 + bob
+    local rw = r * 0.24
+    local rh = r * 0.50
+
+    -- Exhaust glow / flame plume
+    local flameLen = (stateName == "downloading" and 0.40 or (stateName == "checking" and 0.28 or 0.18))
+    flameLen = flameLen * r * (0.85 + 0.25 * math.sin(t * 22.0))
+    local nozzleY = ry + rh * 0.76
+    dl:AddTriangleFilled(
+        SMI_UI.v2(rx - rw * 0.48, nozzleY),
+        SMI_UI.v2(rx + rw * 0.48, nozzleY),
+        SMI_UI.v2(rx, nozzleY + flameLen),
+        SMI_UI.u32(SMI_UI.a(haloCol, isBusy and 0.85 or 0.52)))
+    dl:AddTriangleFilled(
+        SMI_UI.v2(rx - rw * 0.25, nozzleY),
+        SMI_UI.v2(rx + rw * 0.25, nozzleY),
+        SMI_UI.v2(rx, nozzleY + flameLen * 0.58),
+        SMI_UI.u32(SMI_UI.a(C.WHITE, isBusy and 0.90 or 0.55)))
+
+    -- Swept left & right fins
+    local finCol = SMI_UI.lerpC(C.ACCENT, C.BG_SIDE, 0.22)
+    local finHi = SMI_UI.lerpC(C.ACCENT, C.WHITE, 0.14)
+    local finTopY = ry + rh * 0.14
+    local finBotY = ry + rh * 0.68
+    local finOutX = rw * 1.62
+    dl:AddQuadFilled(
+        SMI_UI.v2(rx - rw * 0.88, finTopY),
+        SMI_UI.v2(rx - finOutX, finBotY + SC(2)),
+        SMI_UI.v2(rx - finOutX + SC(3), finBotY + SC(6)),
+        SMI_UI.v2(rx - rw * 0.72, finBotY - SC(4)),
+        SMI_UI.u32(finCol))
+    dl:AddQuadFilled(
+        SMI_UI.v2(rx + rw * 0.88, finTopY),
+        SMI_UI.v2(rx + rw * 0.72, finBotY - SC(4)),
+        SMI_UI.v2(rx + finOutX - SC(3), finBotY + SC(6)),
+        SMI_UI.v2(rx + finOutX, finBotY + SC(2)),
+        SMI_UI.u32(finHi))
+    -- Small nozzle base
+    dl:AddQuadFilled(
+        SMI_UI.v2(rx - rw * 0.52, ry + rh * 0.60),
+        SMI_UI.v2(rx + rw * 0.52, ry + rh * 0.60),
+        SMI_UI.v2(rx + rw * 0.62, nozzleY),
+        SMI_UI.v2(rx - rw * 0.62, nozzleY),
+        SMI_UI.u32(imgui.ImVec4(0.14, 0.20, 0.26, 1.0)))
+
+    -- Fuselage body (smooth white-silver capsule split shaded left/right)
+    local bodyTop = ry - rh * 0.52
+    local bodyBot = ry + rh * 0.62
+    local bodyLeft = imgui.ImVec4(0.84, 0.90, 0.95, 1.0)
+    local bodyRight = imgui.ImVec4(0.96, 0.98, 1.00, 1.0)
+    dl:AddRectFilled(SMI_UI.v2(rx - rw, bodyTop), SMI_UI.v2(rx + rw, bodyBot),
+        SMI_UI.u32(bodyLeft), rw * 0.72)
+    dl:AddRectFilled(SMI_UI.v2(rx - rw * 0.08, bodyTop + SC(1)), SMI_UI.v2(rx + rw - SC(1), bodyBot - SC(1)),
+        SMI_UI.u32(bodyRight), rw * 0.66)
+    dl:AddRect(SMI_UI.v2(rx - rw, bodyTop), SMI_UI.v2(rx + rw, bodyBot),
+        SMI_UI.u32(SMI_UI.a(C.BLACK, 0.22)), rw * 0.72, 15, 1.0)
+
+    -- Nose cone (accent gradient feel: left darker, right brighter)
+    local noseApexY = ry - rh * 1.06
+    local noseBaseY = ry - rh * 0.34
+    dl:AddTriangleFilled(
+        SMI_UI.v2(rx, noseApexY),
+        SMI_UI.v2(rx - rw * 0.96, noseBaseY),
+        SMI_UI.v2(rx, noseBaseY),
+        SMI_UI.u32(SMI_UI.lerpC(C.ACCENT, C.ACCENT2, 0.25)))
+    dl:AddTriangleFilled(
+        SMI_UI.v2(rx, noseApexY),
+        SMI_UI.v2(rx, noseBaseY),
+        SMI_UI.v2(rx + rw * 0.96, noseBaseY),
+        SMI_UI.u32(SMI_UI.lerpC(C.ACCENT, C.WHITE, 0.16)))
+
+    -- Collar ring separating nose and body
+    dl:AddRectFilled(SMI_UI.v2(rx - rw * 1.00, noseBaseY - SC(2)), SMI_UI.v2(rx + rw * 1.00, noseBaseY + SC(3)),
+        SMI_UI.u32(imgui.ImVec4(0.11, 0.22, 0.28, 0.95)), SC(1.5))
+
+    -- Glowing circular porthole window
+    local winY = ry - rh * 0.02
+    local winR = rw * 0.56
+    dl:AddCircleFilled(SMI_UI.v2(rx, winY), winR + SC(2.5), SMI_UI.u32(imgui.ImVec4(0.09, 0.18, 0.24, 1.0)), 24)
+    dl:AddCircleFilled(SMI_UI.v2(rx, winY), winR, SMI_UI.u32(SMI_UI.lerpC(C.ACCENT, C.INFO, 0.35)), 24)
+    dl:AddCircleFilled(SMI_UI.v2(rx - winR * 0.18, winY - winR * 0.18), winR * 0.55,
+        SMI_UI.u32(SMI_UI.a(C.WHITE, 0.36)), 18)
+    dl:AddCircleFilled(SMI_UI.v2(rx - winR * 0.28, winY - winR * 0.32), winR * 0.22,
+        SMI_UI.u32(SMI_UI.a(C.WHITE, 0.85)), 12)
+
+    -- Small lower fuselage stripe
+    dl:AddRectFilled(SMI_UI.v2(rx - rw * 0.72, ry + rh * 0.42), SMI_UI.v2(rx + rw * 0.72, ry + rh * 0.50),
+        SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.55)), SC(1.5))
+
+    -- Floating circular status badge (top-right of halo)
+    if not isBusy then
+        local bx = cx + r * 0.62
+        local by = cy - r * 0.36
+        local br = SC(16)
+        local bCol = isErr and C.DANGER or (isReady and C.GOLD or C.SUCCESS)
+        local bIcon = isErr and "alert-triangle" or (isReady and "download" or "check")
+        dl:AddCircleFilled(SMI_UI.v2(bx, by), br + SC(3), SMI_UI.u32(SMI_UI.a(bCol, 0.18)), 24)
+        dl:AddCircleFilled(SMI_UI.v2(bx, by), br, SMI_UI.u32(imgui.ImVec4(0.055, 0.095, 0.095, 0.96)), 24)
+        dl:AddCircle(SMI_UI.v2(bx, by), br, SMI_UI.u32(SMI_UI.a(bCol, 0.92)), 24, SC(2.0))
+        local ic = SMI_UI.icon(bIcon)
+        if ic ~= "" then
+            local isz = imgui.CalcTextSize(ic)
+            dl:AddText(SMI_UI.v2(bx - isz.x / 2, by - isz.y / 2), SMI_UI.u32(bCol), ic)
+        end
+    end
+end
+
+function SMI_UI.classifyUpdateTag(tagStr, textStr)
+    local raw = tostring(tagStr or "")
+    local tLow = raw:lower()
+    if raw ~= "" then
+        if tLow:find("fix", 1, true) or raw:find(u8("ФИКС"), 1, true) or raw:find(u8("фикс"), 1, true)
+            or raw:find(u8("Фикс"), 1, true) or raw:find(u8("ИСПРАВ"), 1, true) or raw:find(u8("исправ"), 1, true) then
+            return "fix", raw
+        elseif tLow:find("del", 1, true) or tLow:find("rem", 1, true) or raw:find(u8("УДАЛ"), 1, true)
+            or raw:find(u8("удал"), 1, true) or raw:find(u8("Удал"), 1, true) then
+            return "del", raw
+        elseif tLow:find("upd", 1, true) or tLow:find("imp", 1, true) or raw:find(u8("ОБНОВ"), 1, true)
+            or raw:find(u8("Обнов"), 1, true) or raw:find(u8("обнов"), 1, true) or raw:find(u8("УЛУЧШ"), 1, true)
+            or raw:find(u8("Улучш"), 1, true) or raw:find(u8("улучш"), 1, true) then
+            return "upd", raw
+        end
+        return "new", raw
+    end
+    local s = tostring(textStr or "")
+    local sl = s:lower()
+    if sl:find("fix", 1, true) or s:find(u8("исправ"), 1, true) or s:find(u8("Исправ"), 1, true)
+        or s:find(u8("фикс"), 1, true) or s:find(u8("Фикс"), 1, true) or s:find(u8("ошибк"), 1, true) then
+        return "fix", u8("ФИКС")
+    elseif sl:find("remove", 1, true) or s:find(u8("удален"), 1, true) or s:find(u8("Удален"), 1, true)
+        or s:find(u8("убран"), 1, true) or s:find(u8("Убран"), 1, true) then
+        return "del", u8("УДАЛЕНО")
+    elseif s:find(u8("улучш"), 1, true) or s:find(u8("Улучш"), 1, true)
+        or s:find(u8("обновл"), 1, true) or s:find(u8("Обновл"), 1, true)
+        or s:find(u8("перераб"), 1, true) or s:find(u8("Перераб"), 1, true)
+        or s:find(u8("дизайн"), 1, true) then
+        return "upd", u8("ОБНОВА")
+    end
+    return "new", u8("НОВОЕ")
+end
+
+function SMI_UI.parseChangelogItems(rawText)
+    local out = {}
+    if not rawText or tostring(rawText) == "" then return out end
+    local s = tostring(rawText):gsub("\r\n", "\n"):gsub("\r", "\n")
+    for line in (s .. "\n"):gmatch("(.-)\n") do
+        local clean = line:gsub("^%s+", ""):gsub("%s+$", "")
+        if clean ~= "" then
+            clean = clean:gsub("^[%-%*%+]%s+", "")
+            clean = clean:gsub("^%d+[%.%)]%s+", "")
+            local kind, tagDisp = SMI_UI.classifyUpdateTag(nil, clean)
+            table.insert(out, { text = clean, tag = tagDisp, kind = kind, isUtf8 = true })
+        end
+    end
+    return out
+end
+
+function SMI_UI.normalizeUpdateItems(arr)
+    local out = {}
+    if type(arr) ~= "table" then return out end
+    for _, entry in ipairs(arr) do
+        if type(entry) == "string" then
+            local clean = entry:gsub("^%s+", ""):gsub("%s+$", "")
+            if clean ~= "" then
+                local kind, tagDisp = SMI_UI.classifyUpdateTag(nil, clean)
+                table.insert(out, { text = clean, tag = tagDisp, kind = kind, isUtf8 = true })
+            end
+        elseif type(entry) == "table" then
+            local txt = tostring(entry.text or entry.desc or entry.description or entry.title or "")
+            txt = txt:gsub("^%s+", ""):gsub("%s+$", "")
+            if txt ~= "" then
+                local kind, tagDisp = SMI_UI.classifyUpdateTag(entry.tag or entry.type, txt)
+                table.insert(out, { text = txt, tag = tagDisp, kind = kind, isUtf8 = true })
+            end
+        end
+    end
+    return out
+end
+
+function SMI_UI.resolveChangelogFromJson(data, targetVer)
+    if type(data) ~= "table" then return {}, nil, nil end
+    local tv = targetVer and tostring(targetVer):gsub("^v", "") or ""
+
+    -- Case 1: { "items": [...] }
+    if type(data.items) == "table" then
+        local items = SMI_UI.normalizeUpdateItems(data.items)
+        if #items > 0 then
+            return items, (data.version and tostring(data.version):gsub("^v", "") or nil), data.date
+        end
+    end
+
+    -- Case 2: { "releases": ... } or { "versions": ... } (array OR map by version)
+    local col = (type(data.releases) == "table" and data.releases)
+        or (type(data.versions) == "table" and data.versions) or nil
+    if col then
+        local isArr = (#col > 0)
+        local picked, pVer, pDate = nil, nil, nil
+        if isArr then
+            for _, rel in ipairs(col) do
+                if type(rel) == "table" then
+                    local rv = tostring(rel.version or ""):gsub("^v", "")
+                    if tv ~= "" and rv == tv then
+                        picked, pVer, pDate = rel, rv, rel.date
+                        break
+                    end
+                end
+            end
+            if not picked and type(col[1]) == "table" then
+                picked = col[1]
+                pVer = picked.version and tostring(picked.version):gsub("^v", "") or nil
+                pDate = picked.date
+            end
+            if picked then
+                local arr = type(picked.items) == "table" and picked.items or (type(picked.changes) == "table" and picked.changes or nil)
+                if arr then return SMI_UI.normalizeUpdateItems(arr), pVer, pDate end
+                if picked.changelog then return SMI_UI.parseChangelogItems(picked.changelog), pVer, pDate end
+            end
+        else
+            local entry = (tv ~= "" and (col[tv] or col["v" .. tv])) or nil
+            if entry then
+                pVer = tv
+            else
+                -- Pick first non-empty key
+                local bestK = nil
+                for k, _ in pairs(col) do
+                    if not bestK or tostring(k) > tostring(bestK) then bestK = k end
+                end
+                if bestK then entry = col[bestK]; pVer = tostring(bestK):gsub("^v", "") end
+            end
+            if type(entry) == "table" then
+                if #entry > 0 then
+                    return SMI_UI.normalizeUpdateItems(entry), pVer, nil
+                end
+                pDate = entry.date
+                local arr = type(entry.items) == "table" and entry.items or (type(entry.changes) == "table" and entry.changes or nil)
+                if arr then return SMI_UI.normalizeUpdateItems(arr), pVer, pDate end
+                if entry.changelog then return SMI_UI.parseChangelogItems(entry.changelog), pVer, pDate end
+            elseif type(entry) == "string" then
+                return SMI_UI.parseChangelogItems(entry), pVer, nil
+            end
+        end
+    end
+
+    -- Case 3: direct array [ { tag, text }, ... ] or [ "line 1", ... ]
+    if #data > 0 then
+        return SMI_UI.normalizeUpdateItems(data), nil, nil
+    end
+
+    -- Case 4: { "changelog": "..." }
+    if type(data.changelog) == "string" and data.changelog ~= "" then
+        return SMI_UI.parseChangelogItems(data.changelog),
+            (data.version and tostring(data.version):gsub("^v", "") or nil), data.date
+    end
+
+    return {}, nil, nil
+end
+
+function SMI_UI.renderUpdatesTab()
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local availW = imgui.GetContentRegionAvail().x
+    local availH = imgui.GetContentRegionAvail().y
+    local t = os.clock()
+
+    local st = (GT and GT.getUpdateState) and GT.getUpdateState() or {
+        checking = false, downloading = false, available = nil,
+        statusText = "Не проверялось", lastChecked = "", step = "idle",
+        stepIndex = 0, errorMsg = "", dlFailed = false, version = tostring(scr and scr.version or "1.0.6"),
+        autoUpdate = true,
+    }
+
+    local avail = st.available
+    local hasUpd = (avail ~= nil and avail.version ~= nil)
+    local curVer = "v" .. tostring(st.version or "1.0.6")
+    local stateName = st.step
+    if st.downloading then stateName = "downloading"
+    elseif st.checking then stateName = "checking"
+    elseif st.step == "done" then stateName = "done"
+    elseif st.step == "error" then stateName = "error"
+    elseif hasUpd then stateName = "ready"
+    else stateName = "uptodate" end
+
+    local heroH = SC(184)
+    local gap = SC(14)
+    local botH = math.max(SC(270), availH - heroH - gap)
+
+    -- ================= TOP HERO BANNER =================
+    do
+        local dl = imgui.GetWindowDrawList()
+        local pos = imgui.GetCursorScreenPos()
+        local x1, y1 = pos.x, pos.y
+        local x2, y2 = x1 + availW, y1 + heroH
+        local R = SC(15)
+
+        local tintA = (stateName == "error") and C.DANGER
+            or ((stateName == "ready") and C.GOLD or C.ACCENT)
+        SMI_UI.glowRect(dl, x1, y1, x2, y2, tintA, R, SC(8), 0.14)
+        SMI_UI.gradRect(dl, x1, y1, x2, y2,
+            SMI_UI.a(tintA, 0.17), SMI_UI.a(C.BG_SIDE, 0.55), R)
+        dl:AddRect(SMI_UI.v2(x1, y1), SMI_UI.v2(x2, y2),
+            SMI_UI.u32(SMI_UI.a(tintA, 0.34)), R, 15, 1.0)
+        dl:AddLine(SMI_UI.v2(x1 + R, y1 + 1), SMI_UI.v2(x2 - R, y1 + 1),
+            SMI_UI.u32(SMI_UI.a(C.WHITE, 0.14)), 1.0)
+
+        -- Subtle vector orbital arcs & faint stars inside hero background
+        dl:PushClipRect(SMI_UI.v2(x1 + 1, y1 + 1), SMI_UI.v2(x2 - 1, y2 - 1), true)
+        dl:AddCircle(SMI_UI.v2(x2 - SC(60), y2 + SC(120)), SC(250), SMI_UI.u32(SMI_UI.a(tintA, 0.18)), 64, 1.5)
+        dl:AddCircle(SMI_UI.v2(x2 - SC(60), y2 + SC(120)), SC(195), SMI_UI.u32(SMI_UI.a(tintA, 0.08)), 56, 1.0)
+        dl:AddCircle(SMI_UI.v2(x1 + SC(110), y1 + heroH * 0.5), SC(135), SMI_UI.u32(SMI_UI.a(C.WHITE, 0.035)), 48, 1.0)
+        local stars = {
+            { 0.52, 0.22, 1.6 }, { 0.61, 0.64, 1.3 }, { 0.72, 0.18, 1.8 },
+            { 0.81, 0.44, 1.2 }, { 0.89, 0.26, 1.5 }, { 0.94, 0.68, 1.4 },
+            { 0.66, 0.82, 1.2 },
+        }
+        for si, sp in ipairs(stars) do
+            local tw = 0.35 + 0.35 * math.sin(t * 1.9 + si * 1.7)
+            dl:AddCircleFilled(SMI_UI.v2(x1 + availW * sp[1], y1 + heroH * sp[2]), SC(sp[3]),
+                SMI_UI.u32(SMI_UI.a(C.WHITE, 0.22 * tw)), 8)
+        end
+
+        -- Left vector rocket illustration
+        SMI_UI.drawUpdateRocket(dl, x1 + SC(112), y1 + heroH * 0.5, SC(64), stateName, t)
+        dl:PopClipRect()
+
+        -- Right content block inside hero
+        local tx = SC(226)
+        local ty = SC(24)
+        local titleStr, subStr, statusLabel, statusCol
+        if stateName == "checking" then
+            titleStr = "Проверка обновлений..."
+            subStr = "Выполняется сверка текущей версии с GitHub"
+            statusLabel = "проверка"
+            statusCol = C.ACCENT
+        elseif stateName == "downloading" then
+            titleStr = "Скачивание обновления..."
+            subStr = "Загрузка файла v" .. tostring(avail and avail.version or "") .. " и проверка целостности"
+            statusLabel = "скачивание"
+            statusCol = C.INFO
+        elseif stateName == "done" then
+            titleStr = "Обновление установлено!"
+            subStr = "Скрипт перезагружается для применения новой версии"
+            statusLabel = "готово"
+            statusCol = C.SUCCESS
+        elseif stateName == "ready" then
+            titleStr = "Доступно обновление!"
+            subStr = "Найдена новая версия v" .. tostring(avail.version) .. " - можно скачать и установить"
+            statusLabel = "новая v" .. tostring(avail.version)
+            statusCol = C.GOLD
+        elseif stateName == "error" then
+            titleStr = st.dlFailed and "Ошибка обновления" or "Не удалось проверить"
+            subStr = (st.errorMsg ~= "" and st.errorMsg or st.statusText or "Проверьте соединение с интернетом")
+            statusLabel = "ошибка"
+            statusCol = C.DANGER
+        else
+            titleStr = "Всё свежее"
+            subStr = "У вас установлена последняя версия"
+            statusLabel = "актуально"
+            statusCol = C.SUCCESS
+        end
+
+        imgui.SetCursorScreenPos(SMI_UI.v2(x1 + tx, y1 + ty))
+        local titleCol = (stateName == "error") and C.DANGER or ((stateName == "ready") and C.GOLD or C.ACCENT)
+        SMI_UI.withFont('big', function()
+            local tp = imgui.GetCursorScreenPos()
+            dl:AddText(tp, SMI_UI.u32(titleCol), u8(titleStr))
+            imgui.Dummy(SMI_UI.v2(availW - tx - SC(24), SC(30)))
+        end)
+
+        imgui.SetCursorScreenPos(SMI_UI.v2(x1 + tx, y1 + ty + SC(32)))
+        local subPos = imgui.GetCursorScreenPos()
+        dl:PushClipRect(SMI_UI.v2(x1 + tx, y1 + ty + SC(30)), SMI_UI.v2(x2 - SC(18), y1 + ty + SC(58)), true)
+        dl:AddText(subPos, SMI_UI.u32(C.DIM), u8(subStr))
+        dl:PopClipRect()
+
+        -- Pills row
+        imgui.SetCursorScreenPos(SMI_UI.v2(x1 + tx, y1 + ty + SC(62)))
+        SMI_UI.withFont('small', function()
+            SMI_UI.Chip(curVer, C.DIM, 0.14)
+            imgui.SameLine(0, SC(8))
+            SMI_UI.Chip(statusLabel, statusCol, 0.18)
+            if hasUpd and stateName == "ready" and avail.date and tostring(avail.date) ~= "" then
+                imgui.SameLine(0, SC(8))
+                SMI_UI.Chip(tostring(avail.date), C.INFO, 0.14, "clock")
+            end
+        end)
+
+        -- Primary Action Button(s)
+        imgui.SetCursorScreenPos(SMI_UI.v2(x1 + tx, y1 + ty + SC(98)))
+        local btnW = math.min(SC(270), math.max(SC(200), availW - tx - SC(36)))
+        if stateName == "checking" then
+            SMI_UI.Button("Проверка...##upd_chk_busy", btnW, 40, 'disabled', nil, "refresh")
+        elseif stateName == "downloading" then
+            local prog = math.min(0.92, (os.clock() - (st.startedAt or os.clock())) * 0.25)
+            SMI_UI.Button("Скачивание...##upd_dl_busy", btnW, 40, 'disabled', prog, "download")
+        elseif stateName == "done" then
+            SMI_UI.Button("Перезапуск...##upd_done", btnW, 40, 'disabled', 1.0, "check")
+        elseif stateName == "ready" then
+            if SMI_UI.Button("Скачать v" .. tostring(avail.version) .. "##upd_dl_go", btnW, 40, 'accent', nil, "download") then
+                if GT and GT.startDownloadUpdate then GT.startDownloadUpdate() end
+            end
+            if availW - tx - btnW - SC(46) >= SC(150) then
+                imgui.SameLine(0, SC(10))
+                if SMI_UI.Button("Проверить##upd_rechk", SC(145), 40, 'secondary', nil, "refresh") then
+                    if GT and GT.checkUpdates then GT.checkUpdates(true) end
+                end
+            end
+        else
+            if SMI_UI.Button("Проверить ещё раз##upd_chk_go", btnW, 40, 'secondary', nil, "refresh") then
+                if GT and GT.checkUpdates then GT.checkUpdates(true) end
+            end
+        end
+
+        -- Restore cursor right below hero banner
+        imgui.SetCursorScreenPos(SMI_UI.v2(x1, y2 + gap))
+    end
+
+    -- ================= BOTTOM 2-COLUMN SECTION =================
+    local leftW = math.floor((availW - gap) * 0.635)
+    local rightW = availW - gap - leftW
+    local bx, by = imgui.GetCursorPosX(), imgui.GetCursorPosY()
+
+    -- Resolve changelog items strictly from GitHub updates.json (with version.json changelog fallback for new update)
+    local targetVer = (hasUpd and stateName == "ready") and tostring(avail.version) or tostring(st.version)
+    local logItems, metaVer, metaDate = SMI_UI.resolveChangelogFromJson(st.changelogData, targetVer)
+    if #logItems == 0 and hasUpd and avail.changelog and tostring(avail.changelog) ~= "" then
+        logItems = SMI_UI.parseChangelogItems(avail.changelog)
+    end
+
+    -- Left Card: Changelog ("В этой версии" / "Что нового в vX.X.X")
+    local logTitle = (hasUpd and stateName == "ready")
+        and ("Что нового в v" .. tostring(avail.version))
+        or "В этой версии"
+    local logBadge = (hasUpd and stateName == "ready")
+        and ("v" .. tostring(avail.version))
+        or (metaVer and ("v" .. metaVer) or curVer)
+
+    SMI_UI.CardBegin("##smi_upd_log", SMI_UI.v2(leftW, botH), logTitle, "list-details", true)
+    do
+        local cdl = imgui.GetWindowDrawList()
+        local cwp = imgui.GetWindowPos()
+        local curTitleBottom = imgui.GetCursorScreenPos().y
+        local mainTitleLh = imgui.GetTextLineHeight()
+        -- Right-aligned version pill on card title bar (scrolls cleanly with title)
+        SMI_UI.withFont('small', function()
+            local bt = u8(logBadge)
+            local bs = imgui.CalcTextSize(bt)
+            local pw, ph = bs.x + SC(16), bs.y + SC(6)
+            local px = cwp.x + leftW - pw - SC(18)
+            local py = curTitleBottom - SC(14) - mainTitleLh * 0.5 - ph * 0.5
+            local pCol = (hasUpd and stateName == "ready") and C.GOLD or C.ACCENT
+            cdl:AddRectFilled(SMI_UI.v2(px, py), SMI_UI.v2(px + pw, py + ph), SMI_UI.u32(SMI_UI.a(pCol, 0.16)), ph / 2)
+            cdl:AddRect(SMI_UI.v2(px, py), SMI_UI.v2(px + pw, py + ph), SMI_UI.u32(SMI_UI.a(pCol, 0.45)), ph / 2, 15, 1.0)
+            cdl:AddText(SMI_UI.v2(px + (pw - bs.x) / 2, py + (ph - bs.y) / 2), SMI_UI.u32(pCol), bt)
+        end)
+
+        local innerW = imgui.GetContentRegionAvail().x
+        if #logItems == 0 then
+            local boxH = SC(84)
+            local rp = imgui.GetCursorScreenPos()
+            local rx1, ry1 = rp.x, rp.y + SC(6)
+            local rx2, ry2 = rx1 + innerW, ry1 + boxH
+            local isLoad = (st.changelogLoading == true)
+            local isErr = (not isLoad and st.changelogError and st.changelogError ~= "")
+            local eCol = isLoad and C.ACCENT or (isErr and C.DANGER or C.MUTE)
+            local eIcon = isLoad and "refresh" or (isErr and "alert-triangle" or "list-details")
+            local eTitle = isLoad and "Загрузка списка изменений..." or (isErr and st.changelogError or "Список изменений пока пуст")
+            local eSub = isLoad and "Чтение файла updates.json с GitHub" or "Проверьте файл updates.json в репозитории GitHub"
+            cdl:AddRectFilled(SMI_UI.v2(rx1, ry1), SMI_UI.v2(rx2, ry2), SMI_UI.u32(C.SURFACE2), SC(11))
+            cdl:AddRect(SMI_UI.v2(rx1, ry1), SMI_UI.v2(rx2, ry2), SMI_UI.u32(SMI_UI.a(eCol, 0.35)), SC(11), 15, 1.0)
+            local bs = SC(32)
+            local bx0, by0 = rx1 + SC(16), ry1 + (boxH - bs) / 2
+            cdl:AddRectFilled(SMI_UI.v2(bx0, by0), SMI_UI.v2(bx0 + bs, by0 + bs), SMI_UI.u32(SMI_UI.a(eCol, 0.14)), SC(9))
+            cdl:AddRect(SMI_UI.v2(bx0, by0), SMI_UI.v2(bx0 + bs, by0 + bs), SMI_UI.u32(SMI_UI.a(eCol, 0.45)), SC(9), 15, 1.0)
+            local ic = SMI_UI.icon(eIcon)
+            if ic ~= "" then
+                local isz = imgui.CalcTextSize(ic)
+                cdl:AddText(SMI_UI.v2(bx0 + (bs - isz.x) / 2, by0 + (bs - isz.y) / 2), SMI_UI.u32(eCol), ic)
+            end
+            cdl:AddText(SMI_UI.v2(bx0 + bs + SC(14), ry1 + SC(20)), SMI_UI.u32(isErr and C.DANGER or C.TEXT), u8(eTitle))
+            SMI_UI.withFont('small', function()
+                cdl:AddText(SMI_UI.v2(bx0 + bs + SC(14), ry1 + SC(44)), SMI_UI.u32(C.MUTE), u8(eSub))
+            end)
+            imgui.Dummy(SMI_UI.v2(innerW, boxH + SC(14)))
+        else
+            local padL = SC(14)
+            local badgeS = SC(26)
+            local lh = imgui.GetTextLineHeight()
+
+            for idx, it in ipairs(logItems) do
+                local kind = it.kind or "new"
+                local tagCol = (kind == "fix") and C.INFO or ((kind == "upd") and C.ACCENT or ((kind == "del") and C.DANGER or C.SUCCESS))
+                local iconName = (kind == "fix") and "check" or ((kind == "del") and "minus" or ((kind == "upd") and "refresh" or "plus"))
+                local tagDisp = it.isUtf8 and tostring(it.tag or "") or u8(tostring(it.tag or ""))
+                local tagW = SC(68)
+                SMI_UI.withFont('small', function()
+                    local ts = imgui.CalcTextSize(tagDisp)
+                    tagW = math.max(SC(58), ts.x + SC(18))
+                end)
+                local textMaxW = math.max(SC(120), innerW - padL - badgeS - SC(14) - tagW - SC(22))
+                local dispText = it.isUtf8 and it.text or u8(it.text)
+                local lines = rhWrapLines and rhWrapLines(dispText, textMaxW) or { dispText }
+                if #lines == 0 then lines = { dispText } end
+                local rowH = math.max(SC(52), #lines * (lh + SC(2)) + SC(22))
+                local rp = imgui.GetCursorScreenPos()
+                local rx1, ry1 = rp.x, rp.y
+                local rx2, ry2 = rx1 + innerW, ry1 + rowH
+
+                cdl:AddRectFilled(SMI_UI.v2(rx1, ry1), SMI_UI.v2(rx2, ry2), SMI_UI.u32(C.SURFACE2), SC(11))
+                cdl:AddRect(SMI_UI.v2(rx1, ry1), SMI_UI.v2(rx2, ry2), SMI_UI.u32(C.EDGE), SC(11), 15, 1.0)
+                -- Left vertical accent bar
+                cdl:AddRectFilled(SMI_UI.v2(rx1, ry1 + SC(8)), SMI_UI.v2(rx1 + SC(3.5), ry2 - SC(8)),
+                    SMI_UI.u32(SMI_UI.a(tagCol, 0.85)), SC(2))
+
+                -- Rounded icon badge
+                local bx0 = rx1 + padL
+                local by0 = ry1 + (rowH - badgeS) / 2
+                cdl:AddRectFilled(SMI_UI.v2(bx0, by0), SMI_UI.v2(bx0 + badgeS, by0 + badgeS),
+                    SMI_UI.u32(SMI_UI.a(tagCol, 0.14)), SC(8))
+                cdl:AddRect(SMI_UI.v2(bx0, by0), SMI_UI.v2(bx0 + badgeS, by0 + badgeS),
+                    SMI_UI.u32(SMI_UI.a(tagCol, 0.48)), SC(8), 15, 1.0)
+                local ic = SMI_UI.icon(iconName)
+                if ic ~= "" then
+                    local isz = imgui.CalcTextSize(ic)
+                    cdl:AddText(SMI_UI.v2(bx0 + (badgeS - isz.x) / 2, by0 + (badgeS - isz.y) / 2),
+                        SMI_UI.u32(tagCol), ic)
+                end
+
+                -- Wrapped changelog text
+                local tx0 = bx0 + badgeS + SC(12)
+                local blockH = #lines * (lh + SC(2)) - SC(2)
+                local ty0 = ry1 + (rowH - blockH) / 2
+                for li, ln in ipairs(lines) do
+                    cdl:AddText(SMI_UI.v2(tx0, ty0 + (li - 1) * (lh + SC(2))), SMI_UI.u32(C.TEXT), ln)
+                end
+
+                -- Right tag pill (dynamic width, UTF-8 safe)
+                SMI_UI.withFont('small', function()
+                    local ts = imgui.CalcTextSize(tagDisp)
+                    local pw, ph = math.max(SC(56), ts.x + SC(16)), ts.y + SC(6)
+                    local px = rx2 - pw - SC(12)
+                    local py = ry1 + (rowH - ph) / 2
+                    cdl:AddRectFilled(SMI_UI.v2(px, py), SMI_UI.v2(px + pw, py + ph),
+                        SMI_UI.u32(SMI_UI.a(tagCol, 0.15)), ph / 2)
+                    cdl:AddRect(SMI_UI.v2(px, py), SMI_UI.v2(px + pw, py + ph),
+                        SMI_UI.u32(SMI_UI.a(tagCol, 0.40)), ph / 2, 15, 1.0)
+                    cdl:AddText(SMI_UI.v2(px + (pw - ts.x) / 2, py + (ph - ts.y) / 2), SMI_UI.u32(tagCol), tagDisp)
+                end)
+
+                imgui.Dummy(SMI_UI.v2(innerW, rowH + SC(8)))
+            end
+        end
+    end
+    SMI_UI.CardEnd()
+
+    -- Right Card: Update Pipeline Stepper ("Путь обновления")
+    imgui.SetCursorPos(SMI_UI.v2(bx + leftW + gap, by))
+    SMI_UI.CardBegin("##smi_upd_path", SMI_UI.v2(rightW, botH), "Путь обновления", "refresh", false)
+    do
+        local pdl = imgui.GetWindowDrawList()
+        local innerW = imgui.GetContentRegionAvail().x
+        local startPos = imgui.GetCursorScreenPos()
+
+        local s1State, s2State, s3State = "pending", "pending", "pending"
+        if stateName == "checking" then
+            s1State = "active"
+        elseif stateName == "error" then
+            if st.dlFailed then s1State = "done"; s2State = "error"
+            else s1State = "error" end
+        elseif stateName == "uptodate" then
+            s1State = "done"
+        elseif stateName == "ready" then
+            s1State = "done"; s2State = "ready"
+        elseif stateName == "downloading" then
+            s1State = "done"; s2State = "active"
+        elseif stateName == "done" then
+            s1State = "done"; s2State = "done"; s3State = "active"
+        end
+
+        local steps = {
+            { title = "Проверка версии", sub = "Сверка с GitHub",       st = s1State },
+            { title = "Скачивание",      sub = "Файл и его проверка",   st = s2State },
+            { title = "Перезапуск",      sub = "Применение версии",     st = s3State },
+        }
+
+        local rowStep = math.min(SC(62), math.max(SC(44), math.floor((botH - SC(168)) / 2)))
+        local cx = startPos.x + SC(20)
+        local cr = SC(15)
+        local firstCy = startPos.y + SC(22)
+
+        -- Connecting vertical line behind circles
+        for i = 1, 2 do
+            local ya = firstCy + (i - 1) * rowStep + cr
+            local yb = firstCy + i * rowStep - cr
+            local doneLine = (steps[i].st == "done" and steps[i + 1].st ~= "pending")
+            local lineCol = doneLine and SMI_UI.a(C.SUCCESS, 0.55) or C.LINE
+            pdl:AddLine(SMI_UI.v2(cx, ya), SMI_UI.v2(cx, yb), SMI_UI.u32(lineCol), SC(2.0))
+        end
+
+        for i, s in ipairs(steps) do
+            local cy = firstCy + (i - 1) * rowStep
+            local col, bgCol, brCol, icName
+            if s.st == "done" then
+                col, bgCol, brCol, icName = C.SUCCESS, SMI_UI.a(C.SUCCESS, 0.16), SMI_UI.a(C.SUCCESS, 0.85), "check"
+            elseif s.st == "active" then
+                col, bgCol, brCol, icName = C.ACCENT, SMI_UI.a(C.ACCENT, 0.18), C.ACCENT, (i == 2 and "download" or "refresh")
+                pdl:AddCircleFilled(SMI_UI.v2(cx, cy), cr + SC(5), SMI_UI.u32(SMI_UI.a(C.ACCENT, 0.12 + 0.08 * math.sin(t * 5))), 24)
+            elseif s.st == "ready" then
+                col, bgCol, brCol, icName = C.GOLD, SMI_UI.a(C.GOLD, 0.14), SMI_UI.a(C.GOLD, 0.75), "download"
+            elseif s.st == "error" then
+                col, bgCol, brCol, icName = C.DANGER, SMI_UI.a(C.DANGER, 0.16), C.DANGER, "circle-x"
+            else
+                col, bgCol, brCol, icName = C.MUTE, SMI_UI.a(C.WHITE, 0.03), C.EDGE, "minus"
+            end
+
+            pdl:AddCircleFilled(SMI_UI.v2(cx, cy), cr, SMI_UI.u32(bgCol), 24)
+            pdl:AddCircle(SMI_UI.v2(cx, cy), cr, SMI_UI.u32(brCol), 24, SC(1.6))
+            local ic = SMI_UI.icon(icName)
+            if ic ~= "" then
+                local isz = imgui.CalcTextSize(ic)
+                pdl:AddText(SMI_UI.v2(cx - isz.x / 2, cy - isz.y / 2), SMI_UI.u32(col), ic)
+            end
+
+            local tx0 = cx + cr + SC(14)
+            local tCol = (s.st == "pending") and C.DIM or ((s.st == "error") and C.DANGER or C.TEXT)
+            local sCol = (s.st == "active") and C.ACCENT or ((s.st == "ready") and C.GOLD or C.MUTE)
+            pdl:AddText(SMI_UI.v2(tx0, cy - SC(16)), SMI_UI.u32(tCol), u8(s.title))
+            SMI_UI.withFont('small', function()
+                pdl:AddText(SMI_UI.v2(tx0, cy + SC(3)), SMI_UI.u32(sCol), u8(s.sub))
+            end)
+        end
+
+        -- Bottom meta info pinned cleanly near bottom of right card
+        local footH = SC(66)
+        local cwp = imgui.GetWindowPos()
+        local footY = cwp.y + botH - footH - SC(12)
+        local lx = startPos.x
+        local rx = lx + innerW
+        pdl:AddLine(SMI_UI.v2(lx, footY), SMI_UI.v2(rx, footY), SMI_UI.u32(C.LINE), 1.0)
+
+        -- Row 1: Проверено
+        local r1y = footY + SC(12)
+        pdl:AddText(SMI_UI.v2(lx, r1y), SMI_UI.u32(C.DIM), u8("Проверено"))
+        local lastTxt = (st.lastChecked ~= "" and st.lastChecked or "ещё не")
+        local lts = imgui.CalcTextSize(u8(lastTxt))
+        pdl:AddText(SMI_UI.v2(rx - lts.x, r1y), SMI_UI.u32(C.TEXT), u8(lastTxt))
+
+        -- Row 2: Автоуведомление (interactive clickable toggle!)
+        local r2y = r1y + SC(27)
+        imgui.SetCursorScreenPos(SMI_UI.v2(lx, r2y - SC(2)))
+        imgui.InvisibleButton("##upd_auto_toggle", SMI_UI.v2(innerW, SC(24)))
+        local aHov = imgui.IsItemHovered()
+        if imgui.IsItemClicked() then
+            if GT and GT.setAutoUpdate then GT.setAutoUpdate(not st.autoUpdate) end
+        end
+        if aHov then
+            pdl:AddRectFilled(SMI_UI.v2(lx - SC(6), r2y - SC(3)), SMI_UI.v2(rx + SC(6), r2y + SC(21)),
+                SMI_UI.u32(SMI_UI.a(C.HOVER, 0.55)), SC(7))
+            imgui.SetTooltip(u8("Показывать окно уведомления при найденном обновлении на старте"))
+        end
+        pdl:AddText(SMI_UI.v2(lx, r2y), SMI_UI.u32(aHov and C.TEXT or C.DIM), u8("Автоуведомление"))
+        local auOn = (st.autoUpdate == true)
+        local auTxt = u8(auOn and "вкл" or "выкл")
+        local auSz = imgui.CalcTextSize(auTxt)
+        local auCol = auOn and C.SUCCESS or C.MUTE
+        pdl:AddText(SMI_UI.v2(rx - auSz.x, r2y), SMI_UI.u32(auOn and C.TEXT or C.DIM), auTxt)
+        pdl:AddCircleFilled(SMI_UI.v2(rx - auSz.x - SC(9), r2y + auSz.y * 0.52), SC(3.4), SMI_UI.u32(auCol), 12)
+    end
+    SMI_UI.CardEnd()
+end
+
+function SMI_UI.renderAppearancePage()
+    local SC = SMI_UI.SC
+    local C = SMI_UI.C
+    local availW = imgui.GetContentRegionAvail().x
+    local gap = SC(14)
+    local colW = (availW - gap) / 2
+    local bx, by = imgui.GetCursorPosX(), imgui.GetCursorPosY()
+
+    -- Left Column: MoonMonet Accent Swatches & FX
+    SMI_UI.CardBegin("##smi_set_pal", SMI_UI.v2(colW, SC(350)), "Цветовая палитра", "palette", true)
+    SMI_UI.withFont('small', function()
+        imgui.TextColored(C.DIM, u8("Выберите акцентный цвет - вся палитра перестроится автоматически"))
+    end)
+    imgui.Dummy(SMI_UI.v2(0, SC(6)))
+    local curArgb = SMI_UI.getBaseColorArgb()
+    for i, argb in ipairs(SMI_UI.ACCENT_PRESETS) do
+        if SMI_UI.ColorDot("##smidot_" .. i, argb, curArgb == argb) then
+            settings.smiAccentColor = argb
+            useCustomTheme = false
+            cb_useCustomTheme.v = false
+            SMI_UI.mmLastBase = nil
+            SMI_UI.needStyleUpdate = true
+            saveConfig()
+            saveThemeConfig()
+            if AFH_UI and AFH_UI.pushToast then
+                local nm = SMI_UI.ACCENT_NAMES[argb] or "Акцент"
+                AFH_UI.pushToast("Палитра обновлена", "Цвет: " .. nm, SMI_UI.u32(SMI_UI.argbToVec4(argb, 1.0)), nil, 2.6)
+            end
+        end
+        if i % 4 ~= 0 then imgui.SameLine(0, SC(10)) else imgui.Dummy(SMI_UI.v2(0, SC(4))) end
+    end
+    imgui.Dummy(SMI_UI.v2(0, SC(8)))
+    if SMI_UI.ToggleRow("smi_fx", "Живой фон и неоновая рамка", settings.smiFxEnabled ~= false,
+        "Анимированные световые пятна, свечение курсора, орбита логотипа и бегущий огонёк по краю окна") then
+        settings.smiFxEnabled = not (settings.smiFxEnabled ~= false)
+        SMI_UI.fx = settings.smiFxEnabled
+        saveConfig()
+    end
+    if SMI_UI.ToggleRow("smi_glass", "Glass & Glow эффекты", settings.uiGlassEnabled ~= false,
+        "Мягкие тени, блики и градиенты в карточках и оверлеях") then
+        settings.uiGlassEnabled = not (settings.uiGlassEnabled ~= false)
+        saveConfig()
+    end
+    if SMI_UI.ToggleRow("smi_toast", "Всплывающие уведомления", settings.toastEnabled ~= false,
+        "Стильные уведомления в правом нижнем углу экрана") then
+        settings.toastEnabled = not (settings.toastEnabled ~= false)
+        saveConfig()
+        if settings.toastEnabled and AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast("Уведомления включены", "ArzFinanceHub", SMI_UI.u32(C.SUCCESS), nil, 3.0)
+        end
+    end
+    SMI_UI.CardEnd()
+
+    -- Right Column: Animations & Behavior
+    imgui.SetCursorPos(SMI_UI.v2(bx + colW + gap, by))
+    SMI_UI.CardBegin("##smi_set_anim", SMI_UI.v2(colW, SC(350)), "Поведение и эффекты", "bolt", true)
+    if SMI_UI.ToggleRow("smi_smmenu", "Плавное переключение разделов", cb_smoothMenu.v,
+        "Пружинная анимация активной вкладки в боковой панели") then
+        cb_smoothMenu.v = not cb_smoothMenu.v
+        settings.smoothMenuEnabled = cb_smoothMenu.v
+        saveConfig()
+    end
+    if SMI_UI.ToggleRow("smi_smwin", "Плавное открытие окна /afh", cb_smoothWindow.v,
+        "Плавное появление окна и содержимого вкладок") then
+        cb_smoothWindow.v = not cb_smoothWindow.v
+        settings.smoothWindowEnabled = cb_smoothWindow.v
+        saveConfig()
+    end
+    local vcDesc = rhVcThemeActive and "Автоматическая тема Vice City активна" or "Авто-тема при перелёте на Vice City"
+    if SMI_UI.ToggleRow("smi_vcth", vcDesc, rhVcThemeEnabled,
+        "При перелёте на Vice City переключает палитру скрипта") then
+        rhVcThemeEnabled = not rhVcThemeEnabled
+        pcall(rhApplyServerTheme, RH_DATA_SERVER)
+        saveThemeConfig()
+    end
+    if SMI_UI.ToggleRow("smi_cust", "Своя расширенная цветовая тема", cb_useCustomTheme.v,
+        "Позволяет задать каждый цвет внутренних вкладок вручную") then
+        cb_useCustomTheme.v = not cb_useCustomTheme.v
+        useCustomTheme = cb_useCustomTheme.v
+        SMI_UI.mmLastBase = nil
+        SMI_UI.needStyleUpdate = true
+        saveThemeConfig()
+    end
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
+    local hw = (imgui.GetContentRegionAvail().x - SC(8)) / 2
+    if SMI_UI.Button("Центрировать окно##smi_ctr", hw, 34, nil, nil, "home") then
+        mainWinPosInitialized = false
+        if AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast("Окно отцентрировано", "Позиция сброшена", SMI_UI.u32(C.ACCENT), nil, 2.2)
+        end
+    end
+    imgui.SameLine(0, SC(8))
+    if SMI_UI.Button("Тест тоста##smi_tst", hw, 34, 'accent', nil, "bell-ringing") then
+        if AFH_UI and AFH_UI.pushToast then
+            AFH_UI.pushToast("ArzFinanceHub", "Новое оформление активно!", SMI_UI.u32(C.ACCENT), nil, 3.6)
+        end
+    end
+    SMI_UI.CardEnd()
+
+    -- Optional full legacy theme editor below when custom theme is toggled
+    if useCustomTheme then
+        imgui.Dummy(SMI_UI.v2(0, SC(10)))
+        if rhSetFold and rhSetFold("themeEditor", fa.ICON_COG, u8("Редактор цветов"), u8("Каждый цвет интерфейса отдельно"), settingsExpandedCustomTheme) then
+            settingsExpandedCustomTheme = not settingsExpandedCustomTheme
+        end
+        if settingsExpandedCustomTheme and RH_THEME_GROUPS then
+            for _, g in ipairs(RH_THEME_GROUPS) do
+                if rhSetFold("thg_" .. g.id, fa[g.icon], u8(g.title), u8(#g.items .. " цв."), rhSetOpen[g.id]) then
+                    rhSetOpen[g.id] = not rhSetOpen[g.id]
+                end
+                if rhSetOpen[g.id] then rhSetColorGrid(g.items) end
+            end
+            if rhSetBtnRow and rhSetBtnRow("resetTheme", {{fa.ICON_REPEAT, u8("Сбросить тему на стандартную"), "danger"}}) then
+                resetCustomTheme(); saveCustomTheme()
+            end
+        end
+    end
+    imgui.Dummy(SMI_UI.v2(0, SC(10)))
 end
 
 
